@@ -33,6 +33,8 @@ class MoneyController extends Controller
                 'supplierTotal' => 0.0,
                 'customerSort' => 'outstanding',
                 'supplierSort' => 'payable',
+                'collectedToday' => 0.0,
+                'collectedThisMonth' => 0.0,
             ]);
         }
 
@@ -107,10 +109,29 @@ class MoneyController extends Controller
         $customerBalances = $this->paginate($customerRows, $request, 'customer_page');
         $supplierBalances = $this->paginate($supplierRows, $request, 'supplier_page');
 
+        // Real cash-flow context for the "first glance" header — same
+        // non-voided CustomerPayment filter DashboardController already
+        // uses for todayCustomerPaymentTotal, just company-scoped here via
+        // the join instead of the global-scope-applied Eloquent query.
+        $collectedToday = (float) DB::table('customer_payments')
+            ->join('bookings', 'bookings.id', '=', 'customer_payments.booking_id')
+            ->where('bookings.company_id', $companyId)
+            ->whereNull('customer_payments.voided_at')
+            ->whereDate('customer_payments.paid_at', now()->toDateString())
+            ->sum('customer_payments.amount');
+
+        $collectedThisMonth = (float) DB::table('customer_payments')
+            ->join('bookings', 'bookings.id', '=', 'customer_payments.booking_id')
+            ->where('bookings.company_id', $companyId)
+            ->whereNull('customer_payments.voided_at')
+            ->whereBetween('customer_payments.paid_at', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
+            ->sum('customer_payments.amount');
+
         return view('money', compact(
             'customerBalances', 'supplierBalances',
             'customerTotal', 'supplierTotal',
             'customerSort', 'supplierSort',
+            'collectedToday', 'collectedThisMonth',
         ));
     }
 

@@ -23,7 +23,11 @@
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <x-button tag="a" href="{{ route('trips.create', ['enquiry_id' => $enquiry->id]) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">Start planning</x-button>
+                @if ($enquiry->trip)
+                    <x-button tag="a" href="{{ route('trips.show', $enquiry->trip) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">View trip</x-button>
+                @else
+                    <x-button tag="a" href="{{ route('trips.create', ['enquiry_id' => $enquiry->id]) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">Start planning</x-button>
+                @endif
                 <x-button tag="a" href="{{ route('enquiries.edit', $enquiry) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">Edit</x-button>
             </div>
         </div>
@@ -46,6 +50,17 @@
                 <div>
                     <p class="text-[11px] font-medium uppercase tracking-wide text-brand-300">Budget</p>
                     <p class="text-sm font-medium text-accent-400 mt-0.5">{{ number_format($enquiry->budget, 2) }}</p>
+                </div>
+            @endif
+            @if ($enquiry->trip)
+                <div>
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-brand-300">Trip status</p>
+                    <a href="{{ route('trips.show', $enquiry->trip) }}" class="text-sm font-medium text-white mt-0.5 hover:underline inline-flex items-center gap-1.5">
+                        {{ $enquiry->trip->status->label() }}
+                        @if ($booking = $enquiry->trip->activeBooking())
+                            &middot; Booking {{ $booking->status->label() }}
+                        @endif
+                    </a>
                 </div>
             @endif
         </div>

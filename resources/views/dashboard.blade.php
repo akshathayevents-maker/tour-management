@@ -15,9 +15,12 @@
             $attentionItems = $overdueFollowUps->map(fn ($f) => ['followUp' => $f, 'overdue' => true])
                 ->concat($todayFollowUps->map(fn ($f) => ['followUp' => $f, 'overdue' => false]));
 
-            $overdueCount = $overdueFollowUps->count();
-            $todayCount = $todayFollowUps->count();
+            // $overdueCount / $todayCount come from the controller as true,
+            // unlimited counts — never recompute them from the capped
+            // $overdueFollowUps/$todayFollowUps collections here.
             $followUpTotal = max(1, $overdueCount + $todayCount);
+            $attentionShown = $overdueFollowUps->count() + $todayFollowUps->count();
+            $attentionTotal = $overdueCount + $todayCount;
             $weeklyPaymentsTotal = array_sum($paymentsTrend);
             $attentionBookingsCount = $bookingsNeedingAttention->count();
 
@@ -66,7 +69,7 @@
                 {{-- New leads --}}
                 <a href="{{ route('leads.index') }}" class="dash-card dash-kpi group">
                     <div class="dash-kpi-top">
-                        <span class="dash-kpi-icon" style="background: {{ $newLeadsCount > 0 ? 'rgba(37,99,235,.1)' : 'var(--dash-surface-2)' }}; color: {{ $newLeadsCount > 0 ? 'var(--dash-primary)' : 'var(--dash-text-3)' }}">
+                        <span class="dash-kpi-icon" style="background: {{ $newLeadsCount > 0 ? 'rgba(24,35,73,.08)' : 'var(--dash-surface-2)' }}; color: {{ $newLeadsCount > 0 ? 'var(--dash-primary)' : 'var(--dash-text-3)' }}">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 00-6 6c0 4.5 6 10 6 10s6-5.5 6-10a6 6 0 00-6-6zm0 8a2 2 0 110-4 2 2 0 010 4z" /></svg>
                         </span>
                         <span class="dash-kpi-link">View leads &rarr;</span>
@@ -74,13 +77,13 @@
                     <p class="dash-kpi-label">New leads</p>
                     <p class="dash-kpi-value {{ $newLeadsCount === 0 ? 'is-zero' : '' }}">{{ $newLeadsCount }}</p>
                     <p class="dash-kpi-sub">{{ $newLeadsCount > 0 ? 'In the last 7 days' : 'No new leads this week' }}</p>
-                    <div class="dash-kpi-spark"><x-dash.sparkline :values="$leadsTrend" color="#2563eb" :height="28" /></div>
+                    <div class="dash-kpi-spark"><x-dash.sparkline :values="$leadsTrend" color="#182349" :height="28" /></div>
                 </a>
 
                 {{-- New enquiries --}}
                 <a href="{{ route('enquiries.index') }}" class="dash-card dash-kpi group">
                     <div class="dash-kpi-top">
-                        <span class="dash-kpi-icon" style="background: rgba(124,58,237,.1); color: var(--dash-enquiries)">
+                        <span class="dash-kpi-icon" style="background: rgba(185,105,63,.1); color: var(--dash-enquiries)">
                             <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd" /></svg>
                         </span>
                         <span class="dash-kpi-link">View enquiries &rarr;</span>
@@ -89,7 +92,7 @@
                     <div class="flex items-center gap-3 mt-1">
                         <x-dash.donut
                             :segments="[
-                                ['value' => $enquiryStatusBreakdown['new'] ?? 0, 'color' => '#2563eb'],
+                                ['value' => $enquiryStatusBreakdown['new'] ?? 0, 'color' => '#182349'],
                                 ['value' => $enquiryStatusBreakdown['planning'] ?? 0, 'color' => '#d97706'],
                                 ['value' => $enquiryStatusBreakdown['confirmed'] ?? 0, 'color' => '#059669'],
                                 ['value' => ($enquiryStatusBreakdown['lost'] ?? 0) + ($enquiryStatusBreakdown['cancelled'] ?? 0), 'color' => '#cbd5e1'],
@@ -97,7 +100,7 @@
                             :center-value="$newEnquiriesCount"
                             center-label="" />
                         <div class="min-w-0 flex-1 space-y-1 text-[11px]" style="color: var(--dash-text-2)">
-                            <p class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:#2563eb"></span>New</span><span class="font-semibold tabular-nums" style="color:var(--dash-text)">{{ $enquiryStatusBreakdown['new'] ?? 0 }}</span></p>
+                            <p class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:#182349"></span>New</span><span class="font-semibold tabular-nums" style="color:var(--dash-text)">{{ $enquiryStatusBreakdown['new'] ?? 0 }}</span></p>
                             <p class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:#d97706"></span>Planning</span><span class="font-semibold tabular-nums" style="color:var(--dash-text)">{{ $enquiryStatusBreakdown['planning'] ?? 0 }}</span></p>
                             <p class="flex items-center justify-between gap-2"><span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full shrink-0" style="background:#059669"></span>Confirmed</span><span class="font-semibold tabular-nums" style="color:var(--dash-text)">{{ $enquiryStatusBreakdown['confirmed'] ?? 0 }}</span></p>
                         </div>
@@ -238,10 +241,11 @@
                 {{-- Needs attention today (primary, ~62%) --}}
                 <div>
                     <div class="dash-section-head">
-                        <h3>Needs attention today</h3>
+                        <h3>Needs attention today{{ $attentionTotal > 0 ? ' ('.$attentionTotal.')' : '' }}</h3>
                         <a href="{{ route('follow-ups.index') }}" class="dash-link">View all</a>
                     </div>
                     <div class="dash-card overflow-hidden">
+                        <div class="dash-scroll-list">
                         @forelse ($attentionItems as $entry)
                             @php $followUp = $entry['followUp']; @endphp
                             <a href="{{ $followUp->subjectUrl() }}" class="dash-row dash-attn-row">
@@ -268,6 +272,12 @@
                                 </div>
                             </div>
                         @endforelse
+                        </div>
+                        @if ($attentionTotal > $attentionShown)
+                            <a href="{{ route('follow-ups.index') }}" class="dash-more-row">
+                                +{{ $attentionTotal - $attentionShown }} more {{ Str::plural('follow-up', $attentionTotal - $attentionShown) }} &middot; View all
+                            </a>
+                        @endif
                     </div>
                 </div>
 
@@ -275,8 +285,12 @@
                 <div>
                     <div class="dash-section-head">
                         <h3>Recent activity</h3>
+                        @if ($totalActivityCount > 0)
+                            <span class="dash-link" style="color: var(--dash-text-3); cursor: default;">{{ $recentActivity->count() }} of {{ $totalActivityCount }}</span>
+                        @endif
                     </div>
                     <div class="dash-card dash-timeline-card">
+                        <div class="dash-scroll-list">
                         @forelse ($recentActivity as $event)
                             <div class="dash-timeline-row">
                                 <div class="dash-timeline-rail">
@@ -302,6 +316,7 @@
                                 </div>
                             </div>
                         @endforelse
+                        </div>
                     </div>
                 </div>
             </div>

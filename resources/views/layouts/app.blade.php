@@ -12,7 +12,7 @@
         <details class="lg:hidden bg-brand-900 text-brand-100 group sticky top-0 z-30">
             <summary class="list-none flex items-center justify-between h-14 px-4 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-inset">
                 <span class="flex items-center gap-2 text-base font-semibold">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-md bg-brand-600 text-white text-xs font-bold">{{ Str::substr(config('app.name'), 0, 1) }}</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold" style="background: #e8c893; color: #182349;">{{ Str::substr(config('app.name'), 0, 1) }}</span>
                     {{ config('app.name') }}
                 </span>
                 <span class="flex items-center gap-1.5 text-sm text-brand-200 group-open:hidden">
@@ -29,7 +29,7 @@
         {{-- Desktop sidebar --}}
         <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:flex-shrink-0 bg-brand-900 text-brand-100">
             <div class="flex items-center gap-2.5 h-16 px-5 text-white shrink-0 border-b border-white/[0.06]">
-                <span class="flex h-8 w-8 items-center justify-center rounded-[9px] bg-gradient-to-br from-brand-500 to-brand-700 text-white text-sm font-bold shadow-sm ring-1 ring-white/10">{{ Str::substr(config('app.name'), 0, 1) }}</span>
+                <span class="flex h-8 w-8 items-center justify-center rounded-[9px] text-sm font-bold shadow-sm ring-1 ring-white/10" style="background: #e8c893; color: #182349;">{{ Str::substr(config('app.name'), 0, 1) }}</span>
                 <span class="text-[15px] font-semibold tracking-tight">{{ config('app.name') }}</span>
             </div>
 

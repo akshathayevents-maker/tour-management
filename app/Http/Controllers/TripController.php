@@ -7,6 +7,7 @@ use App\Http\Requests\Trip\StoreTripRequest;
 use App\Http\Requests\Trip\UpdateTripRequest;
 use App\Models\Customer;
 use App\Models\Enquiry;
+use App\Models\FollowUp;
 use App\Models\Trip;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,15 +21,83 @@ class TripController extends Controller
         $this->authorize('viewAny', Trip::class);
 
         $trips = Trip::query()
-            ->with('customer')
+            ->with(['customer', 'itinerary'])
+            ->when($request->filled('q'), function ($query) use ($request) {
+                $search = $request->string('q');
+                $query->where(function ($query) use ($search) {
+                    $query->where('destination', 'like', "%{$search}%")
+                        ->orWhereHas('customer', fn ($q) => $q
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%"));
+                });
+            })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+            ->when($request->filled('readiness'), function ($query) use ($request) {
+                match ($request->string('readiness')->value()) {
+                    'missing_itinerary' => $query->where('status', TripStatus::Ready)->doesntHave('itinerary'),
+                    default => null,
+                };
+            })
             ->latest()
             ->paginate(20)
             ->withQueryString();
 
+        $statusCounts = Trip::query()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+        $totalTrips = $statusCounts->sum();
+
+        $activeTrips = Trip::query()->whereIn('status', [TripStatus::Planning, TripStatus::Ready])->count();
+
+        $departingSoonCount = Trip::query()
+            ->where('status', '!=', TripStatus::Cancelled)
+            ->whereBetween('start_date', [now()->toDateString(), now()->addDays(7)->toDateString()])
+            ->count();
+
+        // "Ready to travel" but no itinerary built yet — a real operational
+        // gap (not fabricated), since Itinerary is a genuine hasOne on Trip.
+        $missingItineraryCount = Trip::query()->where('status', TripStatus::Ready)->doesntHave('itinerary')->count();
+
+        $tripFollowUpQuery = fn () => FollowUp::query()->where('followupable_type', Trip::class);
+        $overdueFollowUpCount = $tripFollowUpQuery()->overdue()->count();
+
+        // Needs attention — bounded candidate rows, sorted by urgency in
+        // PHP (same house style as DashboardController/EnquiryController):
+        // trips departing soon without an itinerary first, then overdue
+        // follow-ups. Never shows cancelled/completed trips as urgent.
+        $departingSoonTrips = Trip::query()
+            ->where('status', TripStatus::Ready)
+            ->whereBetween('start_date', [now()->toDateString(), now()->addDays(7)->toDateString()])
+            ->doesntHave('itinerary')
+            ->with('customer')
+            ->orderBy('start_date')
+            ->limit(8)
+            ->get();
+
+        $overdueFollowUps = $tripFollowUpQuery()->overdue()->with('followupable.customer')->orderBy('due_at')->limit(8)->get()
+            ->filter(fn (FollowUp $f) => $f->followupable !== null && $f->followupable->status !== TripStatus::Cancelled)
+            ->values();
+
+        $attentionItems = $departingSoonTrips->map(fn (Trip $t) => ['type' => 'missing_itinerary', 'trip' => $t])
+            ->concat($overdueFollowUps->map(fn (FollowUp $f) => ['type' => 'overdue_follow_up', 'followUp' => $f, 'trip' => $f->followupable]))
+            ->take(8)
+            ->values();
+        $attentionTotal = $missingItineraryCount + $overdueFollowUpCount;
+        $attentionShown = $attentionItems->count();
+
         return view('trips.index', [
             'trips' => $trips,
             'statuses' => TripStatus::cases(),
+            'statusCounts' => $statusCounts,
+            'totalTrips' => $totalTrips,
+            'activeTrips' => $activeTrips,
+            'departingSoonCount' => $departingSoonCount,
+            'missingItineraryCount' => $missingItineraryCount,
+            'overdueFollowUpCount' => $overdueFollowUpCount,
+            'attentionItems' => $attentionItems,
+            'attentionTotal' => $attentionTotal,
+            'attentionShown' => $attentionShown,
         ]);
     }
 

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -44,5 +45,15 @@ class Enquiry extends Model
     public function followUps(): MorphMany
     {
         return $this->morphMany(FollowUp::class, 'followupable');
+    }
+
+    /**
+     * Inverse of Trip::enquiry() — Trip owns the enquiry_id FK, so this is
+     * a reverse lookup, not a stored link. Null until "Start planning" on
+     * the enquiry's show page creates the Trip.
+     */
+    public function trip(): HasOne
+    {
+        return $this->hasOne(Trip::class);
     }
 }

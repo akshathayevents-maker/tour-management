@@ -25,12 +25,29 @@ class ItineraryTemplateController extends Controller
                         ->orWhere('destination', 'like', "%{$search}%");
                 });
             })
+            ->when($request->filled('status'), fn ($query) => $query->where('is_active', $request->string('status')->value() === 'active'))
             ->orderBy('destination')
             ->orderBy('name')
             ->paginate(20)
             ->withQueryString();
 
-        return view('itinerary_templates.index', compact('templates'));
+        $totalTemplates = ItineraryTemplate::count();
+        $activeCount = ItineraryTemplate::where('is_active', true)->count();
+        $destinationCount = ItineraryTemplate::distinct()->count('destination');
+        $avgDays = (int) round((float) (ItineraryTemplate::withCount('days')->get()->avg('days_count') ?? 0));
+
+        return view('itinerary_templates.index', compact(
+            'templates', 'totalTemplates', 'activeCount', 'destinationCount', 'avgDays'
+        ));
+    }
+
+    public function show(ItineraryTemplate $itineraryTemplate): View
+    {
+        $this->authorize('view', $itineraryTemplate);
+
+        $itineraryTemplate->load('days.items');
+
+        return view('itinerary_templates.show', ['template' => $itineraryTemplate]);
     }
 
     public function create(): View

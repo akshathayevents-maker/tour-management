@@ -45,3 +45,12 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## Dashboard / list-widget data-volume rule
+
+Any widget that lists records (dashboard panels, summary feeds, "recent X" lists) must be designed to look correct at both ends of the data range — a brand-new company with zero records, and an established one with hundreds — not just whatever the dev/demo data happens to show.
+
+- **Cap the query, never the display math.** Use `->limit(n)` on the rows you render, but compute any *count* shown to the user (badges, KPI numbers, ratio bars) from a separate, unlimited `->count()` query. Never call `->count()` on an already-`limit()`-ed collection — it silently reports the cap instead of the truth (e.g. "5 overdue" when there are actually 140).
+- **Say when a list is truncated.** If a panel shows a capped subset, show the real total somewhere near it ("Showing 8 of 142") or link to a full index page — never let a capped list look complete when it isn't.
+- **Bound the panel's height, not just its row count.** Give capped lists a `max-height` + `overflow-y-auto` so a company with the maximum number of rows doesn't blow out the layout or push siblings around; a company with 1 row should still look intentional, not like a mostly-empty box.
+- **Every list needs a real empty state** (zero rows) — compact, not a large decorative panel — and it must be visually distinct from the truncated-list state.

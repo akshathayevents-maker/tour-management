@@ -91,6 +91,7 @@ Route::middleware('auth')->group(function () {
         Route::get('itinerary-templates', [ItineraryTemplateController::class, 'index'])->name('itinerary-templates.index');
         Route::get('itinerary-templates/create', [ItineraryTemplateController::class, 'create'])->name('itinerary-templates.create');
         Route::post('itinerary-templates', [ItineraryTemplateController::class, 'store'])->name('itinerary-templates.store');
+        Route::get('itinerary-templates/{itineraryTemplate}', [ItineraryTemplateController::class, 'show'])->name('itinerary-templates.show');
         Route::get('itinerary-templates/{itineraryTemplate}/edit', [ItineraryTemplateController::class, 'edit'])->name('itinerary-templates.edit');
         Route::patch('itinerary-templates/{itineraryTemplate}', [ItineraryTemplateController::class, 'update'])->name('itinerary-templates.update');
         Route::patch('itinerary-templates/{itineraryTemplate}/toggle-active', [ItineraryTemplateController::class, 'toggleActive'])->name('itinerary-templates.toggle-active');

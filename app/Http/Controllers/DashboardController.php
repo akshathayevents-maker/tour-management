@@ -28,6 +28,13 @@ class DashboardController extends Controller
         $overdueFollowUps = FollowUp::query()->overdue()->with('followupable')->orderBy('due_at')->limit(5)->get();
         $todayFollowUps = FollowUp::query()->dueToday()->with('followupable')->orderBy('due_at')->limit(5)->get();
 
+        // True totals — computed separately from the capped rows above, so
+        // the KPI card and the attention panel's "N more" indicator stay
+        // correct even when a company has far more than 5+5 due today.
+        // Never derive these from ->count() on the limited collections.
+        $overdueCount = FollowUp::query()->overdue()->count();
+        $todayCount = FollowUp::query()->dueToday()->count();
+
         $newLeadsCount = Lead::query()->where('created_at', '>=', now()->subDays(7))->count();
         $newEnquiriesCount = Enquiry::query()->where('created_at', '>=', now()->subDays(7))->count();
 
@@ -122,16 +129,14 @@ class DashboardController extends Controller
         // company) — avoids a per-subject-type join across the polymorphic
         // `subject` relation since activity_log itself has no company_id.
         $companyUserIds = User::query()->where('company_id', $user->company_id)->pluck('id');
-        $recentActivity = Activity::query()
+        $recentActivityQuery = Activity::query()
             ->where('causer_type', User::class)
-            ->whereIn('causer_id', $companyUserIds)
-            ->with('causer')
-            ->latest()
-            ->limit(8)
-            ->get();
+            ->whereIn('causer_id', $companyUserIds);
+        $totalActivityCount = (clone $recentActivityQuery)->count();
+        $recentActivity = $recentActivityQuery->with('causer')->latest()->limit(8)->get();
 
         return view('dashboard', compact(
-            'overdueFollowUps', 'todayFollowUps',
+            'overdueFollowUps', 'todayFollowUps', 'overdueCount', 'todayCount', 'totalActivityCount',
             'newLeadsCount', 'newEnquiriesCount',
             'leadsTrend', 'enquiriesTrend', 'paymentsTrend', 'enquiryStatusBreakdown',
             'recentLeads', 'recentEnquiries', 'recentActivity',

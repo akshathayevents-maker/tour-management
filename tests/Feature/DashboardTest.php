@@ -346,4 +346,73 @@ class DashboardTest extends TestCase
         // must not include Company B's payment.
         $response->assertViewHas('todayCustomerPaymentTotal', 0.0);
     }
+
+    public function test_overdue_count_reflects_true_total_beyond_the_display_cap(): void
+    {
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+        $lead = Lead::factory()->create(['company_id' => $company->id]);
+
+        // 12 overdue follow-ups — more than the 5-row display cap. The KPI
+        // count must reflect all 12, not just the 5 rows rendered.
+        FollowUp::factory()->count(12)->create([
+            'company_id' => $company->id,
+            'followupable_type' => Lead::class,
+            'followupable_id' => $lead->id,
+            'due_at' => now()->subDay(),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertOk();
+        $response->assertViewHas('overdueCount', 12);
+        $response->assertViewHas('overdueFollowUps', fn ($rows) => $rows->count() === 5);
+        $response->assertSee('Needs attention today (12)');
+        $response->assertSee('+7 more follow-ups');
+    }
+
+    public function test_needs_attention_panel_has_no_more_indicator_when_within_cap(): void
+    {
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+        $lead = Lead::factory()->create(['company_id' => $company->id]);
+
+        FollowUp::factory()->create([
+            'company_id' => $company->id,
+            'followupable_type' => Lead::class,
+            'followupable_id' => $lead->id,
+            'due_at' => now()->subDay(),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertOk()
+            ->assertSee('Needs attention today (1)')
+            ->assertDontSee('more follow-ups');
+    }
+
+    public function test_recent_activity_shows_true_total_beyond_the_display_cap(): void
+    {
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+
+        foreach (range(1, 11) as $i) {
+            Customer::factory()->create(['company_id' => $company->id]);
+        }
+
+        // Every Customer::create() in CustomerController logs an activity
+        // causedBy the user, so 11 customers created by a non-test path
+        // would give 11 log rows — but factories bypass the controller,
+        // so log the activity explicitly to exercise the real feed.
+        foreach (range(1, 11) as $i) {
+            activity()->causedBy($user)->log("Test activity {$i}");
+        }
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertOk();
+        $response->assertViewHas('totalActivityCount', 11);
+        $response->assertViewHas('recentActivity', fn ($rows) => $rows->count() === 8);
+        $response->assertSee('8 of 11');
+    }
 }

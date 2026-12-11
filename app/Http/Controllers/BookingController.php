@@ -24,16 +24,96 @@ class BookingController extends Controller
         $this->authorize('viewAny', Booking::class);
 
         $bookings = Booking::query()
-            ->with('customer', 'trip')
+            // items/payments eager-loaded — Booking::totalSellPrice()/
+            // totalPaid()/amountRemaining() sum already-loaded collections,
+            // not queries, so the row loop below would otherwise N+1.
+            ->with(['customer', 'trip', 'items', 'payments'])
+            ->when($request->filled('q'), function ($query) use ($request) {
+                $search = $request->string('q');
+                $query->where(function ($query) use ($search) {
+                    $query->where('id', is_numeric($search->value()) ? (int) $search->value() : -1)
+                        ->orWhereHas('customer', fn ($q) => $q
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%"))
+                        ->orWhereHas('trip', fn ($q) => $q->where('destination', 'like', "%{$search}%"));
+                });
+            })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+            ->when($request->filled('balance'), function ($query) use ($request) {
+                if ($request->string('balance')->value() === 'outstanding') {
+                    $query->whereRaw($this->outstandingBalanceSql());
+                }
+            })
             ->latest()
             ->paginate(20)
             ->withQueryString();
 
+        $statusCounts = Booking::query()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+        $totalBookings = $statusCounts->sum();
+        $confirmedCount = (int) ($statusCounts[BookingStatus::Confirmed->value] ?? 0);
+
+        $outstandingBalanceTotal = (float) (Booking::query()
+            ->selectRaw('coalesce(sum('.$this->outstandingPerBookingSql().'), 0) as total')
+            ->value('total') ?? 0);
+        $outstandingBalanceCount = Booking::query()->whereRaw($this->outstandingBalanceSql())->count();
+
+        $pendingSupplierItemsCount = \App\Models\BookingItem::query()
+            ->whereIn('status', [\App\Enums\BookingItemStatus::Pending, \App\Enums\BookingItemStatus::Requested])
+            ->whereHas('booking', fn ($q) => $q->where('status', BookingStatus::Confirmed))
+            ->count();
+
+        // Needs attention — bounded candidate rows, sorted by outstanding
+        // balance in PHP via the existing model method (same house style as
+        // DashboardController::bookingsNeedingAttention — never a second,
+        // competing SQL sum).
+        $attentionItems = Booking::query()
+            ->where('status', BookingStatus::Confirmed)
+            ->with(['customer', 'trip', 'items', 'payments'])
+            ->latest('confirmed_at')
+            ->limit(100)
+            ->get()
+            ->filter(fn (Booking $b) => $b->amountRemaining() > 0.0)
+            ->sortByDesc(fn (Booking $b) => $b->amountRemaining())
+            ->take(8)
+            ->values();
+        $attentionTotal = $outstandingBalanceCount;
+        $attentionShown = $attentionItems->count();
+
         return view('bookings.index', [
             'bookings' => $bookings,
             'statuses' => BookingStatus::cases(),
+            'statusCounts' => $statusCounts,
+            'totalBookings' => $totalBookings,
+            'confirmedCount' => $confirmedCount,
+            'outstandingBalanceTotal' => $outstandingBalanceTotal,
+            'outstandingBalanceCount' => $outstandingBalanceCount,
+            'pendingSupplierItemsCount' => $pendingSupplierItemsCount,
+            'attentionItems' => $attentionItems,
+            'attentionTotal' => $attentionTotal,
+            'attentionShown' => $attentionShown,
         ]);
+    }
+
+    /**
+     * Same arithmetic as Booking::amountRemaining() (totalSellPrice -
+     * totalPaid, voided payments excluded) expressed as a correlated SQL
+     * subquery — needed for filtering/aggregating in SQL since the model
+     * method only operates on already-loaded collections.
+     */
+    private function outstandingPerBookingSql(): string
+    {
+        return '(
+            (select coalesce(sum(bi.sell_price), 0) from booking_items bi where bi.booking_id = bookings.id)
+            - (select coalesce(sum(cp.amount), 0) from customer_payments cp where cp.booking_id = bookings.id and cp.voided_at is null)
+        )';
+    }
+
+    private function outstandingBalanceSql(): string
+    {
+        return $this->outstandingPerBookingSql().' > 0';
     }
 
     public function create(Request $request): View
