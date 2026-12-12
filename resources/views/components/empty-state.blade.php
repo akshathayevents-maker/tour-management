@@ -10,7 +10,7 @@
     @endif
     @if ($actionLabel && $actionUrl)
         <a href="{{ $actionUrl }}"
-           class="mt-4 inline-flex items-center rounded-md bg-brand-700 text-white text-sm font-medium px-4 py-2 hover:bg-brand-800 shadow-sm">
+           class="mt-4 inline-flex items-center rounded-md bg-accent-500 text-white text-sm font-medium px-4 py-2 hover:bg-accent-600 shadow-sm">
             {{ $actionLabel }}
         </a>
     @endif

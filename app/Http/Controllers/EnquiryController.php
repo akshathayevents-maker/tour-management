@@ -133,11 +133,15 @@ class EnquiryController extends Controller
     {
         $this->authorize('view', $enquiry);
 
-        $enquiry->load('customer', 'lead', 'trip');
+        $enquiry->load('customer', 'lead', 'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments');
         $followUps = $enquiry->followUps()->pending()->orderBy('due_at')->get();
         $activities = Activity::forSubject($enquiry)->with('causer')->latest()->limit(20)->get();
 
-        return view('enquiries.show', compact('enquiry', 'followUps', 'activities'));
+        $quotation = $enquiry->trip?->quotation;
+        $latestVersion = $quotation?->latestVersion();
+        $booking = $enquiry->trip?->activeBooking();
+
+        return view('enquiries.show', compact('enquiry', 'followUps', 'activities', 'quotation', 'latestVersion', 'booking'));
     }
 
     public function edit(Enquiry $enquiry): View

@@ -62,6 +62,12 @@ class DashboardController extends Controller
             ->pluck('aggregate', 'status')
             ->all();
 
+        $leadStatusBreakdown = Lead::query()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status')
+            ->all();
+
         $recentLeads = Lead::query()->latest()->limit(5)->get();
         $recentEnquiries = Enquiry::query()->with('customer')->latest()->limit(5)->get();
 
@@ -138,7 +144,7 @@ class DashboardController extends Controller
         return view('dashboard', compact(
             'overdueFollowUps', 'todayFollowUps', 'overdueCount', 'todayCount', 'totalActivityCount',
             'newLeadsCount', 'newEnquiriesCount',
-            'leadsTrend', 'enquiriesTrend', 'paymentsTrend', 'enquiryStatusBreakdown',
+            'leadsTrend', 'enquiriesTrend', 'paymentsTrend', 'enquiryStatusBreakdown', 'leadStatusBreakdown',
             'recentLeads', 'recentEnquiries', 'recentActivity',
             'bookingsNeedingAttention', 'unconfirmedSupplierItems',
             'todayCustomerPayments', 'todayCustomerPaymentTotal',

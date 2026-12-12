@@ -6,319 +6,359 @@
     @php
         $destinationsVisited = $trips->filter(fn ($t) => $t->status === \App\Enums\TripStatus::Completed)->pluck('destination')->unique()->values();
         $upcomingDestinations = $trips->filter(fn ($t) => $t->status !== \App\Enums\TripStatus::Cancelled && $t->start_date && $t->start_date->isFuture())->pluck('destination')->unique()->values();
+        $pendingFollowUpsCount = $followUps->where('status', \App\Enums\FollowUpStatus::Pending)->count();
+
+        $overdueFollowUps = $followUps->filter(fn ($f) => $f->isOverdue());
+        $upcomingFollowUps = $followUps->where('status', \App\Enums\FollowUpStatus::Pending)->reject(fn ($f) => $f->isOverdue());
+        $decidedFollowUps = $followUps->whereIn('status', [\App\Enums\FollowUpStatus::Completed, \App\Enums\FollowUpStatus::Cancelled]);
     @endphp
 
+    <a href="{{ route('customers.index') }}" class="inline-flex items-center gap-1.5 text-xs mb-3" style="color: #718096;">
+        <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+        Customers
+    </a>
+
     {{-- Profile header --}}
-    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 px-6 py-6 sm:px-8 sm:py-7 mb-5">
-        <svg class="absolute -right-8 -bottom-10 h-48 w-48 text-white/[0.05]" viewBox="0 0 24 24" fill="currentColor"><path d="M8.161 2.58a1.5 1.5 0 011.678 0l4.144 2.796 4.144-2.796a1.5 1.5 0 012.373 1.229v13.564a1.5 1.5 0 01-.878 1.363l-5.639 2.579a1.5 1.5 0 01-1.259 0L8.5 18.084l-4.144 2.796A1.5 1.5 0 012 19.65V6.087a1.5 1.5 0 01.878-1.363l5.283-2.144z" /></svg>
-        <div class="relative flex flex-wrap items-start justify-between gap-4">
-            <div class="flex items-start gap-3">
-                <x-avatar :name="$customer->name" size="lg" class="ring-2 ring-white/10 !bg-white/10 !text-white shrink-0" />
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h2 class="text-2xl sm:text-[26px] font-semibold tracking-tight text-white">{{ $customer->name }}</h2>
-                        <span class="text-xs font-medium text-brand-300">#{{ $customer->id }}</span>
+    <div class="relative overflow-hidden rounded-2xl mb-5" style="background: #FFFFFF; border: 1px solid #E7E2D6; box-shadow: 0 1px 2px rgba(15,23,42,.04);">
+        <div class="absolute -top-16 -right-12 h-48 w-48 rounded-full opacity-[0.05] blur-3xl" style="background: radial-gradient(circle, #D98262, transparent 70%);"></div>
+
+        <div class="relative px-6 py-6 sm:px-8">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <x-avatar :name="$customer->name" size="lg" class="ring-2 ring-slate-100 !bg-brand-50 !text-brand-600 shrink-0" />
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="text-2xl sm:text-[26px] font-semibold tracking-tight" style="color: #172342;">{{ $customer->name }}</h1>
+                            <span class="text-xs font-medium" style="color: #94A3B8;">#{{ $customer->id }}</span>
+                            @if ($upcomingTrip)
+                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background: rgba(21,155,114,.1); color: #16A36A;">Travelling soon</span>
+                            @elseif ($outstandingBalance > 0)
+                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background: rgba(217,130,98,.12); color: #D99A28;">Balance due</span>
+                            @endif
+                        </div>
+                        <p class="mt-1 text-sm" style="color: #718096;">
+                            {{ $customer->phone }}
+                            @if ($customer->email) &middot; {{ $customer->email }} @endif
+                            @if ($customer->city || $customer->country) &middot; {{ collect([$customer->city, $customer->country])->filter()->join(', ') }} @endif
+                        </p>
+                        <p class="mt-0.5 text-xs" style="color: #94A3B8;">Customer since {{ $customer->created_at->format('d M Y') }}</p>
                     </div>
-                    <p class="mt-1 text-sm text-brand-200">Customer since {{ $customer->created_at->format('d M Y') }}</p>
                 </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <x-button tag="a" href="{{ route('bookings.create', ['customer_id' => $customer->id]) }}" size="sm" variant="accent">New booking</x-button>
-                <x-button tag="a" href="{{ route('enquiries.create', ['customer_id' => $customer->id]) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">New enquiry</x-button>
-                <x-button tag="a" href="{{ route('customers.edit', $customer) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">Edit</x-button>
+                <div class="flex items-center gap-2">
+                    <a href="{{ route('bookings.create', ['customer_id' => $customer->id]) }}" class="inline-flex items-center rounded-lg px-3.5 py-2 text-xs font-semibold" style="background: #D98262; color: #ffffff;">New booking</a>
+                    <a href="{{ route('enquiries.create', ['customer_id' => $customer->id]) }}" class="inline-flex items-center rounded-lg px-3.5 py-2 text-xs font-semibold" style="background: rgba(23,35,66,.06); color: #172342;">New enquiry</a>
+                    <a href="{{ route('customers.edit', $customer) }}" class="inline-flex items-center rounded-lg px-3.5 py-2 text-xs font-semibold" style="background: rgba(23,35,66,.06); color: #172342;">Edit</a>
+                </div>
             </div>
         </div>
 
-        <div class="relative mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-4">
-            <div>
-                <p class="text-[11px] font-medium uppercase tracking-wide text-brand-300">Phone</p>
-                <p class="text-sm font-medium text-white mt-0.5">{{ $customer->phone }}</p>
+        {{-- Overview — open typographic strip, not boxed stat cards --}}
+        <div class="relative grid grid-cols-2 sm:grid-cols-4" style="border-top: 1px solid #E7E2D6;">
+            <div class="px-6 py-4 sm:px-8" style="border-right: 1px solid #E7E2D6;">
+                <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Enquiries</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums" style="color: #172342;">{{ $customer->enquiries->count() }}</p>
             </div>
-            @if ($customer->email)
-                <div>
-                    <p class="text-[11px] font-medium uppercase tracking-wide text-brand-300">Email</p>
-                    <p class="text-sm font-medium text-white mt-0.5">{{ $customer->email }}</p>
-                </div>
-            @endif
-            @if ($customer->city || $customer->country)
-                <div>
-                    <p class="text-[11px] font-medium uppercase tracking-wide text-brand-300">Location</p>
-                    <p class="text-sm font-medium text-white mt-0.5">{{ collect([$customer->city, $customer->country])->filter()->join(', ') }}</p>
-                </div>
-            @endif
+            <div class="px-6 py-4 sm:px-8 sm:border-r" style="border-right: 1px solid #E7E2D6;">
+                <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Trips</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums" style="color: #172342;">{{ $trips->count() }}</p>
+                <p class="text-xs mt-0.5" style="color: #94A3B8;">{{ $trips->where('status', \App\Enums\TripStatus::Completed)->count() }} completed</p>
+            </div>
+            <div class="px-6 py-4 sm:px-8" style="border-right: 1px solid #E7E2D6;">
+                <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Lifetime value</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums" style="color: #172342;">{{ number_format($totalBookingValue, 0) }}</p>
+            </div>
+            <div class="px-6 py-4 sm:px-8">
+                <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Outstanding</p>
+                <p class="mt-1 text-2xl font-semibold tabular-nums" style="color: {{ $outstandingBalance > 0 ? '#D99A28' : '#172342' }};">{{ number_format($outstandingBalance, 0) }}</p>
+                <p class="text-xs mt-0.5" style="color: #94A3B8;">{{ number_format($totalCollected, 0) }} collected</p>
+            </div>
         </div>
     </div>
 
-    {{-- Relationship summary --}}
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-        <x-stat-card label="Enquiries" :value="$customer->enquiries->count()" icon="chat" />
-        <x-stat-card label="Trips" :value="$trips->count()" icon="leads" :hint="$trips->where('status', \App\Enums\TripStatus::Completed)->count().' completed'" />
-        <x-stat-card label="Total booking value" value="{{ number_format($totalBookingValue, 0) }}" icon="clock" />
-        <x-stat-card label="Outstanding balance" value="{{ number_format($outstandingBalance, 0) }}" :tone="$outstandingBalance > 0 ? 'warning' : 'success'" icon="alert" :hint="number_format($totalCollected, 0).' collected'" />
-    </div>
-
-    {{-- Section navigation --}}
-    <nav class="mb-5 flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 text-sm">
+    {{-- Section navigation — live counts so each tab says what's inside before you click --}}
+    <nav class="mb-5 flex items-center gap-1 overflow-x-auto rounded-xl bg-white p-1.5" style="border: 1px solid #E7E2D6;">
         @foreach ([
-            'overview' => 'Overview', 'enquiries' => 'Enquiries', 'trips' => 'Trips & Bookings',
-            'quotations' => 'Quotations', 'payments' => 'Payments', 'followups' => 'Follow-ups', 'activity' => 'Activity',
-        ] as $anchor => $label)
-            <a href="#{{ $anchor }}" class="shrink-0 rounded-md px-3 py-1.5 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">{{ $label }}</a>
+            'journeys' => ['Journeys', $trips->count()],
+            'enquiries' => ['Enquiries', $customer->enquiries->count()],
+            'quotations' => ['Quotations', $quotations->count()],
+            'payments' => ['Payments', $customerPayments->count()],
+            'followups' => ['Follow-ups', $pendingFollowUpsCount],
+            'activity' => ['Activity', $activities->count()],
+        ] as $anchor => $meta)
+            <a href="#{{ $anchor }}" class="shrink-0 flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold" style="color: #172342;">
+                {{ $meta[0] }}
+                @if ($meta[1] !== null)
+                    <span class="tabular-nums" style="opacity: .55;">{{ $meta[1] }}</span>
+                @endif
+            </a>
         @endforeach
     </nav>
 
     <div class="space-y-6">
-        {{-- Overview --}}
-        <section id="overview" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="lg:col-span-2 space-y-6">
-                @if ($customer->whatsapp || $customer->notes)
-                    <x-summary-panel title="Additional details">
-                        @if ($customer->whatsapp)
-                            <dl class="divide-y divide-slate-50">
-                                <x-detail-row label="WhatsApp">{{ $customer->whatsapp }}</x-detail-row>
-                            </dl>
-                        @endif
-                        @if ($customer->notes)
-                            <p class="{{ $customer->whatsapp ? 'mt-3 border-t border-slate-100 pt-3' : '' }} text-sm text-slate-600">{{ $customer->notes }}</p>
-                        @endif
-                    </x-summary-panel>
-                @endif
-
-                <x-summary-panel title="Travel profile">
-                    @if ($upcomingTrip)
-                        <div class="rounded-lg border border-brand-100 bg-brand-50/50 p-3.5 mb-3">
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-brand-700">Upcoming journey</p>
-                            <p class="mt-1 text-sm font-semibold text-slate-900">{{ $upcomingTrip->destination }}</p>
-                            <p class="text-xs text-slate-500 mt-0.5">
-                                {{ $upcomingTrip->start_date?->format('d M Y') }}
-                                @if ($upcomingTrip->end_date) &rarr; {{ $upcomingTrip->end_date->format('d M Y') }} @endif
-                            </p>
-                            @php $trackedBooking = $upcomingTrip->activeBooking(); @endphp
-                            @if ($trackedBooking)
-                                <div class="mt-2 flex items-center gap-2 flex-wrap">
-                                    <x-status-badge :color="$trackedBooking->status->badgeColor()" :label="$trackedBooking->status->label()" />
-                                    @if ($trackedBooking->amountRemaining() > 0)
-                                        <span class="text-xs font-medium text-amber-700">{{ number_format($trackedBooking->amountRemaining(), 0) }} due</span>
-                                    @else
-                                        <span class="text-xs font-medium text-emerald-700">Paid in full</span>
-                                    @endif
-                                    <a href="{{ route('bookings.show', $trackedBooking) }}" class="text-xs font-medium text-brand-700 hover:underline">View booking &rarr;</a>
-                                </div>
-                            @else
-                                <a href="{{ route('trips.show', $upcomingTrip) }}" class="mt-2 inline-block text-xs font-medium text-brand-700 hover:underline">View trip &rarr;</a>
-                            @endif
-                        </div>
-                    @else
-                        <p class="text-sm text-slate-400 mb-3">No upcoming journeys scheduled.</p>
-                    @endif
-
-                    <div class="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Visited destinations</p>
-                            <p class="mt-1 text-slate-700">{{ $destinationsVisited->isNotEmpty() ? $destinationsVisited->join(', ') : '—' }}</p>
-                        </div>
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Upcoming destinations</p>
-                            <p class="mt-1 text-slate-700">{{ $upcomingDestinations->isNotEmpty() ? $upcomingDestinations->join(', ') : '—' }}</p>
-                        </div>
-                    </div>
-                </x-summary-panel>
-
-                <x-summary-panel title="Recent relationship activity">
-                    @forelse ($activities->take(5) as $activity)
-                        <div class="flex items-start justify-between gap-3 py-2 border-b border-slate-50 last:border-0 text-sm">
-                            <span class="text-slate-600">{{ $activity->description }}</span>
-                            <span class="shrink-0 text-xs text-slate-400">{{ $activity->created_at->diffForHumans() }}</span>
-                        </div>
-                    @empty
-                        <p class="text-sm text-slate-400">No recorded activity yet.</p>
-                    @endforelse
-                </x-summary-panel>
+        {{-- Journeys (Trips & Bookings) — the most visual section --}}
+        <section id="journeys">
+            <div class="flex items-baseline justify-between mb-3">
+                <h2 class="text-sm font-semibold" style="color: #172342;">Journeys</h2>
+                <p class="text-xs" style="color: #94A3B8;">{{ $trips->count() }} {{ Str::plural('trip', $trips->count()) }} &middot; places visited: {{ $destinationsVisited->isNotEmpty() ? $destinationsVisited->join(', ') : '—' }}</p>
             </div>
 
-            <div class="space-y-6">
-                @if ($customer->leads->isNotEmpty())
-                    <x-summary-panel title="Originating leads">
-                        @foreach ($customer->leads as $lead)
-                            <a href="{{ route('leads.show', $lead) }}"
-                               class="flex justify-between items-center py-2 border-b border-slate-50 last:border-0 text-sm hover:bg-slate-50 -mx-2 px-2 rounded">
-                                <span class="text-slate-900">{{ $lead->source->label() }}</span>
-                                <span class="text-slate-400">{{ $lead->created_at->format('d M Y') }}</span>
+            @forelse ($trips as $trip)
+                @php
+                    $tripBookings = $bookings->where('trip_id', $trip->id);
+                    $duration = $trip->start_date && $trip->end_date ? $trip->start_date->diffInDays($trip->end_date) + 1 : null;
+                @endphp
+                <div class="relative overflow-hidden rounded-2xl bg-white mb-3" style="border: 1px solid #E7E2D6;">
+                    <div class="flex items-stretch">
+                        <div class="w-1.5 shrink-0" style="background: {{ $trip->status === \App\Enums\TripStatus::Completed ? '#16A36A' : ($trip->status === \App\Enums\TripStatus::Cancelled ? '#94A3B8' : '#D98262') }};"></div>
+                        <div class="flex-1 px-5 py-4">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <a href="{{ route('trips.show', $trip) }}" class="text-lg font-semibold hover:underline" style="color: #172342;">{{ $trip->destination }}</a>
+                                    <p class="text-xs mt-1" style="color: #718096;">
+                                        @if ($trip->start_date)
+                                            {{ $trip->start_date->format('d M Y') }}
+                                            @if ($trip->end_date) &rarr; {{ $trip->end_date->format('d M Y') }} &middot; {{ $duration }} {{ Str::plural('day', $duration) }} @endif
+                                        @else
+                                            Dates not set
+                                        @endif
+                                        @if ($trip->travellers_count) &middot; {{ $trip->travellers_count }} {{ Str::plural('traveller', $trip->travellers_count) }} @endif
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    @if ($trip->itinerary)
+                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background: rgba(21,155,114,.1); color: #16A36A;">Itinerary ready</span>
+                                    @endif
+                                    <x-status-badge :color="$trip->status->badgeColor()" :label="$trip->status->label()" />
+                                </div>
+                            </div>
+
+                            @if ($tripBookings->isNotEmpty())
+                                <div class="mt-3 space-y-1.5">
+                                    @foreach ($tripBookings as $booking)
+                                        <a href="{{ route('bookings.show', $booking) }}" class="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs hover:opacity-80" style="background: #F8F7F3;">
+                                            <span class="font-semibold" style="color: #172342;">Booking #{{ $booking->id }}</span>
+                                            <x-status-badge :color="$booking->status->badgeColor()" :label="$booking->status->label()" />
+                                            <span class="font-semibold" style="color: {{ $booking->amountRemaining() > 0 ? '#D99A28' : '#16A36A' }};">
+                                                {{ $booking->amountRemaining() > 0 ? number_format($booking->amountRemaining(), 0).' due' : 'Paid in full' }}
+                                            </span>
+                                        </a>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="rounded-2xl bg-white p-6 text-center" style="border: 1px dashed #E7E2D6;">
+                    <p class="text-sm" style="color: #94A3B8;">No trips recorded yet.</p>
+                </div>
+            @endforelse
+        </section>
+
+        {{-- Enquiries — travel opportunity cards --}}
+        <section id="enquiries">
+            <h2 class="text-sm font-semibold mb-3" style="color: #172342;">Enquiries</h2>
+            @if ($customer->enquiries->isNotEmpty())
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    @foreach ($customer->enquiries as $enquiry)
+                        <a href="{{ route('enquiries.show', $enquiry) }}" class="block rounded-2xl p-4 hover:border-accent-300 transition-colors" style="background: #F8F7F3; border: 1px solid #E7E2D6;">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <x-status-badge :color="$enquiry->status->badgeColor()" :label="$enquiry->status->label()" />
+                                @if ($tripByEnquiryId->has($enquiry->id))
+                                    <span class="text-[11px] font-semibold" style="color: #16A36A;">Converted to trip</span>
+                                @endif
+                            </div>
+                            <p class="text-base font-semibold" style="color: #172342;">{{ $enquiry->destination }}</p>
+                            <p class="text-xs mt-1" style="color: #718096;">
+                                Raised {{ $enquiry->created_at->format('d M Y') }}
+                                @if ($enquiry->start_date) &middot; Travel {{ $enquiry->start_date->format('d M Y') }} @endif
+                            </p>
+                            @if ($enquiry->adults || $enquiry->children)
+                                <p class="text-xs mt-0.5" style="color: #718096;">{{ $enquiry->adults ?? 0 }} adults, {{ $enquiry->children ?? 0 }} children</p>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            @else
+                <div class="rounded-2xl bg-white p-6 text-center" style="border: 1px dashed #E7E2D6;">
+                    <p class="text-sm" style="color: #94A3B8;">No enquiries yet.</p>
+                </div>
+            @endif
+        </section>
+
+        {{-- Quotations — document-style proposals --}}
+        <section id="quotations">
+            <h2 class="text-sm font-semibold mb-3" style="color: #172342;">Quotations</h2>
+            @forelse ($quotations as $quotation)
+                <div class="rounded-2xl bg-white mb-3 overflow-hidden" style="border: 1px solid #E7E2D6;">
+                    <div class="flex items-center justify-between gap-3 px-5 py-3" style="background: #172342;">
+                        <p class="text-xs font-semibold tracking-wide text-white">QUOTATION &middot; {{ $quotation->trip->destination }}</p>
+                        <p class="text-xs font-medium" style="color: #D7B98E;">Q-{{ str_pad($quotation->id, 4, '0', STR_PAD_LEFT) }}</p>
+                    </div>
+                    <div class="divide-y" style="border-color: #F3EEE2;">
+                        @foreach ($quotation->versions as $version)
+                            <a href="{{ route('quotation-versions.show', $version) }}" class="flex items-center justify-between gap-3 px-5 py-3 hover:bg-[#F8F7F3]">
+                                <div>
+                                    <p class="text-sm font-semibold" style="color: #172342;">Version {{ $version->version_number }}</p>
+                                    <p class="text-xs mt-0.5" style="color: #94A3B8;">
+                                        Created {{ $version->created_at->format('d M Y') }}
+                                        @if ($version->sent_at) &middot; Sent {{ $version->sent_at->format('d M Y') }} @endif
+                                        @if ($version->valid_until) &middot; Valid until {{ $version->valid_until->format('d M Y') }} @endif
+                                    </p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <p class="text-lg font-semibold tabular-nums" style="color: #172342;">{{ number_format($version->totalSellPrice(), 0) }}</p>
+                                    <x-status-badge :color="$version->status->badgeColor()" :label="$version->status->label()" />
+                                </div>
                             </a>
                         @endforeach
-                    </x-summary-panel>
-                @endif
+                    </div>
+                </div>
+            @empty
+                <div class="rounded-2xl bg-white p-6 text-center" style="border: 1px dashed #E7E2D6;">
+                    <p class="text-sm" style="color: #94A3B8;">No quotations yet.</p>
+                </div>
+            @endforelse
+        </section>
 
-                <x-summary-panel title="Follow-ups">
-                    @include('follow_ups._quick-add', ['subjectType' => 'customer', 'subjectId' => $customer->id])
-                    @forelse ($followUps->where('status', \App\Enums\FollowUpStatus::Pending)->take(5) as $followUp)
-                        @include('follow_ups._item', ['followUp' => $followUp])
+        {{-- Payments — financial ledger --}}
+        <section id="payments">
+            <h2 class="text-sm font-semibold mb-3" style="color: #172342;">Payments</h2>
+            <div class="grid grid-cols-3 rounded-2xl bg-white mb-3 overflow-hidden" style="border: 1px solid #E7E2D6;">
+                <div class="px-5 py-4" style="border-right: 1px solid #E7E2D6;">
+                    <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Booking value</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums" style="color: #172342;">{{ number_format($totalBookingValue, 0) }}</p>
+                </div>
+                <div class="px-5 py-4" style="border-right: 1px solid #E7E2D6;">
+                    <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Collected</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums" style="color: #16A36A;">{{ number_format($totalCollected, 0) }}</p>
+                    <p class="text-xs mt-0.5" style="color: #94A3B8;">{{ $customerPayments->reject(fn ($p) => $p->isVoided())->count() }} {{ Str::plural('payment', $customerPayments->count()) }}</p>
+                </div>
+                <div class="px-5 py-4">
+                    <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Outstanding</p>
+                    <p class="mt-1 text-xl font-semibold tabular-nums" style="color: {{ $outstandingBalance > 0 ? '#D99A28' : '#172342' }};">{{ number_format($outstandingBalance, 0) }}</p>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-white overflow-hidden" style="border: 1px solid #E7E2D6;">
+                {{-- Desktop: ledger table --}}
+                <table class="w-full text-sm hidden sm:table">
+                    <thead>
+                        <tr class="text-left text-[11px] font-semibold uppercase tracking-wide" style="color: #172342; border-bottom: 1px solid #E7E2D6;">
+                            <th class="py-2.5 pl-5 pr-3 font-semibold">Date</th>
+                            <th class="py-2.5 px-3 font-semibold">Booking</th>
+                            <th class="py-2.5 px-3 font-semibold">Method</th>
+                            <th class="py-2.5 px-3 font-semibold">Reference</th>
+                            <th class="py-2.5 pl-3 pr-5 font-semibold text-right">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y" style="border-color: #F3EEE2;">
+                        @forelse ($customerPayments as $payment)
+                            <tr class="{{ $payment->isVoided() ? 'opacity-50' : '' }}">
+                                <td class="py-2.5 pl-5 pr-3 whitespace-nowrap" style="color: #172342;">{{ $payment->paid_at->format('d M Y') }}</td>
+                                <td class="py-2.5 px-3"><a href="{{ route('bookings.show', $payment->booking) }}" class="hover:underline" style="color: #172342;">#{{ $payment->booking_id }}</a></td>
+                                <td class="py-2.5 px-3" style="color: #718096;">{{ $payment->method->label() }}</td>
+                                <td class="py-2.5 px-3" style="color: #718096;">{{ $payment->reference ?: '—' }}</td>
+                                <td class="py-2.5 pl-3 pr-5 text-right tabular-nums font-semibold whitespace-nowrap" style="color: #172342;">
+                                    {{ number_format($payment->amount, 2) }}
+                                    @if ($payment->isVoided()) <x-status-badge color="slate" label="Voided" /> @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="py-6 text-center text-sm" style="color: #94A3B8;">No payments recorded yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+
+                {{-- Mobile: transaction rows --}}
+                <div class="sm:hidden divide-y" style="border-color: #F3EEE2;">
+                    @forelse ($customerPayments as $payment)
+                        <div class="flex items-center justify-between gap-3 px-4 py-3 {{ $payment->isVoided() ? 'opacity-50' : '' }}">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold" style="color: #172342;">{{ number_format($payment->amount, 2) }}</p>
+                                <p class="text-xs mt-0.5" style="color: #718096;">
+                                    {{ $payment->paid_at->format('d M Y') }} &middot; {{ $payment->method->label() }}
+                                    &middot; <a href="{{ route('bookings.show', $payment->booking) }}" class="hover:underline">#{{ $payment->booking_id }}</a>
+                                </p>
+                            </div>
+                            @if ($payment->isVoided()) <x-status-badge color="slate" label="Voided" /> @endif
+                        </div>
                     @empty
-                        <p class="text-sm text-slate-400 mt-3">No pending follow-ups.</p>
+                        <p class="px-4 py-6 text-center text-sm" style="color: #94A3B8;">No payments recorded yet.</p>
                     @endforelse
-                </x-summary-panel>
+                </div>
             </div>
         </section>
 
-        {{-- Enquiries --}}
-        <section id="enquiries">
-            <x-summary-panel title="Enquiries ({{ $customer->enquiries->count() }})">
-                @forelse ($customer->enquiries as $enquiry)
-                    <a href="{{ route('enquiries.show', $enquiry) }}"
-                       class="flex items-center justify-between gap-3 py-2.5 border-b border-slate-50 last:border-0 text-sm hover:bg-slate-50 -mx-2 px-2 rounded">
-                        <div class="min-w-0">
-                            <p class="font-medium text-slate-900 truncate">{{ $enquiry->destination }}</p>
-                            <p class="text-xs text-slate-400 mt-0.5">
-                                {{ $enquiry->created_at->format('d M Y') }}
-                                @if ($enquiry->start_date) &middot; Travel {{ $enquiry->start_date->format('d M Y') }} @endif
-                                @if ($enquiry->adults) &middot; {{ $enquiry->adults + ($enquiry->children ?? 0) }} travellers @endif
-                                @if ($tripByEnquiryId->has($enquiry->id)) &middot; Converted to trip @endif
-                            </p>
-                        </div>
-                        <x-status-badge :color="$enquiry->status->badgeColor()" :label="$enquiry->status->label()" />
-                    </a>
-                @empty
-                    <p class="text-sm text-slate-400">No enquiries yet.</p>
-                @endforelse
-            </x-summary-panel>
-        </section>
-
-        {{-- Trips & bookings --}}
-        <section id="trips">
-            <x-summary-panel title="Trips &amp; bookings ({{ $trips->count() }})">
-                @forelse ($trips as $trip)
-                    <div class="py-3 border-b border-slate-50 last:border-0">
-                        <div class="flex items-center justify-between gap-3">
-                            <a href="{{ route('trips.show', $trip) }}" class="font-medium text-slate-900 hover:text-brand-700 min-w-0 truncate">{{ $trip->destination }}</a>
-                            <x-status-badge :color="$trip->status->badgeColor()" :label="$trip->status->label()" />
-                        </div>
-                        <p class="text-xs text-slate-400 mt-0.5">
-                            @if ($trip->start_date) {{ $trip->start_date->format('d M Y') }} @if ($trip->end_date) &rarr; {{ $trip->end_date->format('d M Y') }} @endif @endif
-                            @if ($trip->travellers_count) &middot; {{ $trip->travellers_count }} {{ Str::plural('traveller', $trip->travellers_count) }} @endif
-                            @if ($trip->itinerary) &middot; <span class="text-emerald-700 font-medium">Itinerary ready</span> @endif
-                        </p>
-                        @php $tripBookings = $bookings->where('trip_id', $trip->id); @endphp
-                        @if ($tripBookings->isNotEmpty())
-                            <div class="mt-2 space-y-1.5">
-                                @foreach ($tripBookings as $booking)
-                                    <a href="{{ route('bookings.show', $booking) }}" class="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs hover:bg-slate-100">
-                                        <span class="font-medium text-slate-700">Booking #{{ $booking->id }}</span>
-                                        <x-status-badge :color="$booking->status->badgeColor()" :label="$booking->status->label()" />
-                                        <span class="font-medium {{ $booking->amountRemaining() > 0 ? 'text-amber-700' : 'text-emerald-700' }}">
-                                            {{ $booking->amountRemaining() > 0 ? number_format($booking->amountRemaining(), 0).' due' : 'Paid in full' }}
-                                        </span>
-                                    </a>
-                                @endforeach
-                            </div>
-                        @endif
-                    </div>
-                @empty
-                    <p class="text-sm text-slate-400">No trips recorded yet.</p>
-                @endforelse
-            </x-summary-panel>
-        </section>
-
-        {{-- Quotations --}}
-        <section id="quotations">
-            <x-summary-panel title="Quotations ({{ $quotations->count() }})">
-                @forelse ($quotations as $quotation)
-                    @php $latest = $quotation->latestVersion(); @endphp
-                    <div class="flex items-center justify-between gap-3 py-2.5 border-b border-slate-50 last:border-0 text-sm">
-                        <div class="min-w-0">
-                            <p class="font-medium text-slate-900 truncate">{{ $quotation->trip->destination }}</p>
-                            <p class="text-xs text-slate-400 mt-0.5">
-                                @if ($latest) Version {{ $latest->version_number }} &middot; {{ $latest->lineItems->sum('sell_price') ? number_format($latest->lineItems->sum('sell_price'), 0) : '0' }} @endif
-                            </p>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            @if ($latest)
-                                <x-status-badge :color="$latest->status->badgeColor()" :label="$latest->status->label()" />
-                                <a href="{{ route('quotation-versions.show', $latest) }}" class="text-xs font-medium text-brand-700 hover:underline">View &rarr;</a>
-                            @endif
-                        </div>
-                    </div>
-                @empty
-                    <p class="text-sm text-slate-400">No quotations yet.</p>
-                @endforelse
-            </x-summary-panel>
-        </section>
-
-        {{-- Payments --}}
-        <section id="payments">
-            <x-summary-panel title="Payment history">
-                <x-slot:actions>
-                    <span class="text-xs text-slate-500">{{ number_format($totalCollected, 0) }} collected of {{ number_format($totalBookingValue, 0) }}</span>
-                </x-slot:actions>
-                @forelse ($customerPayments as $payment)
-                    <div class="flex items-center justify-between gap-3 py-2.5 border-b border-slate-50 last:border-0 text-sm {{ $payment->isVoided() ? 'opacity-50' : '' }}">
-                        <div class="min-w-0">
-                            <p class="font-medium text-slate-900">
-                                <x-currency :amount="$payment->amount" size="sm" />
-                                <span class="text-xs text-slate-400 font-normal">&middot; {{ $payment->method->label() }}</span>
-                            </p>
-                            <p class="text-xs text-slate-400 mt-0.5">
-                                {{ $payment->paid_at->format('d M Y') }}
-                                &middot; <a href="{{ route('bookings.show', $payment->booking) }}" class="hover:underline">Booking #{{ $payment->booking_id }}</a>
-                                @if ($payment->reference) &middot; Ref {{ $payment->reference }} @endif
-                            </p>
-                        </div>
-                        @if ($payment->isVoided())
-                            <x-status-badge color="slate" label="Voided" />
-                        @endif
-                    </div>
-                @empty
-                    <p class="text-sm text-slate-400">No payments recorded yet.</p>
-                @endforelse
-            </x-summary-panel>
-        </section>
-
-        {{-- Follow-ups --}}
+        {{-- Follow-ups — scheduling view, grouped by state --}}
         <section id="followups">
-            <x-summary-panel title="Follow-up history ({{ $followUps->count() }})">
-                @forelse ($followUps as $followUp)
-                    <div class="flex items-start justify-between gap-3 py-2.5 border-b border-slate-50 last:border-0 text-sm">
-                        <div class="min-w-0">
-                            <p class="text-slate-900">{{ $followUp->reason ?: 'Follow-up' }}</p>
-                            <p class="text-xs mt-0.5 {{ $followUp->isOverdue() ? 'text-red-600 font-medium' : 'text-slate-400' }}">
-                                {{ $followUp->due_at->format('d M Y, g:i A') }}
-                                @if ($followUp->isOverdue()) &middot; Overdue @endif
-                            </p>
-                        </div>
-                        <x-status-badge
-                            :color="match($followUp->status->value) { 'completed' => 'green', 'cancelled' => 'slate', default => $followUp->isOverdue() ? 'red' : 'amber' }"
-                            :label="$followUp->status->label()" />
-                    </div>
-                @empty
-                    <p class="text-sm text-slate-400">No follow-ups recorded yet.</p>
-                @endforelse
-            </x-summary-panel>
-        </section>
+            <h2 class="text-sm font-semibold mb-3" style="color: #172342;">Follow-ups</h2>
+            <div class="rounded-2xl bg-white p-5" style="border: 1px solid #E7E2D6;">
+                @include('follow_ups._quick-add', ['subjectType' => 'customer', 'subjectId' => $customer->id])
 
-        {{-- Activity --}}
-        <section id="activity">
-            <x-summary-panel title="Activity history">
-                @if ($activities->isNotEmpty())
-                    <div class="relative">
-                        @foreach ($activities as $activity)
-                            <div class="flex gap-3 pb-3 last:pb-0">
-                                <div class="flex flex-col items-center shrink-0">
-                                    <span class="h-1.5 w-1.5 rounded-full bg-brand-400 mt-1.5"></span>
-                                    @if (! $loop->last)<span class="w-px flex-1 bg-slate-100 mt-1"></span>@endif
-                                </div>
-                                <div class="flex-1 min-w-0 text-sm">
-                                    <div class="flex justify-between gap-2">
-                                        <span class="text-slate-600">{{ $activity->description }}</span>
-                                        <span class="text-xs text-slate-400 shrink-0">{{ $activity->created_at->diffForHumans() }}</span>
-                                    </div>
-                                    <span class="text-xs text-slate-400">by {{ $activity->causer->name ?? 'System' }}</span>
-                                </div>
-                            </div>
-                        @endforeach
+                @if ($followUps->isEmpty())
+                    <div class="flex items-center gap-2 mt-3 rounded-md px-3 py-2" style="background: #F8F7F3;">
+                        <span class="h-1.5 w-1.5 rounded-full" style="background: #16A36A;"></span>
+                        <p class="text-xs" style="color: #172342;">Nothing scheduled yet.</p>
                     </div>
                 @else
-                    <p class="text-sm text-slate-400">No recorded activity yet.</p>
+                    @if ($overdueFollowUps->isNotEmpty())
+                        <p class="text-[11px] font-semibold uppercase tracking-wide mt-4 mb-1" style="color: #B45309;">Overdue</p>
+                        @foreach ($overdueFollowUps as $followUp)
+                            @include('follow_ups._item', ['followUp' => $followUp])
+                        @endforeach
+                    @endif
+
+                    @if ($upcomingFollowUps->isNotEmpty())
+                        <p class="text-[11px] font-semibold uppercase tracking-wide mt-4 mb-1" style="color: #172342;">Upcoming</p>
+                        @foreach ($upcomingFollowUps as $followUp)
+                            @include('follow_ups._item', ['followUp' => $followUp])
+                        @endforeach
+                    @endif
+
+                    @if ($decidedFollowUps->isNotEmpty())
+                        <details class="mt-4">
+                            <summary class="text-[11px] font-semibold uppercase tracking-wide cursor-pointer" style="color: #94A3B8;">Completed &amp; cancelled ({{ $decidedFollowUps->count() }})</summary>
+                            <div class="mt-1">
+                                @foreach ($decidedFollowUps as $followUp)
+                                    @include('follow_ups._item', ['followUp' => $followUp])
+                                @endforeach
+                            </div>
+                        </details>
+                    @endif
                 @endif
-            </x-summary-panel>
+            </div>
+        </section>
+
+        {{-- Activity — chronological timeline, grouped by date --}}
+        <section id="activity">
+            <h2 class="text-sm font-semibold mb-3" style="color: #172342;">Activity</h2>
+            <div class="rounded-2xl bg-white p-5" style="border: 1px solid #E7E2D6;">
+                @if ($activities->isNotEmpty())
+                    @foreach ($activities->groupBy(fn ($a) => $a->created_at->format('Y-m-d')) as $date => $dayActivities)
+                        <p class="text-[11px] font-semibold uppercase tracking-wide mt-4 mb-2 first:mt-0" style="color: #94A3B8;">{{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}</p>
+                        <div class="relative">
+                            @foreach ($dayActivities as $activity)
+                                <div class="flex gap-3 pb-3 last:pb-0">
+                                    <div class="flex flex-col items-center shrink-0">
+                                        <span class="h-1.5 w-1.5 rounded-full mt-1.5" style="background: #D98262;"></span>
+                                        @if (! $loop->last)<span class="w-px flex-1 mt-1" style="background: #F3EEE2;"></span>@endif
+                                    </div>
+                                    <div class="flex-1 min-w-0 text-sm">
+                                        <div class="flex justify-between gap-2">
+                                            <span style="color: #172342;">{{ $activity->description }}</span>
+                                            <span class="text-xs shrink-0" style="color: #94A3B8;">{{ $activity->created_at->format('g:i A') }}</span>
+                                        </div>
+                                        <span class="text-xs" style="color: #94A3B8;">by {{ $activity->causer->name ?? 'System' }} &middot; {{ $activity->created_at->diffForHumans() }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endforeach
+                @else
+                    <p class="text-sm" style="color: #94A3B8;">No recorded activity yet.</p>
+                @endif
+            </div>
         </section>
     </div>
 @endsection

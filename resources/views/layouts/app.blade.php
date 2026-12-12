@@ -5,47 +5,84 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Dashboard') · {{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script>
+        // Read theme + sidebar-collapse preference before first paint, so
+        // there's no flash of the wrong theme or a sidebar that visibly
+        // snaps to its collapsed width after load.
+        (function () {
+            var theme = localStorage.getItem('meridian-theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+            if (localStorage.getItem('meridian-sidebar-collapsed') === 'true') {
+                document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+            }
+        })();
+    </script>
 </head>
 <body class="h-full">
     <div class="min-h-full lg:flex">
-        {{-- Mobile top bar + nav --}}
-        <details class="lg:hidden bg-brand-900 text-brand-100 group sticky top-0 z-30">
-            <summary class="list-none flex items-center justify-between h-14 px-4 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-inset">
-                <span class="flex items-center gap-2 text-base font-semibold">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold" style="background: #e8c893; color: #182349;">{{ Str::substr(config('app.name'), 0, 1) }}</span>
-                    {{ config('app.name') }}
-                </span>
-                <span class="flex items-center gap-1.5 text-sm text-brand-200 group-open:hidden">
-                    Menu
-                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" /></svg>
-                </span>
-                <span class="hidden text-sm text-brand-200 group-open:inline">Close</span>
-            </summary>
-            <nav class="px-3 pb-4 border-t border-brand-800/60 pt-3">
+        {{-- Mobile backdrop + slide-out drawer --}}
+        <div class="app-mobile-backdrop lg:hidden" data-mobile-nav-backdrop></div>
+        <aside class="app-mobile-drawer lg:hidden flex flex-col" data-mobile-nav-drawer>
+            <div class="app-brand">
+                <span class="app-brand-mark">{{ Str::substr(config('app.name'), 0, 1) }}</span>
+                <span class="app-brand-word">{{ config('app.name') }}</span>
+            </div>
+            <nav class="flex-1 overflow-y-auto px-0 py-4" data-mobile-nav-links>
                 @include('layouts.partials.nav-links')
             </nav>
-        </details>
+            <div class="app-sidebar-footer">
+                <x-avatar :name="auth()->user()->name" class="ring-2 ring-white/10" />
+                <div class="app-sidebar-footer-text">
+                    <p class="app-sidebar-footer-name">{{ auth()->user()->name }}</p>
+                    <p class="app-sidebar-footer-company">{{ auth()->user()->company->name ?? 'Super Admin' }}</p>
+                </div>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="app-sidebar-toggle" aria-label="Log out">
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4.25A2.25 2.25 0 015.25 2h5.5A2.25 2.25 0 0113 4.25v2a.75.75 0 01-1.5 0v-2a.75.75 0 00-.75-.75h-5.5a.75.75 0 00-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 00.75-.75v-2a.75.75 0 011.5 0v2A2.25 2.25 0 0110.75 18h-5.5A2.25 2.25 0 013 15.75V4.25z" clip-rule="evenodd" /><path fill-rule="evenodd" d="M6 10a.75.75 0 01.75-.75h9.546l-1.048-.943a.75.75 0 111.004-1.114l2.5 2.25a.75.75 0 010 1.114l-2.5 2.25a.75.75 0 11-1.004-1.114l1.048-.943H6.75A.75.75 0 016 10z" clip-rule="evenodd" /></svg>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        {{-- Mobile top bar --}}
+        <div class="lg:hidden app-topbar flex items-center justify-between h-14 px-4 sticky top-0 z-30">
+            <button type="button" class="app-sidebar-toggle" style="color: var(--shell-text-2);" aria-label="Open navigation" data-mobile-nav-open>
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" /></svg>
+            </button>
+            <span class="text-[15px] font-semibold" style="color: var(--shell-text);">{{ config('app.name') }}</span>
+            <button type="button" class="app-theme-toggle" aria-label="Toggle theme" data-theme-toggle>
+                <svg class="h-[18px] w-[18px] theme-icon-light" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 2zM10 15a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 15zM10 7a3 3 0 100 6 3 3 0 000-6zM15.657 5.404a.75.75 0 10-1.06-1.06l-1.061 1.06a.75.75 0 001.06 1.06l1.06-1.06zM6.464 14.596a.75.75 0 10-1.06-1.06l-1.06 1.06a.75.75 0 101.06 1.06l1.06-1.06zM18 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 0118 10zM5 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 015 10zM15.657 14.596l-1.06-1.06a.75.75 0 10-1.061 1.06l1.06 1.06a.75.75 0 001.06-1.06zM6.464 5.404L5.404 4.343a.75.75 0 10-1.06 1.06l1.06 1.061a.75.75 0 001.06-1.06z" /></svg>
+                <svg class="h-[18px] w-[18px] theme-icon-dark" style="display: none;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.455 2.004a.75.75 0 01.26.77 7 7 0 009.958 7.967.75.75 0 011.067.853A8.5 8.5 0 116.647 1.921a.75.75 0 01.808.083z" clip-rule="evenodd" /></svg>
+            </button>
+        </div>
 
         {{-- Desktop sidebar --}}
-        <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:flex-shrink-0 bg-brand-900 text-brand-100">
-            <div class="flex items-center gap-2.5 h-16 px-5 text-white shrink-0 border-b border-white/[0.06]">
-                <span class="flex h-8 w-8 items-center justify-center rounded-[9px] text-sm font-bold shadow-sm ring-1 ring-white/10" style="background: #e8c893; color: #182349;">{{ Str::substr(config('app.name'), 0, 1) }}</span>
-                <span class="text-[15px] font-semibold tracking-tight">{{ config('app.name') }}</span>
+        <aside class="hidden lg:flex lg:flex-col lg:flex-shrink-0 app-sidebar">
+            <div class="app-brand">
+                <span class="app-brand-mark">{{ Str::substr(config('app.name'), 0, 1) }}</span>
+                <span class="app-brand-word">{{ config('app.name') }}</span>
             </div>
 
-            <nav class="flex-1 overflow-y-auto px-3 py-4">
+            <nav class="flex-1 overflow-y-auto py-4">
                 @include('layouts.partials.nav-links')
             </nav>
 
-            <div class="border-t border-white/[0.06] p-3">
-                <details class="relative">
-                    <summary class="list-none flex cursor-pointer items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-white/[0.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50">
+            <div class="px-3 pb-2">
+                <button type="button" class="app-sidebar-toggle" data-sidebar-collapse-toggle aria-label="Collapse sidebar">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
+                </button>
+            </div>
+
+            <div class="app-sidebar-footer">
+                <details class="relative w-full">
+                    <summary class="list-none cursor-pointer flex items-center gap-2.5 focus-visible:outline-none">
                         <x-avatar :name="auth()->user()->name" class="ring-2 ring-white/10" />
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[13.5px] font-medium text-white truncate">{{ auth()->user()->name }}</p>
-                            <p class="text-xs text-brand-400 truncate">{{ auth()->user()->company->name ?? 'Super Admin' }}</p>
+                        <div class="app-sidebar-footer-text">
+                            <p class="app-sidebar-footer-name">{{ auth()->user()->name }}</p>
+                            <p class="app-sidebar-footer-company">{{ auth()->user()->company->name ?? 'Super Admin' }}</p>
                         </div>
-                        <svg class="h-4 w-4 text-brand-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
+                        <svg class="h-4 w-4 shrink-0 app-nav-label" style="color: #6E7A9E;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                     </summary>
                     <div class="absolute left-0 bottom-full mb-2 w-full bg-white rounded-lg shadow-lg border border-slate-200 py-1.5 text-sm z-20">
                         <form method="POST" action="{{ route('logout') }}">
@@ -58,18 +95,23 @@
         </aside>
 
         <div class="flex-1 min-w-0 flex flex-col">
-            {{-- Header --}}
-            <header class="h-14 bg-white/90 backdrop-blur border-b border-slate-200 flex items-center gap-3 px-4 sm:px-6 shrink-0 sticky top-0 z-20">
-                <h1 class="hidden sm:block text-[15px] font-semibold text-slate-800 shrink-0">@yield('title', 'Dashboard')</h1>
+            {{-- Desktop header --}}
+            <header class="hidden lg:flex app-topbar h-14 items-center gap-3 px-4 sm:px-6 shrink-0 sticky top-0 z-20">
+                <h1 class="text-[15px] font-semibold app-topbar-title shrink-0">@yield('title', 'Dashboard')</h1>
 
                 <div class="flex-1"></div>
 
                 <div class="flex items-center gap-2 sm:gap-3">
+                    <button type="button" class="app-theme-toggle" aria-label="Toggle theme" data-theme-toggle>
+                        <svg class="h-[18px] w-[18px] theme-icon-light" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 2zM10 15a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 15zM10 7a3 3 0 100 6 3 3 0 000-6zM15.657 5.404a.75.75 0 10-1.06-1.06l-1.061 1.06a.75.75 0 001.06 1.06l1.06-1.06zM6.464 14.596a.75.75 0 10-1.06-1.06l-1.06 1.06a.75.75 0 101.06 1.06l1.06-1.06zM18 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 0118 10zM5 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 015 10zM15.657 14.596l-1.06-1.06a.75.75 0 10-1.061 1.06l1.06 1.06a.75.75 0 001.06-1.06zM6.464 5.404L5.404 4.343a.75.75 0 10-1.06 1.06l1.06 1.061a.75.75 0 001.06-1.06z" /></svg>
+                        <svg class="h-[18px] w-[18px] theme-icon-dark" style="display: none;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.455 2.004a.75.75 0 01.26.77 7 7 0 009.958 7.967.75.75 0 011.067.853A8.5 8.5 0 116.647 1.921a.75.75 0 01.808.083z" clip-rule="evenodd" /></svg>
+                    </button>
+
                     @hasanyrole('company_admin|company_user')
                         <details class="relative">
-                            <summary class="list-none flex cursor-pointer items-center gap-1.5 rounded-md bg-brand-700 text-white text-[13px] font-medium px-3 py-1.5 hover:bg-brand-800 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1">
+                            <summary class="list-none flex cursor-pointer items-center gap-1.5 rounded-md bg-accent-500 text-white text-[13px] font-medium px-3 py-1.5 hover:bg-accent-600 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-1">
                                 <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" /></svg>
-                                <span class="hidden sm:inline">Quick add</span>
+                                <span>Quick add</span>
                             </summary>
                             <div class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-slate-200 py-1.5 text-sm z-20">
                                 <a href="{{ route('leads.create') }}" class="block px-3.5 py-2 hover:bg-slate-50">Lead</a>
@@ -82,8 +124,8 @@
                         </details>
                     @endhasanyrole
 
-                    <details class="relative lg:hidden">
-                        <summary aria-label="Account menu" class="list-none flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                    <details class="relative">
+                        <summary aria-label="Account menu" class="list-none flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500">
                             <x-avatar :name="auth()->user()->name" size="sm" />
                         </summary>
                         <div class="absolute right-0 mt-2 w-44 bg-white rounded-lg shadow-lg border border-slate-200 py-1.5 text-sm z-20">

@@ -23,6 +23,62 @@ document.addEventListener('submit', (event) => {
     });
 });
 
+// Application shell interactions — sidebar collapse, mobile drawer, theme
+// toggle. Preferences persist to localStorage; the actual initial
+// data-theme/data-sidebar-collapsed attributes are set synchronously in an
+// inline <head> script (see layouts/app.blade.php) to avoid a flash.
+document.addEventListener('DOMContentLoaded', () => {
+    const root = document.documentElement;
+
+    const syncThemeIcons = () => {
+        const isDark = root.getAttribute('data-theme') === 'dark';
+        document.querySelectorAll('.theme-icon-light').forEach((el) => { el.style.display = isDark ? 'none' : ''; });
+        document.querySelectorAll('.theme-icon-dark').forEach((el) => { el.style.display = isDark ? '' : 'none'; });
+    };
+    syncThemeIcons();
+
+    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-theme', next);
+            localStorage.setItem('meridian-theme', next);
+            syncThemeIcons();
+        });
+    });
+
+    const collapseToggle = document.querySelector('[data-sidebar-collapse-toggle]');
+    if (collapseToggle) {
+        collapseToggle.addEventListener('click', () => {
+            const collapsed = root.getAttribute('data-sidebar-collapsed') === 'true';
+            if (collapsed) {
+                root.removeAttribute('data-sidebar-collapsed');
+            } else {
+                root.setAttribute('data-sidebar-collapsed', 'true');
+            }
+            localStorage.setItem('meridian-sidebar-collapsed', String(!collapsed));
+        });
+    }
+
+    const openMobileNav = () => { root.setAttribute('data-mobile-nav-open', 'true'); };
+    const closeMobileNav = () => { root.removeAttribute('data-mobile-nav-open'); };
+
+    document.querySelectorAll('[data-mobile-nav-open]').forEach((button) => {
+        button.addEventListener('click', openMobileNav);
+    });
+    document.querySelectorAll('[data-mobile-nav-backdrop]').forEach((backdrop) => {
+        backdrop.addEventListener('click', closeMobileNav);
+    });
+    const mobileLinks = document.querySelector('[data-mobile-nav-links]');
+    if (mobileLinks) {
+        mobileLinks.addEventListener('click', (event) => {
+            if (event.target.closest('a')) closeMobileNav();
+        });
+    }
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeMobileNav();
+    });
+});
+
 window.addEventListener('pageshow', () => {
     document.querySelectorAll('[data-busy-original]').forEach((control) => {
         const isButton = control.tagName === 'BUTTON';

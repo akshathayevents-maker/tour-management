@@ -1,23 +1,26 @@
 @php
     $groups = [];
 
-    $groups['Overview'] = [
+    $groups['Workspace'] = [
         ['route' => 'dashboard', 'match' => ['dashboard'], 'label' => 'Dashboard', 'icon' => 'home'],
     ];
 
     if (auth()->user()->hasAnyRole(['company_admin', 'company_user'])) {
-        $groups['Sales'] = [
+        $groups['Customer Relationships'] = [
             ['route' => 'leads.index', 'match' => ['leads.*'], 'label' => 'Leads', 'icon' => 'bolt'],
             ['route' => 'enquiries.index', 'match' => ['enquiries.*'], 'label' => 'Enquiries', 'icon' => 'chat'],
             ['route' => 'customers.index', 'match' => ['customers.*'], 'label' => 'Customers', 'icon' => 'users'],
             ['route' => 'follow-ups.index', 'match' => ['follow-ups.*'], 'label' => 'Follow-ups', 'icon' => 'bell'],
         ];
 
-        $groups['Operations'] = [
+        $groups['Travel Operations'] = [
             ['route' => 'trips.index', 'match' => ['trips.*', 'itineraries.*', 'quotation-versions.*'], 'label' => 'Trips', 'icon' => 'map'],
             ['route' => 'bookings.index', 'match' => ['bookings.*', 'invoices.*'], 'label' => 'Bookings', 'icon' => 'check'],
-            ['route' => 'suppliers.index', 'match' => ['suppliers.*'], 'label' => 'Suppliers', 'icon' => 'truck'],
             ['route' => 'itinerary-templates.index', 'match' => ['itinerary-templates.*'], 'label' => 'Itinerary templates', 'icon' => 'map'],
+            ['route' => 'suppliers.index', 'match' => ['suppliers.*'], 'label' => 'Suppliers', 'icon' => 'truck'],
+        ];
+
+        $groups['Finance'] = [
             ['route' => 'money', 'match' => ['money'], 'label' => 'Money', 'icon' => 'wallet'],
         ];
     }
@@ -32,13 +35,6 @@
             ['route' => 'admin.users.index', 'match' => ['admin.users.*'], 'label' => 'Users', 'icon' => 'user-group'],
         ];
     }
-
-    $groupAccents = [
-        'Overview' => '#94a3b8',
-        'Sales' => '#22d3ee',
-        'Operations' => '#a78bfa',
-        'Administration' => '#fbbf24',
-    ];
 
     $icons = [
         'home' => 'M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 11-1.06 1.06l-.97-.97V19.5a1.5 1.5 0 01-1.5 1.5h-3.25a.75.75 0 01-.75-.75V16a1 1 0 00-1-1h-1.36a1 1 0 00-1 1v4.25a.75.75 0 01-.75.75H6.31a1.5 1.5 0 01-1.5-1.5v-6.88l-.97.97a.75.75 0 11-1.06-1.06l8.69-8.69z',
@@ -56,22 +52,17 @@
 @endphp
 
 @foreach ($groups as $groupLabel => $items)
-    <div class="{{ $loop->first ? '' : 'mt-6' }}">
-        <p class="px-3 mb-2 text-[10.5px] font-semibold uppercase tracking-widest" style="color: {{ $groupAccents[$groupLabel] ?? '#94a3b8' }}; opacity: 0.75;">{{ $groupLabel }}</p>
+    <div class="app-nav-group">
+        <p class="app-nav-group-title">{{ $groupLabel }}</p>
         <div class="space-y-0.5">
             @foreach ($items as $item)
                 @php $active = request()->routeIs(...$item['match']); @endphp
-                <a href="{{ route($item['route']) }}"
-                   class="group relative flex items-center gap-2.5 pl-3.5 pr-3 py-2 rounded-lg text-[13.5px] font-medium transition-colors
-                          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-brand-900
-                          {{ $active ? 'bg-gradient-to-r from-white/[0.09] to-white/[0.03] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]' : 'text-brand-200/80 hover:bg-white/[0.04] hover:text-white' }}">
-                    @if ($active)
-                        <span class="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-accent-500 shadow-[0_0_8px_theme(colors.accent.500)]"></span>
-                    @endif
-                    <svg class="h-[17px] w-[17px] shrink-0 {{ $active ? 'text-accent-400' : 'text-brand-400/70 group-hover:text-brand-300' }}" viewBox="0 0 24 24" fill="currentColor">
+                <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}"
+                   class="app-nav-item {{ $active ? 'is-active' : '' }}">
+                    <svg class="app-nav-icon" viewBox="0 0 24 24" fill="currentColor">
                         <path fill-rule="evenodd" d="{{ $icons[$item['icon']] }}" clip-rule="evenodd" />
                     </svg>
-                    {{ $item['label'] }}
+                    <span class="app-nav-label">{{ $item['label'] }}</span>
                 </a>
             @endforeach
         </div>
