@@ -216,4 +216,22 @@ class IndexPagesTest extends TestCase
         $this->get(route('suppliers.index'))->assertOk()
             ->assertViewHas('activeSuppliers', 2)->assertViewHas('notAvailableCount', 1)->assertViewHas('openCount', 1);
     }
+
+    public function test_a_cancelled_booking_shows_nothing_due_everywhere(): void
+    {
+        $enquiry = $this->make(Enquiry::class);
+        $trip = $this->make(Trip::class, ['customer_id' => $enquiry->customer_id, 'enquiry_id' => $enquiry->id]);
+        $booking = $this->make(Booking::class, ['customer_id' => $enquiry->customer_id, 'trip_id' => $trip->id, 'status' => BookingStatus::Confirmed]);
+        $this->make(BookingItem::class, ['booking_id' => $booking->id, 'sell_price' => 7321]);
+
+        $this->get(route('bookings.index'))->assertSee('<span class="ix-owe">7,321</span>', false);
+        $this->get(route('enquiries.show', $enquiry))->assertSee('7,321.00 due');
+
+        $booking->update(['status' => BookingStatus::Cancelled]);
+
+        $this->get(route('bookings.index'))->assertSee('Nothing due')->assertDontSee('<span class="ix-owe">', false);
+        $this->get(route('enquiries.show', $enquiry))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
+        $this->get(route('bookings.show', $booking))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
+        $this->get(route('dashboard'))->assertSee('Nothing due')->assertDontSee('7,321 due');
+    }
 }

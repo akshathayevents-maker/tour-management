@@ -8,9 +8,10 @@ use App\Http\Requests\Enquiry\UpdateEnquiryRequest;
 use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
-use App\Models\Supplier;
 use App\Services\FormSuggestionService;
 use App\Services\SalesStageService;
+use App\Services\SupplierAvailabilityService;
+use App\Services\TripJourneyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -156,27 +157,34 @@ class EnquiryController extends Controller
             ->with('status', 'Enquiry created.');
     }
 
-    public function show(Enquiry $enquiry): View
+    public function show(Enquiry $enquiry, TripJourneyService $journeys, SupplierAvailabilityService $suppliers): View
     {
         $this->authorize('view', $enquiry);
 
-        $enquiry->load('customer', 'owner', 'lead', 'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments');
-        $followUps = $enquiry->followUps()->pending()->orderBy('due_at')->get();
-        $activities = Activity::forSubject($enquiry)->with('causer')->latest()->limit(20)->get();
+        $enquiry->load([
+            'customer', 'owner', 'lead', 'trip.travellers', 'trip.itinerary.days.items',
+            'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments',
+        ]);
 
-        $quotation = $enquiry->trip?->quotation;
-        $latestVersion = $quotation?->latestVersion();
-        $booking = $enquiry->trip?->activeBooking();
+        $followUps = $enquiry->followUps()->pending();
+        $activities = Activity::forSubject($enquiry);
 
-        // The call sheet for this trip: suppliers in that place, on those dates.
-        $supplierCheck = $enquiry->status->isOpen() && $enquiry->start_date ? route('suppliers.index', array_filter([
-            'location' => Supplier::query()->whereNotNull('operating_location')->distinct()->pluck('operating_location')
-                ->first(fn (string $place) => mb_strtolower(trim($place)) === mb_strtolower(trim($enquiry->destination))),
-            'available_from' => $enquiry->start_date->toDateString(),
-            'available_to' => $enquiry->end_date?->toDateString(),
-        ])) : null;
-
-        return view('enquiries.show', compact('enquiry', 'followUps', 'activities', 'quotation', 'latestVersion', 'booking', 'supplierCheck'));
+        return view('enquiries.show', [
+            'enquiry' => $enquiry,
+            'trip' => $enquiry->trip,
+            'journey' => $journeys->for($enquiry, $enquiry->trip),
+            'otherTrips' => $enquiry->customer->trips()
+                ->when($enquiry->trip, fn ($query) => $query->whereKeyNot($enquiry->trip->id))
+                ->whereHas('bookings', fn ($query) => $query->billable())
+                ->count(),
+            'supplierCheck' => $enquiry->status->isOpen() && $enquiry->start_date
+                ? $suppliers->searchUrl($enquiry->destination, $enquiry->start_date, $enquiry->end_date)
+                : null,
+            'followUpTotal' => (clone $followUps)->count(),
+            'followUps' => $followUps->orderBy('due_at')->limit(20)->get(),
+            'activityTotal' => (clone $activities)->count(),
+            'activities' => $activities->with('causer')->latest()->latest('id')->limit(20)->get(),
+        ]);
     }
 
     public function edit(Enquiry $enquiry): View

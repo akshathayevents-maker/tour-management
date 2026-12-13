@@ -12,10 +12,11 @@ class ItineraryDayController extends Controller
 {
     public function store(StoreItineraryDayRequest $request, Itinerary $itinerary): RedirectResponse
     {
-        $itinerary->days()->create($request->validated());
+        $day = $itinerary->days()->create($request->validated());
 
         return redirect()
-            ->route('trips.show', $itinerary->trip)
+            ->to(route('trips.show', $itinerary->trip)."#day-{$day->id}")
+            ->with('adding_to_day', $day->id)
             ->with('status', 'Day added.');
     }
 
@@ -24,7 +25,7 @@ class ItineraryDayController extends Controller
         $itineraryDay->update($request->validated());
 
         return redirect()
-            ->route('trips.show', $itineraryDay->itinerary->trip)
+            ->to(route('trips.show', $itineraryDay->itinerary->trip)."#day-{$itineraryDay->id}")
             ->with('status', 'Day updated.');
     }
 
@@ -36,7 +37,7 @@ class ItineraryDayController extends Controller
         $itineraryDay->delete();
 
         return redirect()
-            ->route('trips.show', $trip)
+            ->to(route('trips.show', $trip).'#itinerary')
             ->with('status', 'Day removed.');
     }
 }

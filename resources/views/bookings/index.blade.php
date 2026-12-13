@@ -159,7 +159,9 @@
                         @endif
                     </div>
                     <div class="ix-cell ix-num" data-label="Still owes">
-                        @if ($owes > 0)
+                        @if (! $booking->isBillable())
+                            <span class="desk-context">Nothing due</span>
+                        @elseif ($owes > 0)
                             <span class="ix-owe">{{ number_format($owes, 0) }}</span>
                         @elseif ($value > 0)
                             <span class="ix-tag hue-green">Paid</span>

@@ -9,8 +9,11 @@ use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
 use App\Models\Trip;
+use App\Services\CustomerHistoryService;
 use App\Services\FormSuggestionService;
 use App\Services\SalesStageService;
+use App\Services\SupplierAvailabilityService;
+use App\Services\TripJourneyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -151,7 +154,7 @@ class TripController extends Controller
             ->with('status', "Trip to \"{$trip->destination}\" created.");
     }
 
-    public function show(Trip $trip): View
+    public function show(Trip $trip, TripJourneyService $journeys, CustomerHistoryService $history, SupplierAvailabilityService $suppliers): View
     {
         $this->authorize('view', $trip);
 
@@ -159,13 +162,25 @@ class TripController extends Controller
             'customer', 'enquiry', 'owner', 'travellers',
             'itinerary.days.items',
             'quotation.versions.lineItems',
-            'bookings.items', 'bookings.checklistItems',
+            'bookings.items', 'bookings.payments',
         ]);
 
-        $followUps = $trip->followUps()->pending()->orderBy('due_at')->get();
-        $activities = Activity::forSubject($trip)->with('causer')->latest()->limit(20)->get();
+        $stage = $history->stage($trip);
+        $followUps = $trip->followUps()->pending();
+        $activities = Activity::forSubject($trip);
 
-        return view('trips.show', compact('trip', 'followUps', 'activities'));
+        return view('trips.show', [
+            'trip' => $trip,
+            'stage' => $stage,
+            'journey' => $journeys->for($trip->enquiry, $trip),
+            'supplierCheck' => $trip->start_date && in_array($stage, ['now', 'upcoming'], true)
+                ? $suppliers->searchUrl($trip->destination, $trip->start_date, $trip->end_date)
+                : null,
+            'followUpTotal' => (clone $followUps)->count(),
+            'followUps' => $followUps->orderBy('due_at')->limit(20)->get(),
+            'activityTotal' => (clone $activities)->count(),
+            'activities' => $activities->with('causer')->latest()->latest('id')->limit(20)->get(),
+        ]);
     }
 
     public function edit(Trip $trip): View

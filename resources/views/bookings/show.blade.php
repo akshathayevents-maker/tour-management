@@ -112,9 +112,9 @@
                 <span class="dep-label">Traveller names</span>
                 <span class="dep-value">{{ $named === 0 ? 'None added' : ($trip->travellers_count > $named ? "{$named} of {$trip->travellers_count} added" : '✓ '.$named.' added') }}</span>
             </div>
-            <div class="dep-check {{ $balance < 0 ? 'is-open' : ($sellTotal <= 0 ? '' : ($balance > 0 ? 'is-open' : 'is-ok')) }}">
+            <div class="dep-check {{ ! $booking->isBillable() ? '' : ($balance < 0 ? 'is-open' : ($sellTotal <= 0 ? '' : ($balance > 0 ? 'is-open' : 'is-ok'))) }}">
                 <span class="dep-label">Customer balance</span>
-                <span class="dep-value">{{ $sellTotal <= 0 && $balance >= 0 ? 'Not priced' : ($balance > 0 ? number_format($balance, 2).' due' : ($balance < 0 ? 'Overpaid by '.number_format(abs($balance), 2) : '✓ Paid in full')) }}</span>
+                <span class="dep-value">{{ ! $booking->isBillable() ? 'Nothing due' : ($sellTotal <= 0 && $balance >= 0 ? 'Not priced' : ($balance > 0 ? number_format($balance, 2).' due' : ($balance < 0 ? 'Overpaid by '.number_format(abs($balance), 2) : '✓ Paid in full'))) }}</span>
             </div>
             @if ($supplierCost > 0)
                 <div class="dep-check {{ $supplierPayable > 0 ? 'is-open' : 'is-ok' }}">
@@ -211,7 +211,11 @@
                         <div class="bk-sums">
                             <div><span>Selling total</span><b>{{ number_format($sellTotal, 2) }}</b></div>
                             <div><span>Received</span><b>{{ number_format($paidTotal, 2) }}</b></div>
-                            <div><span>{{ $balance < 0 ? 'Overpaid' : 'Balance due' }}</span><b class="{{ $balance == 0 ? 'is-ok' : 'is-open' }}">{{ number_format(abs($balance), 2) }}</b></div>
+                            @if ($booking->isBillable())
+                                <div><span>{{ $balance < 0 ? 'Overpaid' : 'Balance due' }}</span><b class="{{ $balance == 0 ? 'is-ok' : 'is-open' }}">{{ number_format(abs($balance), 2) }}</b></div>
+                            @else
+                                <div><span>Balance due</span><b>Nothing due</b></div>
+                            @endif
                             <span class="dep-bar" role="img" aria-label="{{ $paidPct($paidTotal, $sellTotal) }}% received"><span style="width: {{ $paidPct($paidTotal, $sellTotal) }}%"></span></span>
                         </div>
                     @endif

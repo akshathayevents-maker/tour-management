@@ -8,14 +8,17 @@ use App\Http\Requests\Customer\UpdateCustomerRequest;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Trip;
+use App\Services\CustomerHistoryService;
 use App\Services\FormSuggestionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Spatie\Activitylog\Models\Activity;
 
 class CustomerController extends Controller
 {
+    /** Timeline rows shown before "Show all". */
+    private const HISTORY_ROWS = 30;
+
     public function index(Request $request): View
     {
         $this->authorize('viewAny', Customer::class);
@@ -48,7 +51,7 @@ class CustomerController extends Controller
             'upcoming_trips' => $query->whereHas('trips', fn ($q) => $q
                 ->where('status', '!=', TripStatus::Cancelled)
                 ->where('start_date', '>=', now()->toDateString())),
-            'with_balance' => $query->whereHas('bookings', fn ($q) => $q->withBalanceDue()),
+            'with_balance' => $query->whereHas('bookings', fn ($q) => $q->billable()->withBalanceDue()),
             'recent' => $query->where('created_at', '>=', now()->startOfMonth()),
             default => null,
         };
@@ -59,9 +62,12 @@ class CustomerController extends Controller
         // already-eager-loaded collections (same reasoning as the
         // Customer 360 profile) so the view never re-derives this math.
         $customers->getCollection()->transform(function (Customer $customer) {
-            $customer->totalBookingValue = $customer->bookings->sum(fn ($b) => $b->totalSellPrice());
-            $customer->totalCollected = $customer->bookings->sum(fn ($b) => $b->totalPaid());
-            $customer->outstandingBalance = $customer->bookings->sum(fn ($b) => max(0, $b->amountRemaining()));
+            // Cancelled bookings are left out, as on the Money page.
+            $billable = $customer->bookings->filter->isBillable();
+            $customer->billableCount = $billable->count();
+            $customer->totalBookingValue = $billable->sum(fn ($b) => $b->totalSellPrice());
+            $customer->totalCollected = $billable->sum(fn ($b) => $b->totalPaid());
+            $customer->outstandingBalance = $billable->sum(fn ($b) => max(0, $b->amountRemaining()));
             // Trips arrive latest first, so the nearest one is the last match.
             $customer->upcomingTrip = $customer->trips->last(fn ($t) => $t->status !== TripStatus::Cancelled
                 && $t->start_date !== null
@@ -86,8 +92,8 @@ class CustomerController extends Controller
                 ->orderBy('start_date')
                 ->value('start_date'),
             'addedThisMonth' => Customer::where('created_at', '>=', now()->startOfMonth())->count(),
-            'withBalance' => Customer::whereHas('bookings', fn ($q) => $q->withBalanceDue())->count(),
-            'outstandingTotal' => (float) Booking::query()->withBalanceDue()->toBase()->sum(Booking::balanceDueExpression()),
+            'withBalance' => Customer::whereHas('bookings', fn ($q) => $q->billable()->withBalanceDue())->count(),
+            'outstandingTotal' => (float) Booking::query()->billable()->withBalanceDue()->toBase()->sum(Booking::balanceDueExpression()),
         ];
 
         return view('customers.index', compact('customers', 'stats'));
@@ -121,7 +127,7 @@ class CustomerController extends Controller
             ->with('status', "Customer \"{$customer->name}\" created.");
     }
 
-    public function show(Customer $customer): View
+    public function show(Request $request, Customer $customer, CustomerHistoryService $history): View
     {
         $this->authorize('view', $customer);
 
@@ -130,54 +136,38 @@ class CustomerController extends Controller
             'leads' => fn ($query) => $query->latest(),
         ]);
 
-        $trips = $customer->trips()
-            ->with(['enquiry', 'quotation.versions.lineItems', 'itinerary'])
-            ->latest('start_date')
-            ->get();
+        $trips = $history->trips($customer);
+        $stages = $history->byStage($trips);
+        $bookings = $trips->flatMap->bookings;
 
-        // The inverse of Quotation::trip() isn't populated by eager-loading
-        // the forward quotation() relation, so set it manually to avoid an
-        // N+1 when the view reads $quotation->trip->destination.
-        $trips->each(fn ($trip) => $trip->quotation?->setRelation('trip', $trip));
+        // A cancelled booking has no value and nothing left to collect. Money
+        // already received on one is real, so it stays in the collected total
+        // and is named separately: it may have to be refunded.
+        [$billable, $cancelled] = $bookings->partition->isBillable();
 
-        // Loaded once here (items + payments) so Booking::totalSellPrice(),
-        // totalPaid() and amountRemaining() — which sum already-loaded
-        // collections rather than querying — can be reused everywhere
-        // below without N+1s or re-deriving the arithmetic.
-        $bookings = $customer->bookings()
-            ->with(['items', 'payments', 'trip'])
-            ->latest()
-            ->get();
+        $timeline = $history->timeline($customer, $trips);
+        $allHistory = $request->query('history') === 'all';
+        $followUps = $history->followUps($customer)->pending();
 
-        $totalBookingValue = $bookings->sum(fn ($booking) => $booking->totalSellPrice());
-        $totalCollected = $bookings->sum(fn ($booking) => $booking->totalPaid());
-        $outstandingBalance = $bookings->sum(fn ($booking) => max(0, $booking->amountRemaining()));
-
-        $upcomingTrip = $trips->first(fn ($trip) => $trip->status !== TripStatus::Cancelled
-            && $trip->start_date !== null
-            && $trip->start_date->isFuture());
-
-        $quotations = $trips->pluck('quotation')->filter()->values();
-
-        // Keyed by enquiry_id so the Enquiries section can show "converted
-        // to trip" without an extra query per row — every trip already
-        // carries its originating enquiry_id (nullable, set when a trip
-        // is created from an enquiry rather than ad-hoc).
-        $tripByEnquiryId = $trips->filter(fn ($trip) => $trip->enquiry_id !== null)
-            ->keyBy('enquiry_id');
-
-        $customerPayments = $bookings->flatMap(fn ($booking) => $booking->payments)
-            ->sortByDesc('paid_at')
-            ->values();
-
-        $followUps = $customer->followUps()->orderByDesc('due_at')->get();
-        $activities = Activity::forSubject($customer)->with('causer')->latest()->limit(20)->get();
-
-        return view('customers.show', compact(
-            'customer', 'trips', 'bookings', 'quotations', 'tripByEnquiryId',
-            'totalBookingValue', 'totalCollected', 'outstandingBalance', 'upcomingTrip',
-            'customerPayments', 'followUps', 'activities',
-        ));
+        return view('customers.show', [
+            'customer' => $customer,
+            'stages' => $stages,
+            'tripTotal' => $trips->count(),
+            'places' => $stages->only(['now', 'taken'])->flatten(1)->countBy('destination'),
+            'totalBookingValue' => $billable->sum(fn ($booking) => $booking->totalSellPrice()),
+            'totalCollected' => $bookings->sum(fn ($booking) => $booking->totalPaid()),
+            'collectedOnCancelled' => $cancelled->sum(fn ($booking) => $booking->totalPaid()),
+            'outstandingBalance' => $billable->sum(fn ($booking) => max(0, $booking->amountRemaining())),
+            'customerPayments' => $bookings->flatMap->payments->sortByDesc('paid_at')->values(),
+            // Nothing is asked for twice: a lead that became an enquiry shows as the enquiry.
+            'openLeads' => $customer->leads->whereNotIn('id', $customer->enquiries->pluck('lead_id')->filter()),
+            'tripByEnquiryId' => $trips->whereNotNull('enquiry_id')->keyBy('enquiry_id'),
+            'quotations' => $trips->pluck('quotation')->filter()->values(),
+            'followUpTotal' => (clone $followUps)->count(),
+            'followUps' => $followUps->with('followupable')->orderBy('due_at')->limit(10)->get(),
+            'timelineTotal' => $timeline->count(),
+            'timeline' => $allHistory ? $timeline : $timeline->take(self::HISTORY_ROWS),
+        ]);
     }
 
     public function edit(Customer $customer): View

@@ -13,18 +13,44 @@ document.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.hasAttribute('data-no-busy')) return;
 
-    form.querySelectorAll('button[type="submit"]:not([disabled]), input[type="submit"]:not([disabled])').forEach((control) => {
-        const isButton = control.tagName === 'BUTTON';
-        control.dataset.busyOriginal = isButton ? control.innerHTML : control.value;
-        const busyText = control.dataset.busyText || 'Processing…';
-        if (isButton) {
-            control.innerHTML = busyText;
-        } else {
-            control.value = busyText;
-        }
-        control.disabled = true;
-        control.setAttribute('aria-busy', 'true');
+    // Wait until the browser has read the form: a disabled button's own
+    // name and value would otherwise be left out of what is sent.
+    setTimeout(() => {
+        form.querySelectorAll('button[type="submit"]:not([disabled]), input[type="submit"]:not([disabled])').forEach((control) => {
+            const isButton = control.tagName === 'BUTTON';
+            control.dataset.busyOriginal = isButton ? control.innerHTML : control.value;
+            const busyText = control.dataset.busyText || 'Processing…';
+            if (isButton) {
+                control.innerHTML = busyText;
+            } else {
+                control.value = busyText;
+            }
+            control.disabled = true;
+            control.setAttribute('aria-busy', 'true');
+        });
     });
+});
+
+// Browsers ignore autofocus when the address points at a part of the page, and
+// jumping to that part clears the focus, so set it once the page has settled.
+if (location.hash) {
+    window.addEventListener('load', () => setTimeout(() => {
+        if (document.activeElement === document.body) document.querySelector('[autofocus]')?.focus({ preventScroll: true });
+    }));
+}
+
+// Date and time boxes open their calendar from a click anywhere in the box,
+// not only on the small icon. Typing a date still works.
+document.addEventListener('click', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !['date', 'datetime-local', 'month', 'week', 'time'].includes(input.type)) return;
+    if (input.disabled || input.readOnly) return;
+
+    try {
+        input.showPicker();
+    } catch {
+        // Older browsers: the icon still opens it.
+    }
 });
 
 // Application shell interactions — sidebar collapse, mobile drawer, theme

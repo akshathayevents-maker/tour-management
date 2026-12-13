@@ -2,7 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BookingItemStatus;
+use App\Enums\BookingStatus;
+use App\Enums\FollowUpStatus;
 use App\Enums\TripStatus;
 use App\Models\Booking;
 use App\Models\BookingItem;
@@ -110,9 +111,9 @@ class CustomerProfileTest extends TestCase
         $response = $this->actingAs($user)->get(route('customers.show', $customer));
 
         $response->assertOk();
-        $response->assertSee('No trips recorded yet');
-        $response->assertSee('No payments recorded yet');
-        $response->assertSee('No quotations yet');
+        $response->assertSee('No trips yet');
+        $response->assertSee('No payments yet');
+        $response->assertSee('No enquiries or quotations');
     }
 
     public function test_cross_company_booking_and_payment_data_does_not_leak_onto_profile(): void
@@ -152,6 +153,40 @@ class CustomerProfileTest extends TestCase
         $response->assertOk();
         $response->assertSee('Still Owing');
         $response->assertDontSee('Paid In Full');
+    }
+
+    public function test_cancelled_bookings_are_not_owed_on_the_list_or_the_profile(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $book = function (Customer $customer, BookingStatus $status, int $price, int $paid) use ($company) {
+            $trip = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id]);
+            $booking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id, 'status' => $status]);
+            BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'sell_price' => $price]);
+            CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'amount' => $paid]);
+        };
+
+        $cancelledOnly = Customer::factory()->create(['company_id' => $company->id, 'name' => 'Cancelled Only']);
+        $book($cancelledOnly, BookingStatus::Cancelled, 9000, 1500);
+        $mixed = Customer::factory()->create(['company_id' => $company->id, 'name' => 'Mixed Bookings']);
+        $book($mixed, BookingStatus::Cancelled, 7000, 500);
+        $book($mixed, BookingStatus::Confirmed, 4000, 1000);
+        $book($mixed, BookingStatus::Completed, 2000, 500);
+
+        $list = $this->get(route('customers.index'))->assertOk();
+        $this->assertSame(1, $list->viewData('stats')['withBalance']);
+        $this->assertSame(4500.0, $list->viewData('stats')['outstandingTotal']);
+        $rows = $list->viewData('customers')->keyBy('id');
+        $this->assertEquals([0, 0], [$rows[$cancelledOnly->id]->outstandingBalance, $rows[$cancelledOnly->id]->totalBookingValue]);
+        $this->assertEquals([4500, 6000, 1500], [$rows[$mixed->id]->outstandingBalance, $rows[$mixed->id]->totalBookingValue, $rows[$mixed->id]->totalCollected]);
+
+        $this->get(route('customers.index', ['filter' => 'with_balance']))->assertSee('Mixed Bookings')->assertDontSee('Cancelled Only');
+        $this->assertEquals($list->viewData('stats')['outstandingTotal'], $this->get(route('money'))->viewData('customerTotal'));
+
+        // Cash already taken on the cancelled booking is still shown.
+        $this->get(route('customers.show', $cancelledOnly))->assertOk()
+            ->assertViewHas('outstandingBalance', 0)->assertViewHas('totalCollected', 1500.0)
+            ->assertSee('Nothing due')->assertSee('1,500 was received on cancelled bookings');
     }
 
     public function test_directory_filter_upcoming_trips_excludes_customers_without_future_trips(): void
@@ -282,7 +317,7 @@ class CustomerProfileTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('customers.show', $customer));
 
-        $response->assertOk()->assertSee('Converted to trip');
+        $response->assertOk()->assertSee('Became a trip');
     }
 
     public function test_customer_index_query_count_does_not_scale_with_customer_count(): void
@@ -309,5 +344,74 @@ class CustomerProfileTest extends TestCase
         // up between requests) — guards against the inline-per-row N+1
         // the old view had ($customer->enquiries()->latest()->first()).
         $this->assertLessThanOrEqual(5, abs($largeCount - $smallCount));
+    }
+
+    public function test_every_trip_is_listed_under_what_actually_happened(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $customer = Customer::factory()->create(['company_id' => $company->id]);
+        $trip = function (string $place, ?int $from, ?int $to, ?BookingStatus $booked, TripStatus $status = TripStatus::Planning) use ($company, $customer) {
+            $trip = Trip::factory()->create([
+                'company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => $place, 'status' => $status,
+                'start_date' => $from === null ? null : today()->addDays($from), 'end_date' => $to === null ? null : today()->addDays($to),
+            ]);
+            if ($booked) {
+                Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id, 'status' => $booked]);
+            }
+        };
+
+        $trip('Here Now', -3, 0, BookingStatus::Confirmed);
+        $trip('Later', 40, 45, BookingStatus::Confirmed);
+        $trip('Sooner', 5, 8, null);
+        $trip('Someday', null, null, null);
+        $trip('Never Marked Done', -30, -25, BookingStatus::Confirmed);
+        $trip('Done', -90, -85, BookingStatus::Completed, TripStatus::Completed);
+        $trip('Called Off', 20, 22, BookingStatus::Cancelled);
+        $trip('Never Booked', -10, -5, null);
+        foreach (range(1, 25) as $number) {
+            $trip("Old Trip {$number}", -400 - $number * 10, -396 - $number * 10, BookingStatus::Completed);
+        }
+
+        $response = $this->get(route('customers.show', $customer))->assertOk()->assertViewHas('tripTotal', 33)->assertSee('Old Trip 25');
+        $stages = $response->viewData('stages')->map(fn ($trips) => $trips->pluck('destination')->all());
+
+        $this->assertSame(['now', 'upcoming', 'undated', 'taken', 'dropped'], $stages->keys()->all());
+        $this->assertSame(['Here Now'], $stages['now']);
+        $this->assertSame(['Sooner', 'Later'], $stages['upcoming']);
+        $this->assertSame(['Someday'], $stages['undated']);
+        $this->assertSame(['Never Marked Done', 'Done', 'Old Trip 1'], array_slice($stages['taken'], 0, 3));
+        $this->assertCount(27, $stages['taken']);
+        $this->assertEqualsCanonicalizing(['Called Off', 'Never Booked'], $stages['dropped']);
+    }
+
+    public function test_history_joins_every_module_newest_first_and_says_when_it_is_cut(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $customer = Customer::factory()->create(['company_id' => $company->id, 'notes' => 'Likes window seats', 'created_at' => today()->subDays(60)]);
+        $own = ['company_id' => $company->id, 'customer_id' => $customer->id];
+        $enquiry = Enquiry::factory()->create([...$own, 'destination' => 'Goa', 'created_at' => today()->subDays(50)]);
+        $trip = Trip::factory()->create([...$own, 'enquiry_id' => $enquiry->id, 'destination' => 'Goa', 'start_date' => today()->subDays(10), 'end_date' => today()->subDays(6)]);
+        $quotation = Quotation::factory()->create(['company_id' => $company->id, 'trip_id' => $trip->id]);
+        QuotationVersion::factory()->create(['company_id' => $company->id, 'quotation_id' => $quotation->id, 'version_number' => 1, 'sent_at' => today()->subDays(45)]);
+        $booking = Booking::factory()->create([...$own, 'trip_id' => $trip->id, 'created_at' => today()->subDays(40)]);
+        CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'amount' => 100, 'paid_at' => today()->subDays(39)]);
+        $trip->followUps()->create(['company_id' => $company->id, 'due_at' => now(), 'status' => FollowUpStatus::Completed, 'completed_at' => now(), 'reason' => 'Ask how it went']);
+        $enquiry->followUps()->create(['company_id' => $company->id, 'due_at' => now()->addDay(), 'reason' => 'Offer Coorg next']);
+
+        $response = $this->get(route('customers.show', $customer))->assertOk()->assertSee('Likes window seats')->assertSee('Offer Coorg next');
+
+        $this->assertSame(
+            ['Followed up about Goa', 'Back from Goa', 'Left for Goa', 'Paid for Goa', 'Booked Goa', 'Quotation sent for Goa', 'Enquired about Goa', 'Added as a customer'],
+            $response->viewData('timeline')->pluck('title')->all(),
+        );
+        $response->assertSee('No price yet')->assertDontSee('Paid in full');
+
+        foreach (range(1, 30) as $day) {
+            CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'amount' => 1, 'paid_at' => today()->subDays(20)]);
+        }
+        $this->get(route('customers.show', $customer))->assertSee('Showing the latest 30 of 38 entries');
+        $this->assertCount(38, $this->get(route('customers.show', ['customer' => $customer, 'history' => 'all']))->viewData('timeline'));
     }
 }

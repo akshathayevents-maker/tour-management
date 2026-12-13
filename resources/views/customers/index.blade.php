@@ -95,15 +95,17 @@
                     <div class="ix-cell" data-label="Paid so far">
                         @if ($customer->bookings_count === 0)
                             <span class="desk-context">No Bookings Yet</span>
+                        @elseif ($customer->billableCount === 0)
+                            <span class="desk-context">Cancelled</span>
                         @elseif ($value <= 0)
                             <span class="desk-relative">No price yet</span>
-                            <span class="desk-context">{{ $customer->bookings_count }} {{ Str::plural('booking', $customer->bookings_count) }}</span>
+                            <span class="desk-context">{{ $customer->billableCount }} {{ Str::plural('booking', $customer->billableCount) }}</span>
                         @else
                             <span class="ix-pay">
                                 <b>{{ number_format($customer->totalCollected, 0) }}</b> of {{ number_format($value, 0) }}
                                 <span class="dep-bar"><span style="width: {{ $share }}%"></span></span>
                             </span>
-                            <span class="desk-context">{{ $customer->bookings_count }} {{ Str::plural('booking', $customer->bookings_count) }}</span>
+                            <span class="desk-context">{{ $customer->billableCount }} {{ Str::plural('booking', $customer->billableCount) }}</span>
                         @endif
                     </div>
                     <div class="ix-cell ix-num" data-label="Still owes">

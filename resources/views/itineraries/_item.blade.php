@@ -1,47 +1,38 @@
-{{-- Expects $item (ItineraryItem) --}}
-<div class="flex items-start justify-between gap-2 py-1.5 border-b border-slate-50 last:border-0 text-sm">
-    <div class="flex-1 min-w-0">
-        @if ($item->time)
-            <span class="text-slate-400 mr-2 tabular-nums">{{ \Illuminate\Support\Carbon::parse($item->time)->format('g:i A') }}</span>
-        @endif
-        <span class="text-slate-900">{{ $item->title }}</span>
-        @if ($item->notes)
-            <p class="text-xs text-slate-400">{{ $item->notes }}</p>
-        @endif
+{{-- One activity. Expects $item, $first and $last (its place in the day). --}}
+@php $time = $item->time ? \Illuminate\Support\Carbon::parse($item->time) : null; @endphp
+<li class="it-item">
+    <span class="it-time">{{ $time?->format('g:i A') }}</span>
+    <div class="bk-pay-main">
+        <span class="it-title">{{ $item->title }}</span>
+        @if ($item->notes) <span class="desk-context">{{ $item->notes }}</span> @endif
     </div>
-    <div class="flex items-center gap-1 shrink-0 text-slate-400">
-        <form method="POST" action="{{ route('itinerary-items.move', $item) }}">
+    @unless ($first && $last)
+        <form method="POST" action="{{ route('itinerary-items.move', $item) }}" class="it-move">
             @csrf
-            <input type="hidden" name="direction" value="up">
-            <button type="submit" class="px-1 hover:text-slate-900" aria-label="Move up">&uarr;</button>
+            <button type="submit" name="direction" value="up" data-no-busy aria-label="Move {{ $item->title }} up" @disabled($first)>&uarr;</button>
+            <button type="submit" name="direction" value="down" data-no-busy aria-label="Move {{ $item->title }} down" @disabled($last)>&darr;</button>
         </form>
-        <form method="POST" action="{{ route('itinerary-items.move', $item) }}">
-            @csrf
-            <input type="hidden" name="direction" value="down">
-            <button type="submit" class="px-1 hover:text-slate-900" aria-label="Move down">&darr;</button>
+    @endunless
+    <details class="bk-fold">
+        <summary class="bk-text-btn" aria-label="Edit {{ $item->title }}">Edit</summary>
+        <form method="POST" action="{{ route('itinerary-items.update', $item) }}" class="it-form">
+            @csrf @method('PATCH')
+            <label class="bk-label">What
+                <input name="title" value="{{ $item->title }}" required maxlength="255" class="bk-input">
+            </label>
+            <label class="bk-label">Time (optional)
+                <input type="time" name="time" value="{{ $time?->format('H:i') }}" class="bk-input">
+            </label>
+            <label class="bk-label is-wide">Notes (optional)
+                <input name="notes" value="{{ $item->notes }}" maxlength="2000" class="bk-input">
+            </label>
+            <div class="it-form-end">
+                <button type="submit" class="bk-btn is-main is-small">Save</button>
+                <button type="submit" form="remove-item-{{ $item->id }}" class="bk-text-btn is-danger">Remove</button>
+            </div>
         </form>
-        <details class="relative">
-            <summary class="list-none cursor-pointer px-1 hover:text-slate-900">Edit</summary>
-            <form method="POST" action="{{ route('itinerary-items.update', $item) }}"
-                  class="absolute right-0 mt-1 w-56 bg-white rounded-md shadow-lg border border-slate-200 p-3 z-10 space-y-2">
-                @csrf
-                @method('PATCH')
-                <input name="title" value="{{ $item->title }}" required
-                       class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                <input type="time" name="time" value="{{ $item->time }}"
-                       class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                <input name="notes" value="{{ $item->notes }}" placeholder="Notes (optional)"
-                       class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                <button type="submit" class="w-full rounded-md bg-brand-700 text-white text-xs font-medium px-3 py-1.5 hover:bg-brand-800">
-                    Save
-                </button>
-            </form>
-        </details>
-        <form method="POST" action="{{ route('itinerary-items.destroy', $item) }}"
-              onsubmit="return confirm('Remove this item?');">
-            @csrf
-            @method('DELETE')
-            <button type="submit" class="px-1 hover:text-red-600" aria-label="Delete">&times;</button>
+        <form method="POST" id="remove-item-{{ $item->id }}" action="{{ route('itinerary-items.destroy', $item) }}" onsubmit="return confirm('Remove this activity?');">
+            @csrf @method('DELETE')
         </form>
-    </div>
-</div>
+    </details>
+</li>

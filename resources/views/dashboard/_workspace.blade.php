@@ -54,7 +54,11 @@
                                 <span class="desk-context">Not priced</span>
                             @else
                                 <span class="desk-title">{{ number_format($value, 0) }}</span>
-                                <span class="desk-context {{ $due > 0 ? 'is-open' : 'is-ok' }}">{{ $due > 0 ? number_format($due, 0).' due' : 'Paid in full' }}</span>
+                                @if (! $booking->isBillable())
+                                    <span class="desk-context">Nothing due</span>
+                                @else
+                                    <span class="desk-context {{ $due > 0 ? 'is-open' : 'is-ok' }}">{{ $due > 0 ? number_format($due, 0).' due' : 'Paid in full' }}</span>
+                                @endif
                             @endif
                         </span>
                         <span class="work-status"><x-status-badge :color="$booking->status->badgeColor()" :label="$booking->status->label()" /></span>

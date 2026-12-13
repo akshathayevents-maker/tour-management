@@ -1,4 +1,4 @@
-{{-- One pending follow-up. Expects $followUp and $urgency ('overdue'|'today'|'upcoming'). --}}
+{{-- One pending follow-up. Expects $followUp and $urgency ('overdue'|'today'|'upcoming'). Optional $hideSubject when the page is already about that person. --}}
 @php
     $subject = $followUp->followupable;
     [$kind, $hue] = match (true) {
@@ -25,17 +25,19 @@
     </div>
 
     <div class="fu-main">
+        @unless ($hideSubject ?? false)
         <div class="fu-top">
             <span class="ix-tag hue-{{ $hue }}">{{ $kind }}</span>
             <a href="{{ $followUp->subjectUrl() }}" class="desk-title">{{ $person->name ?? 'Unknown' }}</a>
             @if ($destination) <span class="desk-hint">{{ Str::ucfirst($destination) }}</span> @endif
         </div>
+        @endunless
         <p class="fu-reason">{{ $followUp->reason ?: 'No reason noted' }}</p>
         @if ($subject && isset($staff)) <x-ix.owned :record="$subject" :staff="$staff" /> @endif
         @if ($followUp->notes) <p class="desk-context">{{ Str::limit($followUp->notes, 160) }}</p> @endif
     </div>
 
-    @if ($person?->phone)
+    @if ($person?->phone && ! ($hideSubject ?? false))
         <a href="tel:{{ preg_replace('/[^\d+]/', '', $person->phone) }}" class="bk-btn is-small">Call {{ $person->phone }}</a>
     @endif
 

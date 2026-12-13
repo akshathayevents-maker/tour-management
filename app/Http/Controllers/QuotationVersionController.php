@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Enums\QuotationVersionStatus;
 use App\Http\Requests\QuotationVersion\UpdateQuotationVersionRequest;
-use App\Models\Booking;
 use App\Models\QuotationVersion;
 use App\Services\QuotationVersionService;
+use App\Services\TripJourneyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -14,16 +14,31 @@ use Spatie\Activitylog\Models\Activity;
 
 class QuotationVersionController extends Controller
 {
-    public function show(QuotationVersion $quotationVersion): View
+    public function show(QuotationVersion $quotationVersion, TripJourneyService $journeys): View
     {
         $this->authorize('view', $quotationVersion->quotation);
 
-        $quotationVersion->load('lineItems', 'quotation.trip.customer', 'quotation.versions');
+        $quotationVersion->load([
+            'lineItems', 'quotation.company', 'quotation.versions.lineItems', 'quotation.trip.customer',
+            'quotation.trip.enquiry', 'quotation.trip.bookings.items', 'quotation.trip.bookings.payments',
+        ]);
 
-        $existingBooking = Booking::where('accepted_quotation_version_id', $quotationVersion->id)->first();
-        $activities = Activity::forSubject($quotationVersion)->with('causer')->latest()->limit(20)->get();
+        // The same quotation seen from the trip, without loading it twice.
+        $trip = $quotationVersion->quotation->trip;
+        $trip->setRelation('quotation', $quotationVersion->quotation);
 
-        return view('quotation_versions.show', compact('quotationVersion', 'existingBooking', 'activities'));
+        $followUps = $trip->followUps()->pending();
+        $activities = Activity::forSubject($quotationVersion);
+
+        return view('quotation_versions.show', [
+            'quotationVersion' => $quotationVersion,
+            'trip' => $trip,
+            'journey' => $journeys->forQuotation($quotationVersion, $trip),
+            'followUpTotal' => (clone $followUps)->count(),
+            'followUps' => $followUps->orderBy('due_at')->limit(20)->get(),
+            'activityTotal' => (clone $activities)->count(),
+            'activities' => $activities->with('causer')->latest()->latest('id')->limit(20)->get(),
+        ]);
     }
 
     /**

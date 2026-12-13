@@ -21,7 +21,8 @@ class ItineraryItemController extends Controller
         ]);
 
         return redirect()
-            ->route('trips.show', $itineraryDay->itinerary->trip)
+            ->to($this->dayUrl($itineraryDay))
+            ->with('adding_to_day', $itineraryDay->id)
             ->with('status', 'Item added.');
     }
 
@@ -30,7 +31,7 @@ class ItineraryItemController extends Controller
         $itineraryItem->update($request->validated());
 
         return redirect()
-            ->route('trips.show', $itineraryItem->itineraryDay->itinerary->trip)
+            ->to($this->dayUrl($itineraryItem->itineraryDay))
             ->with('status', 'Item updated.');
     }
 
@@ -42,7 +43,7 @@ class ItineraryItemController extends Controller
         $itineraryItem->delete();
 
         return redirect()
-            ->route('trips.show', $trip)
+            ->to($this->dayUrl($itineraryItem->itineraryDay))
             ->with('status', 'Item removed.');
     }
 
@@ -65,7 +66,13 @@ class ItineraryItemController extends Controller
         }
 
         return redirect()
-            ->route('trips.show', $trip)
+            ->to($this->dayUrl($itineraryItem->itineraryDay))
             ->with('status', 'Item reordered.');
+    }
+
+    /** Back to the day being worked on, not the top of a long plan. */
+    private function dayUrl(ItineraryDay $day): string
+    {
+        return route('trips.show', $day->itinerary->trip)."#day-{$day->id}";
     }
 }

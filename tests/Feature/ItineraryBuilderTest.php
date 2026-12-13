@@ -226,7 +226,7 @@ class ItineraryBuilderTest extends TestCase
             'notes' => 'Still editable the old way',
         ]);
 
-        $response->assertRedirect(route('trips.show', $trip));
+        $response->assertRedirect(route('trips.show', $trip)."#day-{$day->id}");
         $this->assertSame('Still editable the old way', $day->fresh()->notes);
     }
 

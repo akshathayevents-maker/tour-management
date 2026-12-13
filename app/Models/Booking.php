@@ -221,12 +221,18 @@ class Booking extends Model
 
     /**
      * Bookings whose money still matters. Completing a trip does not settle
-     * it; only a cancelled booking is out. Money, Dashboard and Bookings all
-     * use this one rule.
+     * it; only a cancelled booking is out. Money, Dashboard, Bookings
+     * and Customers all use this one rule.
      */
     public function scopeBillable(Builder $query): Builder
     {
         return $query->where($query->qualifyColumn('status'), '!=', BookingStatus::Cancelled);
+    }
+
+    /** The same rule as scopeBillable(), for a booking already loaded. */
+    public function isBillable(): bool
+    {
+        return $this->status !== BookingStatus::Cancelled;
     }
 
     public function isFullyPaid(): bool

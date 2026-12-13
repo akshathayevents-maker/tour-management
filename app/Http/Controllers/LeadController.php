@@ -10,6 +10,7 @@ use App\Models\Lead;
 use App\Services\FormSuggestionService;
 use App\Services\LeadConversionService;
 use App\Services\OwnershipService;
+use App\Services\TripJourneyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,17 +102,25 @@ class LeadController extends Controller
             ->with('status', "Lead \"{$lead->name}\" created.");
     }
 
-    public function show(Lead $lead, FormSuggestionService $suggestions): View
+    public function show(Lead $lead, FormSuggestionService $suggestions, TripJourneyService $journeys): View
     {
         $this->authorize('view', $lead);
 
-        $lead->load('customer', 'enquiries', 'owner');
-        $followUps = $lead->followUps()->pending()->orderBy('due_at')->get();
-        $activities = Activity::forSubject($lead)->with('causer')->latest()->limit(20)->get();
+        $lead->load('customer', 'owner', 'enquiries.trip.bookings.items', 'enquiries.trip.bookings.payments', 'enquiries.trip.quotation.versions.lineItems');
 
         $sameNumber = $lead->isConverted() ? collect() : $suggestions->customersWithPhone($lead->phone);
+        $followUps = $lead->followUps()->pending();
+        $activities = Activity::forSubject($lead);
 
-        return view('leads.show', compact('lead', 'followUps', 'activities', 'sameNumber'));
+        return view('leads.show', [
+            'lead' => $lead,
+            'sameNumber' => $sameNumber,
+            'journey' => $journeys->forLead($lead, $sameNumber->isNotEmpty()),
+            'followUpTotal' => (clone $followUps)->count(),
+            'followUps' => $followUps->orderBy('due_at')->limit(20)->get(),
+            'activityTotal' => (clone $activities)->count(),
+            'activities' => $activities->with('causer')->latest()->latest('id')->limit(20)->get(),
+        ]);
     }
 
     public function edit(Lead $lead): View

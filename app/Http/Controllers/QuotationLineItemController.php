@@ -24,8 +24,9 @@ class QuotationLineItemController extends Controller
         ]);
 
         return redirect()
-            ->route('quotation-versions.show', $quotationVersion)
-            ->with('status', 'Line item added.');
+            ->to(route('quotation-versions.show', $quotationVersion).'#prices')
+            ->with('adding_item', true)
+            ->with('status', 'Item added.');
     }
 
     public function update(UpdateQuotationLineItemRequest $request, QuotationLineItem $quotationLineItem): RedirectResponse
@@ -37,8 +38,8 @@ class QuotationLineItemController extends Controller
         $quotationLineItem->update($request->validated());
 
         return redirect()
-            ->route('quotation-versions.show', $quotationLineItem->quotationVersion)
-            ->with('status', 'Line item updated.');
+            ->to(route('quotation-versions.show', $quotationLineItem->quotationVersion).'#prices')
+            ->with('status', 'Item updated.');
     }
 
     public function destroy(QuotationLineItem $quotationLineItem): RedirectResponse
@@ -53,7 +54,7 @@ class QuotationLineItemController extends Controller
         $quotationLineItem->delete();
 
         return redirect()
-            ->route('quotation-versions.show', $version)
-            ->with('status', 'Line item removed.');
+            ->to(route('quotation-versions.show', $version).'#prices')
+            ->with('status', 'Item removed.');
     }
 }

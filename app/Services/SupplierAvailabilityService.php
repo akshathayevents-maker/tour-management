@@ -66,6 +66,19 @@ class SupplierAvailabilityService
         });
     }
 
+    /** The call sheet for a trip: the supplier list for that place on those dates. */
+    public function searchUrl(string $destination, Carbon $start, ?Carbon $end): string
+    {
+        $wanted = mb_strtolower(trim($destination));
+
+        return route('suppliers.index', array_filter([
+            'location' => Supplier::query()->whereNotNull('operating_location')->distinct()->pluck('operating_location')
+                ->first(fn (string $place) => mb_strtolower(trim($place)) === $wanted),
+            'available_from' => $start->toDateString(),
+            'available_to' => $end?->toDateString(),
+        ]));
+    }
+
     /**
      * True when a saved service already holds this supplier for all of these
      * dates. "Sold out" recorded after we got our rooms says nothing about

@@ -58,8 +58,8 @@ class CustomerActivityTest extends TestCase
 
         $this->actingAs($user)->get(route('customers.show', $customer))
             ->assertOk()
-            ->assertSee('Customer "Ravi Kumar" created.')
-            ->assertSee('Priya Sharma');
+            ->assertSee('Added as a customer')
+            ->assertSee('By Priya Sharma');
     }
 
     public function test_activity_timestamp_is_displayed(): void
@@ -73,7 +73,7 @@ class CustomerActivityTest extends TestCase
 
         $this->actingAs($user)->get(route('customers.show', $customer))
             ->assertOk()
-            ->assertSee($activity->created_at->diffForHumans());
+            ->assertSee('<time datetime="'.$activity->created_at->toDateString().'">', false);
     }
 
     public function test_multiple_activities_ordered_newest_first(): void
