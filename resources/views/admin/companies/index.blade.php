@@ -3,86 +3,78 @@
 @section('title', 'Companies')
 
 @section('content')
-    <x-page-header title="Companies" subtitle="Every tenant on the platform.">
+@php
+    $filtered = request()->anyFilled(['q', 'status']);
+    $status = request('status');
+    $link = fn (?string $to) => route('admin.companies.index', array_filter(['q' => request('q'), 'status' => $to]));
+@endphp
+
+<div class="dash bk">
+    <x-ix.head title="Companies">
+        @if ($totalCompanies === 0)
+            Every travel company that uses this platform.
+        @else
+            <strong>{{ number_format($activeCompanies) }}</strong> of {{ number_format($totalCompanies) }} {{ Str::plural('company', $totalCompanies) }} can use the platform.
+        @endif
         <x-slot:actions>
-            <x-button tag="a" href="{{ route('admin.companies.create') }}">
-                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" /></svg>
-                Add company
-            </x-button>
+            <a href="{{ route('admin.companies.create') }}" class="bk-hero-btn is-main">Add company</a>
         </x-slot:actions>
-    </x-page-header>
+    </x-ix.head>
 
-    <x-filter-bar searchPlaceholder="Search companies by name…" :searchValue="request('q')">
-        <button type="submit" class="rounded-md bg-white border border-slate-300 text-slate-600 text-[13px] font-medium px-3 py-1.5 hover:bg-slate-50">Search</button>
-    </x-filter-bar>
-
-    @if ($companies->isEmpty())
-        <x-empty-state
-            title="{{ request()->filled('q') ? 'No companies match your search' : 'No companies yet' }}"
-            description="{{ request()->filled('q') ? 'Try a different name.' : 'Add the first tenant to the platform.' }}"
-            :actionLabel="request()->filled('q') ? null : 'Add company'"
-            :actionUrl="request()->filled('q') ? null : route('admin.companies.create')" />
-    @else
-        <div class="hidden sm:block bg-white rounded-lg border border-slate-200 overflow-hidden">
-            <table class="min-w-full divide-y divide-slate-200 text-sm">
-                <thead class="bg-slate-50">
-                    <tr>
-                        <th class="px-4 py-2.5 text-left font-medium text-slate-500">Name</th>
-                        <th class="px-4 py-2.5 text-left font-medium text-slate-500">Email</th>
-                        <th class="px-4 py-2.5 text-left font-medium text-slate-500">Status</th>
-                        <th class="px-4 py-2.5"></th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @foreach ($companies as $company)
-                        <tr class="hover:bg-slate-50">
-                            <td class="px-4 py-2.5">
-                                <a href="{{ route('admin.companies.edit', $company) }}" class="text-slate-900 font-medium hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded">
-                                    {{ $company->name }}
-                                </a>
-                            </td>
-                            <td class="px-4 py-2.5 text-slate-500">{{ $company->email ?? '—' }}</td>
-                            <td class="px-4 py-2.5">
-                                <x-status-badge :color="$company->is_active ? 'green' : 'slate'" :label="$company->is_active ? 'Active' : 'Inactive'" />
-                            </td>
-                            <td class="px-4 py-2.5 text-right">
-                                <form method="POST" action="{{ route('admin.companies.toggle-active', $company) }}"
-                                      onsubmit="return confirm('{{ $company->is_active ? 'Deactivate' : 'Activate' }} \'{{ $company->name }}\'? {{ $company->is_active ? 'Every user in this company will immediately lose access.' : 'Users in this company will regain access.' }}');">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button class="text-xs font-medium text-slate-500 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded px-1 py-0.5">
-                                        {{ $company->is_active ? 'Deactivate' : 'Activate' }}
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-
-        <div class="sm:hidden space-y-2">
-            @foreach ($companies as $company)
-                <div class="bg-white rounded-lg border border-slate-200 p-3.5">
-                    <div class="flex items-start justify-between gap-2">
-                        <a href="{{ route('admin.companies.edit', $company) }}" class="text-sm font-medium text-slate-900 truncate">{{ $company->name }}</a>
-                        <x-status-badge :color="$company->is_active ? 'green' : 'slate'" :label="$company->is_active ? 'Active' : 'Inactive'" />
-                    </div>
-                    <div class="mt-2 flex items-center justify-between">
-                        <p class="text-xs text-slate-500">{{ $company->email ?? '—' }}</p>
-                        <form method="POST" action="{{ route('admin.companies.toggle-active', $company) }}"
-                              onsubmit="return confirm('{{ $company->is_active ? 'Deactivate' : 'Activate' }} \'{{ $company->name }}\'? {{ $company->is_active ? 'Every user in this company will immediately lose access.' : 'Users in this company will regain access.' }}');">
-                            @csrf
-                            @method('PATCH')
-                            <button class="text-xs font-medium text-slate-500 hover:text-slate-900">
-                                {{ $company->is_active ? 'Deactivate' : 'Activate' }}
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-
-        <div class="mt-4">{{ $companies->links() }}</div>
+    @if ($totalCompanies > 0)
+        <nav class="ix-stages is-three" aria-label="Filter companies">
+            <x-ix.stage label="All" :count="$totalCompanies" hue="navy" :href="$link(null)" :active="! in_array($status, ['active', 'inactive'], true)" />
+            <x-ix.stage label="Active" :count="$activeCompanies" hue="green" :href="$link('active')" :active="$status === 'active'" />
+            <x-ix.stage label="Inactive" :count="$totalCompanies - $activeCompanies" hue="slate" :href="$link('inactive')" :active="$status === 'inactive'" />
+        </nav>
     @endif
+
+    <section class="dash-panel is-bookings" aria-labelledby="company-list" style="--cols: minmax(0, 1.6fr) minmax(0, 1fr) 8rem 8rem 8rem">
+        <x-dash.panel-head id="company-list" icon="services" title="{{ $filtered ? 'Matching companies' : 'All companies' }}"
+            :sub="$companies->total() > 0 ? 'Showing '.$companies->firstItem().' to '.$companies->lastItem().' of '.number_format($companies->total()).', newest first' : null" />
+
+        @if ($totalCompanies > 0)
+            <x-ix.tools :action="route('admin.companies.index')" placeholder="Company name or email" :keep="['status']" />
+        @endif
+
+        @if ($companies->isEmpty())
+            <x-ix.empty :filtered="$filtered" :clear="route('admin.companies.index')" title="No companies yet">
+                <p>Add the first company, then add a user who will run it.</p>
+                <a href="{{ route('admin.companies.create') }}" class="bk-btn is-main">Add your first company</a>
+            </x-ix.empty>
+        @else
+            <div class="ix-cols" aria-hidden="true"><span>Company</span><span>Users</span><span>Added</span><span>Status</span><span></span></div>
+            @foreach ($companies as $company)
+                @php
+                    $people = $company->active_users_count.' '.Str::plural('user', $company->active_users_count);
+                    $question = $company->is_active
+                        ? "Deactivate {$company->name}? ".($company->active_users_count ? "Its {$people} will immediately lose access." : 'Nobody will be able to sign in to it.')
+                        : "Activate {$company->name}? Its active users will be able to sign in again.";
+                @endphp
+                <article class="ix-row {{ $company->is_active ? '' : 'is-off' }}">
+                    <div class="ix-cell is-first">
+                        <a href="{{ route('admin.companies.edit', $company) }}" class="desk-title ix-link" title="{{ $company->name }}">{{ $company->name }}</a>
+                        <span class="desk-context">{{ collect([$company->phone, $company->email])->filter()->join(' · ') ?: 'No contact details' }}</span>
+                    </div>
+                    <div class="ix-cell" data-label="Users">
+                        @if ($company->users_count === 0)
+                            <a href="{{ route('admin.users.create', ['company' => $company->id]) }}" class="bk-text-btn ix-above">Add the first user</a>
+                        @else
+                            <span class="desk-relative">{{ number_format($company->active_users_count) }} active</span>
+                            @if ($off = $company->users_count - $company->active_users_count) <span class="desk-context">{{ number_format($off) }} inactive</span> @endif
+                        @endif
+                    </div>
+                    <div class="ix-cell" data-label="Added"><span class="desk-relative">{{ $company->created_at?->format('j M Y') ?? 'Not known' }}</span></div>
+                    <div class="ix-cell is-corner"><span class="ix-tag {{ $company->is_active ? 'hue-green' : 'is-blank' }}">{{ $company->is_active ? 'Active' : 'Inactive' }}</span></div>
+                    <form method="POST" action="{{ route('admin.companies.toggle-active', $company) }}" class="ix-acts is-full is-end ix-above" onsubmit="return confirm(@js($question));">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="bk-btn is-small {{ $company->is_active ? 'is-danger' : '' }}">{{ $company->is_active ? 'Deactivate' : 'Activate' }}<span class="sr-only"> {{ $company->name }}</span></button>
+                    </form>
+                </article>
+            @endforeach
+            @if ($companies->hasPages()) <div class="ix-pages">{{ $companies->links() }}</div> @endif
+        @endif
+    </section>
+</div>
 @endsection

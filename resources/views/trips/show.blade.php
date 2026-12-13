@@ -21,7 +21,7 @@
     $services = $live->flatMap->items->where('status', '!=', \App\Enums\BookingItemStatus::Cancelled);
     $sure = $services->where('status', \App\Enums\BookingItemStatus::Confirmed)->count();
     $due = $live->sum(fn ($booking) => max(0, $booking->amountRemaining()));
-    $priced = $live->sum(fn ($booking) => $booking->totalSellPrice()) > 0;
+    $priced = $live->sum(fn ($booking) => $booking->totalCharged()) > 0;
 
     // label, value, and whether it is settled (null: not judged)
     $checks = [

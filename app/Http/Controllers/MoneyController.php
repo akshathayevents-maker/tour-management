@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
+use App\Models\BookingItem;
 use App\Services\PaymentDueService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -60,33 +62,33 @@ class MoneyController extends Controller
             ->where('customers.company_id', $companyId)
             ->groupBy('customers.id', 'customers.name')
             ->havingRaw('sum(b.remaining) > 0')
-            ->select('customers.id as id', 'customers.name as name', DB::raw('sum(b.remaining) as outstanding'))
+            ->select('customers.id as id', 'customers.name as name', DB::raw('sum(b.remaining) as outstanding'), DB::raw('count(*) as uses'))
             ->get();
 
         $customerTotal = (float) $customerRows->sum('outstanding');
 
-        // amountPayable() = cost - totalPaidToSupplier(), where
-        // totalPaidToSupplier() sums only non-voided SupplierPayments and
-        // amountPayable() is null (excluded) when cost is null. Cancelled
-        // items are excluded here, mirroring the Dashboard's
-        // supplierPaymentsNeedingAttention filter.
+        // The SQL twin of BookingItem::amountPayable(): voided payments never
+        // count, and neither do services that are cancelled or have no cost.
+        // Overpaid services are left out, like on the Dashboard and the
+        // supplier page, so they cannot hide what is owed for another one.
         $itemBalances = DB::table('booking_items')
             ->join('bookings', 'bookings.id', '=', 'booking_items.booking_id')
             ->where('bookings.company_id', $companyId)
             ->where('bookings.status', '!=', BookingStatus::Cancelled->value)
             ->where('booking_items.status', '!=', BookingItemStatus::Cancelled->value)
             ->whereNotNull('booking_items.cost')
-            ->select('booking_items.supplier_id', DB::raw(
-                'booking_items.cost - (select coalesce(sum(sp.amount), 0) from supplier_payments sp where sp.booking_item_id = booking_items.id and sp.voided_at is null)'
-                .' as payable'
-            ));
+            ->where(BookingItem::payableDueExpression(), '>', 0)
+            ->select('booking_items.supplier_id', DB::raw(BookingItem::payableDueExpression()->getValue(DB::getQueryGrammar()).' as payable'));
+
+        // Owed, but nobody to list it under yet.
+        $withoutSupplier = (float) DB::query()->fromSub((clone $itemBalances)->whereNull('booking_items.supplier_id'), 'i')->sum('i.payable');
 
         $supplierRows = DB::query()->fromSub($itemBalances, 'i')
             ->join('suppliers', 'suppliers.id', '=', 'i.supplier_id')
             ->where('suppliers.company_id', $companyId)
             ->groupBy('suppliers.id', 'suppliers.name')
             ->havingRaw('sum(i.payable) > 0')
-            ->select('suppliers.id as id', 'suppliers.name as name', DB::raw('sum(i.payable) as payable'))
+            ->select('suppliers.id as id', 'suppliers.name as name', DB::raw('sum(i.payable) as payable'), DB::raw('count(*) as uses'))
             ->get();
 
         $supplierTotal = (float) $supplierRows->sum('payable');
@@ -127,15 +129,16 @@ class MoneyController extends Controller
         return view('money', compact(
             'due',
             'customerBalances', 'supplierBalances',
-            'customerTotal', 'supplierTotal',
+            'customerTotal', 'supplierTotal', 'withoutSupplier',
             'customerSort', 'supplierSort',
             'collectedToday', 'collectedThisMonth',
         ));
     }
 
-    private function paginate(\Illuminate\Support\Collection $rows, Request $request, string $pageName, int $perPage = 20): LengthAwarePaginator
+    private function paginate(Collection $rows, Request $request, string $pageName, int $perPage = 20): LengthAwarePaginator
     {
-        $page = (int) $request->query($pageName, 1);
+        // An old link to a page that no longer exists shows the last one.
+        $page = max(1, min((int) $request->query($pageName, 1), (int) ceil($rows->count() / $perPage)));
 
         return new LengthAwarePaginator(
             $rows->forPage($page, $perPage)->values(),

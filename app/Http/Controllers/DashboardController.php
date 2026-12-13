@@ -84,7 +84,7 @@ class DashboardController extends Controller
             ->sum('amount');
 
         $recentBookings = Booking::query()
-            ->with(['customer', 'trip', 'items', 'payments'])
+            ->with(['customer', 'trip', 'items', 'payments', 'invoices'])
             ->latest()
             ->limit(5)
             ->get();

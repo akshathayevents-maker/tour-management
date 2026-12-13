@@ -12,6 +12,7 @@ use App\Models\Trip;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CustomerPaymentReceiptPrintTest extends TestCase
@@ -237,6 +238,23 @@ class CustomerPaymentReceiptPrintTest extends TestCase
             ->assertSee('Incorrect entry');
     }
 
+    public function test_receipt_page_shows_the_payment_and_flags_a_voided_one(): void
+    {
+        $company = Company::factory()->create(['name' => 'Receipt Travels']);
+        $booking = $this->bookingWithPrice($company);
+        $payment = $this->paymentFor($booking, ['reference' => 'REF-77', 'notes' => 'Paid at the office']);
+        $this->actingAs($this->companyUser($company));
+
+        $this->get(route('customer-payments.receipt', $payment))->assertOk()
+            ->assertSee(['Received', '20,000.00', 'Rahul Kumar', 'Receipt Travels', 'REF-77', 'Paid at the office'])
+            ->assertDontSee('This payment was voided');
+
+        $payment->void('Typed twice');
+
+        $this->get(route('customer-payments.receipt', $payment))->assertOk()
+            ->assertSee(['This payment was voided', 'Typed twice'])->assertDontSee('wa.me');
+    }
+
     public function test_void_semantics_unchanged(): void
     {
         $company = Company::factory()->create();
@@ -262,11 +280,11 @@ class CustomerPaymentReceiptPrintTest extends TestCase
         $payment = $this->paymentFor($booking);
 
         $this->actingAs($user);
-        \Illuminate\Support\Facades\DB::flushQueryLog();
-        \Illuminate\Support\Facades\DB::enableQueryLog();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
         $this->get(route('customer-payments.print', $payment));
-        $queryCount = count(\Illuminate\Support\Facades\DB::getQueryLog());
-        \Illuminate\Support\Facades\DB::disableQueryLog();
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
 
         $this->assertLessThan(20, $queryCount, "queryCount={$queryCount}");
     }

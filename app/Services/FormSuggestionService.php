@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
- * What the create forms offer before anyone types: the company's own
+ * What the new and edit forms offer before anyone types: the company's own
  * destinations and places, its recent records, and possible duplicates.
  * Every list is capped, and every query is company-scoped by the models.
  */
@@ -140,18 +140,23 @@ class FormSuggestionService
         ];
     }
 
-    /** Existing records that share this phone number (or supplier name). */
-    public function duplicates(string $kind, string $phone, string $name): Collection
+    /**
+     * Existing records that share this phone number (or supplier name).
+     * `except` is the record being edited: it never duplicates itself.
+     */
+    public function duplicates(string $kind, string $phone, string $name, ?int $except = null): Collection
     {
+        $lead = $kind === 'lead' && $except ? Lead::query()->find($except) : null;
+        $customerId = $kind === 'customer' ? $except : $lead?->customer_id;
         $found = collect();
         $digits = substr(preg_replace('/\D/', '', $phone), -10);
 
         if ($kind === 'supplier') {
             if (strlen($digits) >= 7) {
-                $found = $found->concat($this->byDigits(Supplier::query(), $digits)->limit(3)->get());
+                $found = $found->concat($this->byDigits(Supplier::query()->when($except, fn (Builder $query) => $query->whereKeyNot($except)), $digits)->limit(3)->get());
             }
             if (mb_strlen($name) >= 3) {
-                $found = $found->concat(Supplier::query()->whereLike('name', $name)->limit(3)->get());
+                $found = $found->concat(Supplier::query()->when($except, fn (Builder $query) => $query->whereKeyNot($except))->whereLike('name', $name)->limit(3)->get());
             }
 
             return $found->unique('id')->take(3)->values()
@@ -163,9 +168,9 @@ class FormSuggestionService
         }
 
         return $found
-            ->concat($this->byDigits(Customer::query(), $digits)->latest('id')->limit(2)->get()
+            ->concat($this->byDigits(Customer::query()->when($customerId, fn (Builder $query) => $query->whereKeyNot($customerId)), $digits)->latest('id')->limit(2)->get()
                 ->map(fn (Customer $customer) => ['kind' => 'Customer', 'id' => $customer->id, 'name' => $customer->name, 'url' => route('customers.show', $customer)]))
-            ->concat($this->byDigits(Lead::query()->whereNull('customer_id'), $digits)->latest('id')->limit(2)->get()
+            ->concat($this->byDigits(Lead::query()->whereNull('customer_id')->when($lead, fn (Builder $query) => $query->whereKeyNot($lead->id)), $digits)->latest('id')->limit(2)->get()
                 ->map(fn (Lead $lead) => ['kind' => 'Lead', 'name' => $lead->name, 'url' => route('leads.show', $lead)]))
             ->values();
     }

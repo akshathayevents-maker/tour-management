@@ -106,7 +106,7 @@ class LeadController extends Controller
     {
         $this->authorize('view', $lead);
 
-        $lead->load('customer', 'owner', 'enquiries.trip.bookings.items', 'enquiries.trip.bookings.payments', 'enquiries.trip.quotation.versions.lineItems');
+        $lead->load('customer', 'owner', 'enquiries.trip.bookings.items', 'enquiries.trip.bookings.payments', 'enquiries.trip.bookings.invoices', 'enquiries.trip.quotation.versions.lineItems');
 
         $sameNumber = $lead->isConverted() ? collect() : $suggestions->customersWithPhone($lead->phone);
         $followUps = $lead->followUps()->pending();
@@ -123,11 +123,11 @@ class LeadController extends Controller
         ]);
     }
 
-    public function edit(Lead $lead): View
+    public function edit(Lead $lead, FormSuggestionService $suggestions): View
     {
         $this->authorize('update', $lead);
 
-        return view('leads.edit', compact('lead'));
+        return view('leads.edit', ['lead' => $lead, 'destinations' => $suggestions->destinations()]);
     }
 
     public function update(UpdateLeadRequest $request, Lead $lead): RedirectResponse

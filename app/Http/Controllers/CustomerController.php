@@ -32,10 +32,10 @@ class CustomerController extends Controller
                 'trips' => fn ($q) => $q->latest('start_date'),
                 // Bounded to this page's 20 customers (not every booking in
                 // the table) — items/payments loaded once so the card's
-                // financial summary can reuse Booking::totalSellPrice() /
+                // financial summary can reuse Booking::totalCharged() /
                 // totalPaid() / amountRemaining() instead of re-deriving
                 // the arithmetic in the view.
-                'bookings.items', 'bookings.payments',
+                'bookings.items', 'bookings.payments', 'bookings.invoices',
             ])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
@@ -65,7 +65,7 @@ class CustomerController extends Controller
             // Cancelled bookings are left out, as on the Money page.
             $billable = $customer->bookings->filter->isBillable();
             $customer->billableCount = $billable->count();
-            $customer->totalBookingValue = $billable->sum(fn ($b) => $b->totalSellPrice());
+            $customer->totalBookingValue = $billable->sum(fn ($b) => $b->totalCharged());
             $customer->totalCollected = $billable->sum(fn ($b) => $b->totalPaid());
             $customer->outstandingBalance = $billable->sum(fn ($b) => max(0, $b->amountRemaining()));
             // Trips arrive latest first, so the nearest one is the last match.
@@ -154,7 +154,7 @@ class CustomerController extends Controller
             'stages' => $stages,
             'tripTotal' => $trips->count(),
             'places' => $stages->only(['now', 'taken'])->flatten(1)->countBy('destination'),
-            'totalBookingValue' => $billable->sum(fn ($booking) => $booking->totalSellPrice()),
+            'totalBookingValue' => $billable->sum(fn ($booking) => $booking->totalCharged()),
             'totalCollected' => $bookings->sum(fn ($booking) => $booking->totalPaid()),
             'collectedOnCancelled' => $cancelled->sum(fn ($booking) => $booking->totalPaid()),
             'outstandingBalance' => $billable->sum(fn ($booking) => max(0, $booking->amountRemaining())),
@@ -170,11 +170,15 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function edit(Customer $customer): View
+    public function edit(Customer $customer, FormSuggestionService $suggestions): View
     {
         $this->authorize('update', $customer);
 
-        return view('customers.edit', compact('customer'));
+        return view('customers.edit', [
+            'customer' => $customer,
+            'cities' => $suggestions->values(Customer::class, 'city'),
+            'countries' => $suggestions->values(Customer::class, 'country'),
+        ]);
     }
 
     public function update(UpdateCustomerRequest $request, Customer $customer): RedirectResponse

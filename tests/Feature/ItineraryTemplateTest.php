@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\ItineraryTemplate;
+use App\Models\Trip;
 use App\Models\User;
+use App\Services\ItineraryGenerationService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -108,12 +111,12 @@ class ItineraryTemplateTest extends TestCase
         $day = $template->days()->create(['company_id' => $company->id, 'day_number' => 1]);
         $day->items()->create(['company_id' => $company->id, 'title' => 'Original activity', 'sort_order' => 0]);
 
-        $trip = \App\Models\Trip::factory()->create([
+        $trip = Trip::factory()->create([
             'company_id' => $company->id,
-            'customer_id' => \App\Models\Customer::factory()->create(['company_id' => $company->id])->id,
+            'customer_id' => Customer::factory()->create(['company_id' => $company->id])->id,
         ]);
 
-        app(\App\Services\ItineraryGenerationService::class)->generate($trip, [
+        app(ItineraryGenerationService::class)->generate($trip, [
             ['destination' => 'Ooty', 'days' => 1, 'itinerary_template_id' => $template->id],
         ]);
 
@@ -174,12 +177,12 @@ class ItineraryTemplateTest extends TestCase
         $day = $template->days()->create(['company_id' => $company->id, 'day_number' => 1]);
         $day->items()->create(['company_id' => $company->id, 'title' => 'Kept activity', 'sort_order' => 0]);
 
-        $trip = \App\Models\Trip::factory()->create([
+        $trip = Trip::factory()->create([
             'company_id' => $company->id,
-            'customer_id' => \App\Models\Customer::factory()->create(['company_id' => $company->id])->id,
+            'customer_id' => Customer::factory()->create(['company_id' => $company->id])->id,
         ]);
 
-        app(\App\Services\ItineraryGenerationService::class)->generate($trip, [
+        app(ItineraryGenerationService::class)->generate($trip, [
             ['destination' => 'Ooty', 'days' => 1, 'itinerary_template_id' => $template->id],
         ]);
 
@@ -187,5 +190,63 @@ class ItineraryTemplateTest extends TestCase
             ->assertRedirect(route('itinerary-templates.index'));
 
         $this->assertSame('Kept activity', $trip->fresh()->itinerary->days->first()->items->first()->title);
+    }
+
+    private function savedPlan(Company $company): ItineraryTemplate
+    {
+        $template = ItineraryTemplate::factory()->create(['company_id' => $company->id, 'is_active' => true]);
+        $day = $template->days()->create(['company_id' => $company->id, 'day_number' => 1, 'notes' => 'Arrival']);
+        $day->items()->create(['company_id' => $company->id, 'title' => 'Boat ride', 'time' => '09:30', 'notes' => 'Life jackets', 'sort_order' => 0]);
+
+        return $template;
+    }
+
+    public function test_failed_save_keeps_the_typed_days_and_marks_the_right_row(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $template = $this->savedPlan($company);
+        $edit = route('itinerary-templates.edit', $template);
+
+        $typed = [
+            'destination' => 'Ooty', 'name' => 'Plan', 'is_active' => '0',
+            'days' => [
+                ['day_number' => 1, 'notes' => 'Typed note', 'items' => [['title' => '', 'time' => '', 'notes' => ''], ['title' => '', 'time' => '10:00', 'notes' => '']]],
+                ['day_number' => 2, 'items' => [['title' => 'Typed activity']]],
+            ],
+        ];
+        $this->from($edit)->patch(route('itinerary-templates.update', $template), $typed)
+            ->assertRedirect($edit)->assertSessionHasErrors('days.0.items.1.title')->assertSessionDoesntHaveErrors('days.0.items.0.title');
+
+        $html = $this->followingRedirects()->from($edit)->patch(route('itinerary-templates.update', $template), $typed)->assertOk()->assertSee(['Typed note', 'Typed activity', 'Say what happens here.'])->assertDontSee('Boat ride')->getContent();
+        $this->assertMatchesRegularExpression('/data-fm-error="days\[0\]\[items\]\[1\]\[title\]"\s*>Say what happens here/', $html);
+        $this->assertDoesNotMatchRegularExpression('/type="checkbox" name="is_active" value="1"\s+checked/', $html);
+        $this->assertSame('Boat ride', $template->fresh()->days->first()->items->first()->title);
+    }
+
+    public function test_empty_rows_are_dropped_order_is_kept_and_active_can_be_switched_off(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $template = $this->savedPlan($company);
+
+        $this->patch(route('itinerary-templates.update', $template), [
+            'destination' => 'Ooty', 'name' => 'Plan', 'is_active' => '0',
+            'days' => [['day_number' => 1, 'items' => [5 => ['title' => 'First'], 2 => ['title' => '', 'time' => '', 'notes' => ''], 0 => ['title' => 'Second']]]],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertFalse($template->fresh()->is_active);
+        $this->assertSame(['First', 'Second'], $template->fresh()->days->first()->items->pluck('title')->all());
+        $this->get(route('itinerary-templates.show', $template))->assertOk()->assertSee('not offered when you plan a trip');
+    }
+
+    public function test_form_pages_show_the_saved_plan(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+
+        $this->get(route('itinerary-templates.create'))->assertOk()->assertSee('Create template');
+        $this->get(route('itinerary-templates.edit', $this->savedPlan($company)))->assertOk()
+            ->assertSeeHtml(['value="Arrival"', 'value="Boat ride"', 'value="09:30"', 'value="Life jackets"']);
     }
 }

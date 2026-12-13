@@ -13,7 +13,9 @@ use App\Services\SupplierAvailabilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
+use Spatie\Activitylog\Models\Activity;
 
 class SupplierController extends Controller
 {
@@ -130,7 +132,10 @@ class SupplierController extends Controller
             ->with('status', "Supplier \"{$supplier->name}\" added.");
     }
 
-    public function show(Supplier $supplier): View
+    /** Services listed at first. "Show all" lists the rest. */
+    private const SERVICE_LIMIT = 40;
+
+    public function show(Request $request, Supplier $supplier): View
     {
         $this->authorize('view', $supplier);
 
@@ -144,31 +149,68 @@ class SupplierController extends Controller
         $notes = $notes->with('createdBy')->orderBy('starts_on')->orderBy('id')->limit(20)->get();
         $today = $this->availability->onDates(collect([$supplier]), today(), today())[$supplier->id];
 
-        // Aggregated by summing each item's own existing calculation
-        // methods (BookingItem::totalPaidToSupplier() / amountPayable())
-        // — same approach already established on the Booking detail hero
-        // and the Money page's SQL equivalent — never a second, competing
-        // formula.
-        $totalCost = (float) $supplier->bookingItems->sum('cost');
-        $totalPaid = (float) $supplier->bookingItems->sum(fn (BookingItem $item) => $item->totalPaidToSupplier());
-        $totalPayable = (float) $supplier->bookingItems->sum(fn (BookingItem $item) => max(0, $item->amountPayable() ?? 0));
+        $stages = $this->servicesByStage($supplier->bookingItems);
+        $serviceTotal = $supplier->bookingItems->count();
+        $showAll = $request->query('services') === 'all';
 
-        $recentPayments = $supplier->bookingItems
+        // Each item's own calculation, summed. Cancelled services and
+        // cancelled bookings owe nothing, the same rule as the Money page.
+        $live = $stages->except('dropped')->flatten(1);
+        $totalCost = (float) $live->sum('cost');
+        $totalPaid = (float) $live->sum(fn (BookingItem $item) => $item->totalPaidToSupplier());
+        $totalPayable = (float) $live->sum(fn (BookingItem $item) => max(0, $item->amountPayable() ?? 0));
+        $paidOnCancelled = (float) $stages->get('dropped', collect())->sum(fn (BookingItem $item) => $item->totalPaidToSupplier());
+
+        $payments = $supplier->bookingItems
             ->flatMap(fn (BookingItem $item) => $item->supplierPayments->map(fn ($payment) => tap($payment, fn ($p) => $p->setRelation('bookingItem', $item))))
-            ->sortByDesc('paid_at')
-            ->take(10)
-            ->values();
+            ->sortByDesc('paid_at');
 
-        return view('suppliers.show', compact('supplier', 'totalCost', 'totalPaid', 'totalPayable', 'recentPayments', 'notes', 'noteTotal', 'today'));
+        $activities = Activity::forSubject($supplier);
+
+        return view('suppliers.show', [
+            ...compact('supplier', 'totalCost', 'totalPaid', 'totalPayable', 'paidOnCancelled', 'notes', 'noteTotal', 'today', 'stages', 'serviceTotal'),
+            'bookingCount' => $live->pluck('booking_id')->unique()->count(),
+            'withoutCost' => $live->whereNull('cost')->count(),
+            'serviceLimit' => $showAll ? $serviceTotal : self::SERVICE_LIMIT,
+            'recentPayments' => $payments->take(10)->values(),
+            'paymentTotal' => $payments->count(),
+            'activityTotal' => (clone $activities)->count(),
+            'activities' => $activities->with('causer')->latest()->latest('id')->limit(20)->get(),
+        ]);
     }
 
-    public function edit(Supplier $supplier): View
+    /**
+     * Services in reading order: running now, next to come, undated, then
+     * finished with the latest first, then cancelled. A service without its
+     * own date takes the dates of its trip.
+     *
+     * @return Collection<string, Collection<int, BookingItem>> only stages that have services
+     */
+    private function servicesByStage(Collection $items): Collection
+    {
+        $starts = fn (BookingItem $item) => $item->start_at ?? $item->booking->trip?->start_date;
+        $ends = fn (BookingItem $item) => $item->start_at ? ($item->end_at ?? $item->start_at) : ($item->booking->trip?->end_date ?? $starts($item));
+
+        $groups = $items->groupBy(fn (BookingItem $item) => match (true) {
+            $item->status === BookingItemStatus::Cancelled, ! $item->booking->isBillable() => 'dropped',
+            $starts($item) === null => 'undated',
+            $starts($item)->copy()->startOfDay()->gt(today()) => 'upcoming',
+            $ends($item)->copy()->startOfDay()->gte(today()) => 'now',
+            default => 'taken',
+        });
+
+        return collect(['now', 'upcoming', 'undated', 'taken', 'dropped'])
+            ->filter(fn (string $stage) => $groups->has($stage))
+            ->mapWithKeys(fn (string $stage) => [$stage => (in_array($stage, ['now', 'upcoming'], true)
+                ? $groups[$stage]->sortBy($starts)
+                : $groups[$stage]->sortByDesc($starts))->values()]);
+    }
+
+    public function edit(Supplier $supplier, FormSuggestionService $suggestions): View
     {
         $this->authorize('update', $supplier);
 
-        $locations = Supplier::query()->whereNotNull('operating_location')->distinct()->orderBy('operating_location')->pluck('operating_location');
-
-        return view('suppliers.edit', compact('supplier', 'locations'));
+        return view('suppliers.edit', ['supplier' => $supplier, 'locations' => $suggestions->values(Supplier::class, 'operating_location')]);
     }
 
     public function update(UpdateSupplierRequest $request, Supplier $supplier): RedirectResponse

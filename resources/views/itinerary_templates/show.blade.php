@@ -3,89 +3,78 @@
 @section('title', $template->name)
 
 @section('content')
-    <a href="{{ route('itinerary-templates.index') }}" class="inline-flex items-center gap-1.5 text-xs mb-3" style="color: #718096;">
-        <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" /></svg>
-        Itinerary templates
-    </a>
+@php
+    $length = $template->days->count();
+    $activities = $template->days->sum(fn ($day) => $day->items->count());
+    $empty = $template->days->filter(fn ($day) => $day->items->isEmpty() && ! $day->notes)->count();
+@endphp
 
-    {{-- Dossier header --}}
-    <div class="relative overflow-hidden rounded-2xl mb-6" style="background: #FFFFFF; border: 1px solid #E7E2D6; box-shadow: 0 1px 2px rgba(15,23,42,.04);">
-        <div class="relative flex flex-wrap items-start justify-between gap-4 px-6 py-6 sm:px-8">
-            <div>
-                <div class="flex items-center gap-2 mb-2">
-                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium" style="background: {{ $template->is_active ? 'rgba(21,155,114,.18)' : 'rgba(255,255,255,.1)' }}; color: {{ $template->is_active ? '#6FE0B8' : '#718096' }};">
-                        <span class="h-1.5 w-1.5 rounded-full" style="background: {{ $template->is_active ? '#16A36A' : '#94A3B8' }};"></span>
-                        {{ $template->is_active ? 'Active' : 'Inactive' }}
-                    </span>
+<div class="dash bk">
+    <header class="bk-hero">
+        <div class="bk-hero-main">
+            <div class="bk-dates">
+                <div><span class="dep-day">{{ $length }}</span><span class="dep-month">{{ Str::plural('day', $length) }}</span></div>
+            </div>
+            <div class="bk-hero-title">
+                <div class="bk-badges">
+                    <span class="dep-countdown">Itinerary template</span>
+                    <span class="dep-countdown {{ $template->is_active ? 'is-live' : 'is-near' }}">{{ $template->is_active ? 'Active' : 'Inactive' }}</span>
                 </div>
-                <h1 class="text-[26px] sm:text-[28px] font-semibold tracking-tight" style="color: #172342;">{{ $template->name }}</h1>
-                <p class="mt-1.5 text-sm" style="color: #718096;">{{ $template->destination }} &middot; {{ $template->days->count() }} {{ Str::plural('day', $template->days->count()) }}</p>
+                <h2>{{ $template->name }}</h2>
+                <p>{{ $template->destination }}</p>
+                <p class="bk-hero-meta">{{ $activities }} {{ Str::plural('activity', $activities) }} &middot; Last changed {{ $template->updated_at->format('j M Y') }}</p>
             </div>
-            <div class="flex items-center gap-2">
-                <a href="{{ route('itinerary-templates.edit', $template) }}"
-                   class="inline-flex items-center rounded-lg px-3.5 py-2 text-xs font-semibold"
-                   style="background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); color: #fff;">
-                    Edit template
-                </a>
+        </div>
+        <div class="bk-actions">
+            <a href="{{ route('itinerary-templates.index') }}" class="bk-hero-btn">All templates</a>
+            @can('update', $template)
+                <a href="{{ route('itinerary-templates.edit', $template) }}" class="bk-hero-btn is-main">Edit</a>
                 <form method="POST" action="{{ route('itinerary-templates.toggle-active', $template) }}">
-                    @csrf
-                    @method('PATCH')
-                    <button type="submit"
-                            class="inline-flex items-center rounded-lg px-3.5 py-2 text-xs font-semibold"
-                            style="background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15); color: #fff;">
-                        {{ $template->is_active ? 'Deactivate' : 'Activate' }}
-                    </button>
+                    @csrf @method('PATCH')
+                    <button type="submit" class="bk-hero-btn">{{ $template->is_active ? 'Deactivate' : 'Activate' }}</button>
                 </form>
-            </div>
+            @endcan
+            @can('delete', $template)
+                <form method="POST" action="{{ route('itinerary-templates.destroy', $template) }}" onsubmit="return confirm('Delete this template? Trips already generated from it are not affected.');">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="bk-hero-btn is-danger">Delete</button>
+                </form>
+            @endcan
         </div>
-    </div>
+    </header>
 
-    @if ($template->description)
-        <div class="rounded-2xl bg-white p-5 mb-6" style="border: 1px solid #E7E2D6;">
-            <p class="text-[11px] font-semibold uppercase tracking-wide mb-2" style="color: #172342;">Overview</p>
-            <p class="text-sm leading-relaxed" style="color: #172342;">{{ $template->description }}</p>
-        </div>
-    @endif
+    @unless ($template->is_active)
+        <p class="cust-note">This template is not offered when you plan a trip. Activate it to use it again.</p>
+    @endunless
 
-    {{-- Day-by-day itinerary --}}
-    @if ($template->days->isEmpty())
-        <div class="rounded-2xl bg-white px-6 py-14 text-center" style="border: 1px dashed #E7E2D6;">
-            <p class="text-sm font-semibold" style="color: #172342;">No days added yet</p>
-            <p class="mt-1.5 text-sm" style="color: #718096;">Edit this template to add a day-by-day plan.</p>
-        </div>
-    @else
-        <div class="space-y-4">
-            @foreach ($template->days as $day)
-                <div class="rounded-2xl bg-white overflow-hidden" style="border: 1px solid #E7E2D6;">
-                    <div class="flex items-center gap-3 px-5 py-3.5" style="background: #F8F7F3; border-bottom: 1px solid #E7E2D6;">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold" style="background: #172342; color: #D98262;">
-                            {{ $day->day_number }}
-                        </span>
-                        <p class="text-sm font-semibold" style="color: #172342;">Day {{ $day->day_number }}</p>
-                        @if ($day->notes)
-                            <span class="text-xs" style="color: #718096;">&middot; {{ $day->notes }}</span>
-                        @endif
-                    </div>
-
+    <section class="dash-panel is-invoices" aria-labelledby="plan-title">
+        <x-dash.panel-head id="plan-title" icon="checklist" title="Day by day" :sub="$empty ? $empty.' '.Str::plural('day', $empty).' still empty' : null" />
+        @if ($template->description) <p class="it-intro">{{ $template->description }}</p> @endif
+        @forelse ($template->days as $day)
+            <article class="it-day">
+                <div class="it-date"><b>Day {{ $day->day_number }}</b></div>
+                <div class="it-body">
+                    @if ($day->notes) <p class="it-notes">{{ $day->notes }}</p> @endif
                     @if ($day->items->isEmpty())
-                        <p class="px-5 py-4 text-sm italic" style="color: #94A3B8;">No activities added for this day.</p>
+                        @unless ($day->notes) <p class="desk-context">Nothing planned for this day.</p> @endunless
                     @else
-                        <div class="divide-y" style="border-color: #E7E2D6;">
+                        <ul>
                             @foreach ($day->items as $item)
-                                <div class="flex items-start gap-3 px-5 py-3">
-                                    <span class="shrink-0 text-xs font-semibold tabular-nums mt-0.5 w-14" style="color: #B45309;">{{ $item->time ?? '—' }}</span>
-                                    <div class="min-w-0 flex-1">
-                                        <p class="text-sm font-medium" style="color: #172342;">{{ $item->title }}</p>
-                                        @if ($item->notes)
-                                            <p class="text-xs mt-0.5" style="color: #718096;">{{ $item->notes }}</p>
-                                        @endif
+                                <li class="it-item">
+                                    <span class="it-time">{{ $item->time ? \Illuminate\Support\Carbon::parse($item->time)->format('g:i A') : '' }}</span>
+                                    <div class="bk-pay-main">
+                                        <span class="it-title">{{ $item->title }}</span>
+                                        @if ($item->notes) <span class="desk-context">{{ $item->notes }}</span> @endif
                                     </div>
-                                </div>
+                                </li>
                             @endforeach
-                        </div>
+                        </ul>
                     @endif
                 </div>
-            @endforeach
-        </div>
-    @endif
+            </article>
+        @empty
+            <p class="dash-none">No days added yet. Use Edit to write the plan.</p>
+        @endforelse
+    </section>
+</div>
 @endsection

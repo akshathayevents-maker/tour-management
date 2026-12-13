@@ -115,6 +115,12 @@
                     <dt class="text-slate-500">Subtotal</dt>
                     <dd class="font-medium text-slate-900 tabular-nums">{{ number_format($booking->totalSellPrice(), 2) }}</dd>
                 </div>
+                @if ($booking->taxAmount() > 0)
+                    <div class="flex justify-between">
+                        <dt class="text-slate-500">Tax ({{ number_format($booking->taxRate(), 2) }}%)</dt>
+                        <dd class="font-medium text-slate-900 tabular-nums">{{ number_format($booking->taxAmount(), 2) }}</dd>
+                    </div>
+                @endif
                 <div class="flex justify-between">
                     <dt class="text-slate-500">Amount paid</dt>
                     <dd class="font-medium text-emerald-700 tabular-nums">{{ number_format($booking->totalPaid(), 2) }}</dd>

@@ -3,7 +3,7 @@
     $live = $trip->bookings->filter->isBillable();
     $items = $live->flatMap->items->where('status', '!=', \App\Enums\BookingItemStatus::Cancelled);
     $suppliers = $items->map(fn ($item) => $item->supplier?->name ?? $item->supplier_name_snapshot)->filter()->unique()->values();
-    $value = $live->sum(fn ($booking) => $booking->totalSellPrice());
+    $value = $live->sum(fn ($booking) => $booking->totalCharged());
     $owes = $live->sum(fn ($booking) => max(0, $booking->amountRemaining()));
     $paid = $live->sum(fn ($booking) => $booking->totalPaid());
     $days = $trip->start_date && $trip->end_date ? (int) $trip->start_date->diffInDays($trip->end_date) + 1 : null;

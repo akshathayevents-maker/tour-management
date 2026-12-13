@@ -19,12 +19,22 @@ class CompanyController extends Controller
         $this->authorize('viewAny', Company::class);
 
         $companies = Company::query()
-            ->when($request->filled('q'), fn ($query) => $query->where('name', 'like', '%'.$request->string('q').'%'))
+            ->withCount(['users', 'users as active_users_count' => fn ($query) => $query->where('is_active', true)])
+            ->when($request->filled('q'), fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike('name', "%{$request->string('q')}%")
+                ->orWhereLike('email', "%{$request->string('q')}%")))
+            ->when(in_array($request->input('status'), ['active', 'inactive'], true),
+                fn ($query) => $query->where('is_active', $request->input('status') === 'active'))
             ->latest()
+            ->latest('id')
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.companies.index', compact('companies'));
+        return view('admin.companies.index', [
+            'companies' => $companies,
+            'totalCompanies' => Company::count(),
+            'activeCompanies' => Company::where('is_active', true)->count(),
+        ]);
     }
 
     public function create(): View

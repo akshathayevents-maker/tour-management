@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
+use App\Enums\InvoiceStatus;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasOwner;
 use Illuminate\Contracts\Database\Query\Expression;
@@ -118,8 +119,8 @@ class Booking extends Model
     }
 
     /**
-     * What the customer is charged. Cancelled services are not charged,
-     * matching how supplier payables already treat them.
+     * Price of the services, before tax (see totalCharged()). Cancelled
+     * services are not charged, matching how supplier payables treat them.
      */
     public function totalSellPrice(): float
     {
@@ -135,9 +136,30 @@ class Booking extends Model
         return (float) $this->payments->whereNull('voided_at')->sum('amount');
     }
 
+    /**
+     * The tax rate the customer was billed: the newest invoice that is
+     * still active decides, so a replaced invoice is never taxed twice.
+     */
+    public function taxRate(): float
+    {
+        return (float) $this->invoices->reject->isCancelled()->sortByDesc('id')->first()?->tax_rate;
+    }
+
+    /** Follows the current price, so it stays right when services change after invoicing. */
+    public function taxAmount(): float
+    {
+        return round($this->totalSellPrice() * $this->taxRate() / 100, 2);
+    }
+
+    /** Everything the customer has to pay: services plus invoiced tax. */
+    public function totalCharged(): float
+    {
+        return round($this->totalSellPrice() + $this->taxAmount(), 2);
+    }
+
     public function amountRemaining(): float
     {
-        return $this->totalSellPrice() - $this->totalPaid();
+        return round($this->totalCharged() - $this->totalPaid(), 2);
     }
 
     /**
@@ -151,7 +173,7 @@ class Booking extends Model
     {
         $covered = 0.0;
         $paid = $this->totalPaid();
-        $total = $this->totalSellPrice();
+        $total = $this->totalCharged();
 
         return $this->instalments->toBase()->map(function (PaymentInstalment $instalment) use (&$covered, $paid, $total) {
             $from = $covered;
@@ -204,9 +226,17 @@ class Booking extends Model
      */
     public static function balanceDueSql(): string
     {
-        return "((select coalesce(sum(bi.sell_price), 0) from booking_items bi where bi.booking_id = bookings.id and bi.status != '"
-            .BookingItemStatus::Cancelled->value."')"
-            .' - '.self::paidSql().')';
+        $price = "(select coalesce(sum(bi.sell_price), 0) from booking_items bi where bi.booking_id = bookings.id and bi.status != '"
+            .BookingItemStatus::Cancelled->value."')";
+
+        return "round({$price} + round({$price} * ".self::taxRateSql().' / 100, 2) - '.self::paidSql().', 2)';
+    }
+
+    /** SQL equivalent of taxRate(). */
+    private static function taxRateSql(): string
+    {
+        return '(select coalesce(max(iv.tax_rate), 0) from invoices iv where iv.id = (select max(i2.id) from invoices i2'
+            ." where i2.company_id = bookings.company_id and i2.booking_id = bookings.id and i2.status != '".InvoiceStatus::Cancelled->value."'))";
     }
 
     public static function balanceDueExpression(): Expression
@@ -237,7 +267,7 @@ class Booking extends Model
 
     public function isFullyPaid(): bool
     {
-        return $this->totalSellPrice() > 0 && $this->amountRemaining() <= 0.0;
+        return $this->totalCharged() > 0 && $this->amountRemaining() <= 0.0;
     }
 
     /**

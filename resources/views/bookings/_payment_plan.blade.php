@@ -2,7 +2,7 @@
 @php
     $plan = $booking->paymentPlan();
     $planned = (float) $booking->instalments->sum('amount');
-    $unplanned = round($sellTotal - $planned, 2);
+    $unplanned = round($chargedTotal - $planned, 2);
     $planFailed = collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'instalments'));
     $number = $booking->customer->whatsapp ?: $booking->customer->phone;
 
@@ -10,13 +10,13 @@
     $balanceDue = $trip->start_date?->copy()->subDays(14)->max(now()->startOfDay())->format('Y-m-d') ?? '';
     $today = now()->format('Y-m-d');
     $split = fn (int $percent) => [
-        ['Advance', number_format(round($sellTotal * $percent / 100, 2), 2, '.', ''), $today],
-        ['Balance', number_format($sellTotal - round($sellTotal * $percent / 100, 2), 2, '.', ''), $balanceDue],
+        ['Advance', number_format(round($chargedTotal * $percent / 100, 2), 2, '.', ''), $today],
+        ['Balance', number_format($chargedTotal - round($chargedTotal * $percent / 100, 2), 2, '.', ''), $balanceDue],
     ];
     $presets = [
         '30% now, rest later' => $split(30),
         '50% now, rest later' => $split(50),
-        'All at once' => [['Full payment', number_format($sellTotal, 2, '.', ''), $today]],
+        'All at once' => [['Full payment', number_format($chargedTotal, 2, '.', ''), $today]],
     ];
 
     $rows = $planFailed
@@ -67,7 +67,7 @@
     @if ($isConfirmed)
         <details class="bk-fold bk-foot" @if ($planFailed) open @endif>
             <summary class="bk-btn {{ $plan->isEmpty() ? 'is-main' : '' }}">{{ $plan->isEmpty() ? 'Set due dates' : 'Edit plan' }}</summary>
-            <form method="POST" action="{{ route('payment-plan.update', $booking) }}" class="plan-form" data-plan data-total="{{ $sellTotal }}">
+            <form method="POST" action="{{ route('payment-plan.update', $booking) }}" class="plan-form" data-plan data-total="{{ $chargedTotal }}">
                 @csrf
                 @method('PUT')
                 <div class="fm-chips" role="group" aria-label="Common plans" data-plan-presets hidden>

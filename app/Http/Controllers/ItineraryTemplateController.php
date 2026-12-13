@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ItineraryTemplate\StoreItineraryTemplateRequest;
 use App\Http\Requests\ItineraryTemplate\UpdateItineraryTemplateRequest;
 use App\Models\ItineraryTemplate;
+use App\Services\FormSuggestionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,11 +56,11 @@ class ItineraryTemplateController extends Controller
         return view('itinerary_templates.show', ['template' => $itineraryTemplate]);
     }
 
-    public function create(): View
+    public function create(FormSuggestionService $suggestions): View
     {
         $this->authorize('create', ItineraryTemplate::class);
 
-        return view('itinerary_templates.create');
+        return view('itinerary_templates.create', ['destinations' => $suggestions->destinations()]);
     }
 
     public function store(StoreItineraryTemplateRequest $request): RedirectResponse
@@ -67,23 +68,7 @@ class ItineraryTemplateController extends Controller
         $template = DB::transaction(function () use ($request) {
             $template = ItineraryTemplate::create($request->safe()->only(['destination', 'name', 'description', 'is_active']));
 
-            foreach ($request->validated('days') as $dayData) {
-                $day = $template->days()->create([
-                    'company_id' => $template->company_id,
-                    'day_number' => $dayData['day_number'],
-                    'notes' => $dayData['notes'] ?? null,
-                ]);
-
-                foreach ($dayData['items'] ?? [] as $index => $itemData) {
-                    $day->items()->create([
-                        'company_id' => $template->company_id,
-                        'title' => $itemData['title'],
-                        'time' => $itemData['time'] ?? null,
-                        'notes' => $itemData['notes'] ?? null,
-                        'sort_order' => $index,
-                    ]);
-                }
-            }
+            $this->saveDays($template, $request->validated('days'));
 
             return $template;
         });
@@ -96,13 +81,13 @@ class ItineraryTemplateController extends Controller
             ->with('status', "Template \"{$template->name}\" created.");
     }
 
-    public function edit(ItineraryTemplate $itineraryTemplate): View
+    public function edit(ItineraryTemplate $itineraryTemplate, FormSuggestionService $suggestions): View
     {
         $this->authorize('update', $itineraryTemplate);
 
         $itineraryTemplate->load('days.items');
 
-        return view('itinerary_templates.edit', ['template' => $itineraryTemplate]);
+        return view('itinerary_templates.edit', ['template' => $itineraryTemplate, 'destinations' => $suggestions->destinations()]);
     }
 
     public function update(UpdateItineraryTemplateRequest $request, ItineraryTemplate $itineraryTemplate): RedirectResponse
@@ -116,23 +101,7 @@ class ItineraryTemplateController extends Controller
             // records here is safe precisely because of that separation.
             $itineraryTemplate->days()->delete();
 
-            foreach ($request->validated('days') as $dayData) {
-                $day = $itineraryTemplate->days()->create([
-                    'company_id' => $itineraryTemplate->company_id,
-                    'day_number' => $dayData['day_number'],
-                    'notes' => $dayData['notes'] ?? null,
-                ]);
-
-                foreach ($dayData['items'] ?? [] as $index => $itemData) {
-                    $day->items()->create([
-                        'company_id' => $itineraryTemplate->company_id,
-                        'title' => $itemData['title'],
-                        'time' => $itemData['time'] ?? null,
-                        'notes' => $itemData['notes'] ?? null,
-                        'sort_order' => $index,
-                    ]);
-                }
-            }
+            $this->saveDays($itineraryTemplate, $request->validated('days'));
         });
 
         activity()->performedOn($itineraryTemplate)->causedBy($request->user())
@@ -168,5 +137,27 @@ class ItineraryTemplateController extends Controller
         return redirect()
             ->route('itinerary-templates.index')
             ->with('status', "Template \"{$name}\" deleted.");
+    }
+
+    /** Days and activities are kept in the order they were sent. */
+    private function saveDays(ItineraryTemplate $template, array $days): void
+    {
+        foreach ($days as $dayData) {
+            $day = $template->days()->create([
+                'company_id' => $template->company_id,
+                'day_number' => $dayData['day_number'],
+                'notes' => $dayData['notes'] ?? null,
+            ]);
+
+            foreach (array_values($dayData['items'] ?? []) as $index => $itemData) {
+                $day->items()->create([
+                    'company_id' => $template->company_id,
+                    'title' => $itemData['title'],
+                    'time' => $itemData['time'] ?? null,
+                    'notes' => $itemData['notes'] ?? null,
+                    'sort_order' => $index,
+                ]);
+            }
+        }
     }
 }

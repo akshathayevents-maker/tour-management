@@ -34,6 +34,8 @@ class NewPasswordController extends Controller
             'token' => ['required'],
             'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::defaults()],
+        ], [
+            'password.confirmed' => 'The two passwords do not match.',
         ]);
 
         $status = Password::reset(
@@ -51,7 +53,9 @@ class NewPasswordController extends Controller
 
         if ($status !== Password::PASSWORD_RESET) {
             throw ValidationException::withMessages([
-                'email' => [trans($status)],
+                'email' => [$status === Password::INVALID_TOKEN
+                    ? 'This link has expired or was already used. Ask your admin to send a new one.'
+                    : trans($status)],
             ]);
         }
 

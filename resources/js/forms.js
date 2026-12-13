@@ -1,4 +1,4 @@
-// Behaviour for the create pages (forms marked data-fm). Everything here only
+// Behaviour for the new and edit pages (forms marked data-fm). Everything here only
 // speeds up filling in ordinary inputs: the server validates what is posted.
 
 const DAY = 86400000;
@@ -369,6 +369,8 @@ function setUpForm(form) {
         dates: () => (planned() ? planned().dates : dates()),
         people: () => (planned() ? planned().people : people()),
         travellers_count: people,
+        plan_days: () => plural(form.querySelectorAll('[data-tpl-day]').length, 'day'),
+        plan_items: () => String([...form.querySelectorAll('[data-tpl-title]')].filter((input) => input.value.trim()).length || ''),
         budget: () => valueOf('budget') && money(valueOf('budget')),
         follow_up_on: () => valueOf('follow_up_on') && dayLabel(valueOf('follow_up_on')),
     };
@@ -379,7 +381,7 @@ function setUpForm(form) {
             const el = field(name);
             let text;
             if (summary[name]) text = summary[name]();
-            else if (el?.type === 'radio') text = el.closest('label').textContent.trim();
+            else if (el?.type === 'radio') text = el.value && el.closest('label').textContent.trim();
             else if (el?.tagName === 'SELECT') text = el.value && el.selectedOptions[0].textContent.trim();
             else text = valueOf(name);
             slot.textContent = text || 'Not set';
@@ -393,6 +395,13 @@ function setUpForm(form) {
         form.querySelectorAll('[data-fm-set]').forEach((chip) => {
             const matches = Object.entries(JSON.parse(chip.dataset.fmSet)).every(([name, value]) => valueOf(name) !== '' && Number(valueOf(name)) === value);
             chip.setAttribute('aria-pressed', String(matches));
+        });
+
+        // Fields that only matter for some answers, like why a lead was lost.
+        form.querySelectorAll('[data-fm-when]').forEach((box) => {
+            const answer = valueOf(box.dataset.fmWhen);
+            box.hidden = !box.dataset.show.split(' ').includes(answer);
+            box.querySelector('.bk-input').required = box.dataset.need.split(' ').includes(answer);
         });
 
         const budget = form.querySelector('[data-fm-money]');

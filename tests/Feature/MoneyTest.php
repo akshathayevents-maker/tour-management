@@ -576,4 +576,32 @@ class MoneyTest extends TestCase
         // A finished trip cannot be given a payment plan, so nobody is nagged to add one.
         $this->assertSame(1, $money->viewData('due')['unplanned']);
     }
+
+    public function test_an_overpaid_service_does_not_hide_what_is_owed_for_another(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $booking = $this->booking($company, Customer::factory()->create(['company_id' => $company->id]));
+        $supplier = Supplier::factory()->create(['company_id' => $company->id]);
+        $overpaid = $this->item($company, $booking, ['supplier_id' => $supplier->id, 'cost' => 1000]);
+        $this->item($company, $booking, ['supplier_id' => $supplier->id, 'cost' => 3000]);
+        $this->item($company, $booking, ['supplier_id' => null, 'cost' => 450]);
+        SupplierPayment::factory()->create(['company_id' => $company->id, 'booking_item_id' => $overpaid->id, 'amount' => 1600]);
+
+        $money = $this->get(route('money'))->assertOk()->assertSee(['1 service', '450 more is for services that have no supplier chosen yet']);
+
+        $this->assertSame([3000.0, 450.0], [$money->viewData('supplierTotal'), $money->viewData('withoutSupplier')]);
+        $this->assertSame(3000.0, $this->get(route('suppliers.show', $supplier))->viewData('totalPayable'));
+    }
+
+    public function test_a_page_number_that_no_longer_exists_shows_the_last_page(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        foreach (range(1, 21) as $number) {
+            $this->item($company, $this->booking($company, Customer::factory()->create(['company_id' => $company->id])), ['sell_price' => 100]);
+        }
+
+        $this->get(route('money', ['customer_page' => 99]))->assertOk()->assertSee('Showing 21 to 21 of 21')->assertDontSee('All customer payments are up to date');
+    }
 }

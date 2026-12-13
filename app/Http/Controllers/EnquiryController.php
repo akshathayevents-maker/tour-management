@@ -163,7 +163,7 @@ class EnquiryController extends Controller
 
         $enquiry->load([
             'customer', 'owner', 'lead', 'trip.travellers', 'trip.itinerary.days.items',
-            'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments',
+            'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments', 'trip.bookings.invoices',
         ]);
 
         $followUps = $enquiry->followUps()->pending();
@@ -187,11 +187,11 @@ class EnquiryController extends Controller
         ]);
     }
 
-    public function edit(Enquiry $enquiry): View
+    public function edit(Enquiry $enquiry, FormSuggestionService $suggestions): View
     {
         $this->authorize('update', $enquiry);
 
-        return view('enquiries.edit', compact('enquiry'));
+        return view('enquiries.edit', ['enquiry' => $enquiry->load('customer'), 'destinations' => $suggestions->destinations()]);
     }
 
     public function update(UpdateEnquiryRequest $request, Enquiry $enquiry, SalesStageService $sales): RedirectResponse

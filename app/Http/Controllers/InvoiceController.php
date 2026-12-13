@@ -35,7 +35,7 @@ class InvoiceController extends Controller
     {
         $this->authorize('view', $invoice->booking);
 
-        $invoice->load('lineItems', 'booking.customer', 'booking.trip', 'booking.company');
+        $invoice->load('lineItems', 'creator', 'booking.customer', 'booking.trip', 'booking.company', 'booking.items', 'booking.payments', 'booking.invoices');
 
         return view('invoices.show', compact('invoice'));
     }

@@ -45,7 +45,7 @@ class UpdatePaymentPlanRequest extends FormRequest
             /** @var Booking $booking */
             $booking = $this->route('booking');
             $planned = round((float) collect($this->input('instalments'))->sum(fn ($row) => is_numeric($row['amount'] ?? null) ? (float) $row['amount'] : 0), 2);
-            $total = round($booking->totalSellPrice(), 2);
+            $total = round($booking->totalCharged(), 2);
 
             if ($planned > $total) {
                 $validator->errors()->add('instalments', 'These payments add up to '.number_format($planned, 2).', more than the booking total of '.number_format($total, 2).'.');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Admin\CompanyController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -9,7 +10,6 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingItemController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPaymentController;
-use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnquiryController;
 use App\Http\Controllers\FollowUpController;
@@ -30,9 +30,9 @@ use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\QuotationVersionController;
 use App\Http\Controllers\SupplierAvailabilityController;
 use App\Http\Controllers\SupplierCalendarController;
-use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
+use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\TravellerController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\VoucherController;
@@ -81,6 +81,7 @@ Route::middleware('auth')->group(function () {
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::patch('users/{user}/toggle-active', [UserController::class, 'toggleActive'])
             ->name('users.toggle-active');
+        Route::post('users/{user}/send-link', [UserController::class, 'sendLink'])->name('users.send-link');
         Route::get('users/{user}/hand-over', [UserController::class, 'handOver'])->name('users.hand-over');
         Route::post('users/{user}/hand-over', [UserController::class, 'storeHandOver'])->name('users.hand-over.store');
     });

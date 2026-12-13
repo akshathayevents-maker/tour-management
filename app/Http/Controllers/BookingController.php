@@ -37,7 +37,7 @@ class BookingController extends Controller
             // items/payments eager-loaded — Booking::totalSellPrice()/
             // totalPaid()/amountRemaining() sum already-loaded collections,
             // not queries, so the row loop below would otherwise N+1.
-            ->with(['customer', 'trip', 'items', 'payments', 'owner'])
+            ->with(['customer', 'trip', 'items', 'payments', 'invoices', 'owner'])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
@@ -83,7 +83,7 @@ class BookingController extends Controller
         $owing = Booking::query()->billable()->withBalanceDue();
         $attentionTotal = (clone $owing)->count();
         $attentionItems = $owing
-            ->with(['customer', 'trip', 'items', 'payments'])
+            ->with(['customer', 'trip', 'items', 'payments', 'invoices'])
             ->orderByDesc(Booking::balanceDueExpression())
             ->limit(8)
             ->get();
@@ -224,7 +224,7 @@ class BookingController extends Controller
     {
         $this->authorize('view', $booking);
 
-        $booking->load(['customer', 'trip', 'company', 'items.supplier', 'payments']);
+        $booking->load(['customer', 'trip', 'company', 'items.supplier', 'payments', 'invoices']);
 
         return view('bookings.print', compact('booking'));
     }

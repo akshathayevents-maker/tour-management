@@ -59,7 +59,7 @@
                             <span class="desk-tag is-collect">Collect</span>
                             <span class="desk-main">
                                 <span class="desk-title">{{ $booking->customer->name }}, {{ $booking->trip->destination }}</span>
-                                <span class="desk-context">Booking #{{ $booking->id }}, {{ number_format($booking->totalPaid(), 0) }} of {{ number_format($booking->totalSellPrice(), 0) }} paid</span>
+                                <span class="desk-context">Booking #{{ $booking->id }}, {{ number_format($booking->totalPaid(), 0) }} of {{ number_format($booking->totalCharged(), 0) }} paid</span>
                             </span>
                             <span class="desk-when desk-relative">
                                 @if (! $start) Dates not set
@@ -115,7 +115,7 @@
                     $days = $start ? (int) today()->diffInDays($start->copy()->startOfDay(), false) : null;
                     $services = $booking->items->reject(fn ($i) => $i->status === \App\Enums\BookingItemStatus::Cancelled);
                     $confirmed = $services->filter(fn ($i) => $i->status === \App\Enums\BookingItemStatus::Confirmed)->count();
-                    $value = $booking->totalSellPrice();
+                    $value = $booking->totalCharged();
                     $paid = $booking->totalPaid();
                     $owes = $booking->amountRemaining();
                 @endphp

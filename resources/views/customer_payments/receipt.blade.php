@@ -3,56 +3,61 @@
 @section('title', 'Receipt')
 
 @section('content')
-    <x-page-header title="Payment receipt" subtitle="{{ $customerPayment->booking->trip->destination }} · {{ $customerPayment->booking->customer->name }}">
-        <x-slot:actions>
-            <a href="{{ route('customer-payments.print', $customerPayment) }}" target="_blank"
-               class="rounded-md bg-white border border-slate-300 text-slate-700 text-sm font-medium px-4 py-2 hover:bg-slate-50">
-                Print
-            </a>
-            <a href="{{ route('bookings.show', $customerPayment->booking) }}"
-               class="rounded-md bg-white border border-slate-300 text-slate-700 text-sm font-medium px-4 py-2 hover:bg-slate-50">
-                Back to booking
-            </a>
-        </x-slot:actions>
-    </x-page-header>
+@php
+    $payment = $customerPayment;
+    $booking = $payment->booking;
+    $customer = $booking->customer;
+    $trip = $booking->trip;
+    $voided = $payment->isVoided();
+    $amount = number_format($payment->amount, 2);
+    $whatsApp = $voided ? null : \App\Support\WhatsApp::link($customer->whatsapp ?: $customer->phone,
+        "Hello {$customer->name}, we received your payment of {$amount} on {$payment->paid_at->format('j M Y')} for your {$trip->destination} trip. Thank you, {$booking->company->name}");
+@endphp
 
-    <div class="max-w-lg bg-white rounded-lg border border-slate-200 p-6">
-        <div class="flex justify-between items-start mb-6">
-            <div>
-                <p class="font-semibold text-slate-900">{{ $customerPayment->booking->company->name }}</p>
-            </div>
-            <div class="text-right">
-                <p class="text-xs text-slate-400">Receipt</p>
-                <p class="text-sm text-slate-900">{{ $customerPayment->paid_at->format('d M Y') }}</p>
+<div class="dash bk">
+    <header class="bk-hero">
+        <div class="bk-hero-main">
+            <div class="bk-hero-title">
+                <div class="bk-badges">
+                    <span class="dep-countdown">Payment receipt</span>
+                    <x-status-badge :color="$voided ? 'red' : 'green'" :label="$voided ? 'Voided' : 'Received'" />
+                </div>
+                <h2 class="{{ $voided ? 'rcpt-void' : '' }}">{{ $amount }}</h2>
+                <p>
+                    <a href="{{ route('customers.show', $customer) }}">{{ $customer->name }}</a>
+                    &middot; <a href="{{ route('trips.show', $trip) }}">{{ Str::ucfirst($trip->destination) }}</a>
+                </p>
+                <p class="bk-hero-meta">
+                    Paid {{ $payment->paid_at->format('j M Y') }}@if ($payment->creator), recorded by {{ $payment->creator->name }}@endif
+                    &middot; <a href="{{ route('bookings.show', $booking) }}">Booking #{{ $booking->id }}</a>
+                </p>
             </div>
         </div>
+        <div class="bk-actions">
+            <a href="{{ route('customer-payments.print', $payment) }}" target="_blank" class="bk-hero-btn is-main">Print</a>
+            @if ($whatsApp) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn">WhatsApp</a> @endif
+            <a href="{{ route('bookings.show', $booking) }}" class="bk-hero-btn">Back to booking</a>
+        </div>
+    </header>
 
-        <dl class="grid grid-cols-2 gap-y-2 text-sm mb-6">
-            <dt class="text-slate-500">Received from</dt>
-            <dd class="text-slate-900">{{ $customerPayment->booking->customer->name }}</dd>
-            <dt class="text-slate-500">Trip</dt>
-            <dd class="text-slate-900">{{ $customerPayment->booking->trip->destination }}</dd>
-            <dt class="text-slate-500">Method</dt>
-            <dd class="text-slate-900">{{ $customerPayment->method->label() }}</dd>
-            @if ($customerPayment->reference)
-                <dt class="text-slate-500">Reference</dt>
-                <dd class="text-slate-900">{{ $customerPayment->reference }}</dd>
+    <section class="dash-panel is-money rcpt" aria-labelledby="receipt-title">
+        <x-dash.panel-head id="receipt-title" icon="payments" title="{{ $booking->company->name }}" sub="As printed for the customer" />
+        @if ($voided)
+            <p class="cust-refund">This payment was voided{{ $payment->voided_at ? ' on '.$payment->voided_at->format('j M Y') : '' }}: {{ $payment->voided_reason ?: 'no reason was noted' }}. It does not count towards the booking.</p>
+        @endif
+        <div class="inv-lines">
+            <p class="inv-line"><span>Received from</span><b>{{ $customer->name }}</b></p>
+            <p class="inv-line"><span>Trip</span><b>{{ Str::ucfirst($trip->destination) }}</b></p>
+            <p class="inv-line"><span>Date</span><b>{{ $payment->paid_at->format('d M Y') }}</b></p>
+            <p class="inv-line"><span>Method</span><b>{{ $payment->method->label() }}</b></p>
+            @if ($payment->reference)
+                <p class="inv-line"><span>Reference</span><b>{{ $payment->reference }}</b></p>
             @endif
-        </dl>
-
-        <div class="border-t border-slate-200 pt-4 flex justify-between items-center">
-            <span class="text-slate-500">Amount received</span>
-            <span class="text-xl font-semibold text-slate-900">{{ number_format($customerPayment->amount, 2) }}</span>
         </div>
-
-        @if ($customerPayment->isVoided())
-            <div class="mt-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
-                This payment was voided: {{ $customerPayment->voided_reason }}
-            </div>
+        <p class="qt-total"><span>Amount received</span><b class="{{ $voided ? 'rcpt-void' : '' }}">{{ $amount }}</b></p>
+        @if ($payment->notes)
+            <p class="rcpt-note">{{ $payment->notes }}</p>
         @endif
-
-        @if ($customerPayment->notes)
-            <p class="mt-4 text-xs text-slate-400 border-t border-slate-100 pt-3">{{ $customerPayment->notes }}</p>
-        @endif
-    </div>
+    </section>
+</div>
 @endsection

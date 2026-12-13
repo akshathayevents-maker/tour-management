@@ -30,7 +30,7 @@ class CustomerHistoryService
         $trips = $customer->trips()
             ->with([
                 'enquiry', 'itinerary', 'travellers', 'quotation.versions.lineItems',
-                'bookings.items.supplier', 'bookings.payments',
+                'bookings.items.supplier', 'bookings.payments', 'bookings.invoices',
             ])
             ->latest('start_date')->latest('id')
             ->get();

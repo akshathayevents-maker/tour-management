@@ -8,7 +8,7 @@ use App\Services\FormSuggestionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Search-as-you-type answers for the create forms. */
+/** Search-as-you-type answers for the new and edit forms. */
 class FormLookupController extends Controller
 {
     public function __construct(private FormSuggestionService $suggestions) {}
@@ -32,7 +32,7 @@ class FormLookupController extends Controller
         $this->authorize('viewAny', Customer::class);
 
         return response()->json(['items' => $this->suggestions->duplicates(
-            $this->text($request, 'kind'), $this->text($request, 'phone'), $this->text($request, 'name'),
+            $this->text($request, 'kind'), $this->text($request, 'phone'), $this->text($request, 'name'), $request->integer('except') ?: null,
         )]);
     }
 

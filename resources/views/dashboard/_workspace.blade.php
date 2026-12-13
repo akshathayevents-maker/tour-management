@@ -40,7 +40,7 @@
             <div>
                 @forelse ($recentBookings as $booking)
                     @php
-                        $value = $booking->totalSellPrice();
+                        $value = $booking->totalCharged();
                         $due = $booking->amountRemaining();
                     @endphp
                     <a href="{{ route('bookings.show', $booking) }}" class="work-row has-kind">

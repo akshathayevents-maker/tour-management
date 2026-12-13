@@ -32,14 +32,14 @@
                         ! $booking->isBillable() => ['Nothing due', ''],
                         $due > 0 => [number_format($due, 2).' due', 'is-open'],
                         $due < 0 => ['Overpaid by '.number_format(abs($due), 2), 'is-open'],
-                        $booking->totalSellPrice() <= 0 => ['No price yet', ''],
+                        $booking->totalCharged() <= 0 => ['No price yet', ''],
                         default => ['Paid in full', 'is-ok'],
                     };
                 @endphp
                 <a href="{{ route('bookings.show', $booking) }}" class="price-row">
                     <span class="ix-tag hue-blue">Booking</span>
                     <x-status-badge :color="$booking->status->badgeColor()" :label="$booking->status->label()" />
-                    <b class="bk-amount">{{ number_format($booking->totalSellPrice(), 2) }}</b>
+                    <b class="bk-amount">{{ number_format($booking->totalCharged(), 2) }}</b>
                     <span class="price-note">Booking #{{ $booking->id }}, {{ $booking->created_at->format('j M Y') }}</span>
                     <span class="price-due {{ $tone }}">{{ $label }}</span>
                 </a>

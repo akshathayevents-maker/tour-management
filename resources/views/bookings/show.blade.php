@@ -13,6 +13,8 @@
 
         $trip = $booking->trip;
         $sellTotal = $booking->totalSellPrice();
+        $tax = $booking->taxAmount();
+        $chargedTotal = $booking->totalCharged();
         $paidTotal = $booking->totalPaid();
         $balance = $booking->amountRemaining();
         $paidPct = fn (float $paid, float $total) => $total > 0 ? (int) max(0, min(100, floor($paid / $total * 100))) : 0;
@@ -209,14 +211,14 @@
                     <x-dash.panel-head id="payments-title" icon="payments" title="Customer payments" sub="Money coming in" />
                     @if ($sellTotal > 0 || $paidTotal > 0)
                         <div class="bk-sums">
-                            <div><span>Selling total</span><b>{{ number_format($sellTotal, 2) }}</b></div>
+                            <div><span>{{ $tax > 0 ? 'Total with tax' : 'Selling total' }}</span><b>{{ number_format($chargedTotal, 2) }}</b>@if ($tax > 0)<span class="bk-part">{{ number_format($sellTotal, 2) }} + {{ number_format($tax, 2) }} tax</span>@endif</div>
                             <div><span>Received</span><b>{{ number_format($paidTotal, 2) }}</b></div>
                             @if ($booking->isBillable())
                                 <div><span>{{ $balance < 0 ? 'Overpaid' : 'Balance due' }}</span><b class="{{ $balance == 0 ? 'is-ok' : 'is-open' }}">{{ number_format(abs($balance), 2) }}</b></div>
                             @else
                                 <div><span>Balance due</span><b>Nothing due</b></div>
                             @endif
-                            <span class="dep-bar" role="img" aria-label="{{ $paidPct($paidTotal, $sellTotal) }}% received"><span style="width: {{ $paidPct($paidTotal, $sellTotal) }}%"></span></span>
+                            <span class="dep-bar" role="img" aria-label="{{ $paidPct($paidTotal, $chargedTotal) }}% received"><span style="width: {{ $paidPct($paidTotal, $chargedTotal) }}%"></span></span>
                         </div>
                     @endif
 
@@ -392,12 +394,19 @@
                 <section class="dash-panel is-invoices" aria-labelledby="invoices-title">
                     <x-dash.panel-head id="invoices-title" icon="bookings" title="Invoices">
                         @if ($activeItems->whereNotNull('sell_price')->isNotEmpty())
-                            <form method="POST" action="{{ route('invoices.store', $booking) }}">
-                                @csrf
-                                <button type="submit" class="bk-btn is-small">Create invoice</button>
-                            </form>
+                            <button type="submit" form="new-invoice" class="bk-btn is-small">Create invoice</button>
                         @endif
                     </x-dash.panel-head>
+                    @if ($activeItems->whereNotNull('sell_price')->isNotEmpty())
+                        {{-- Starts from the last rate used, so replacing an invoice does not lose the tax. --}}
+                        <form method="POST" action="{{ route('invoices.store', $booking) }}" id="new-invoice" class="inv-new">
+                            @csrf
+                            <label class="bk-label">Tax % (optional)
+                                <input type="number" inputmode="decimal" step="0.01" min="0" max="100" name="tax_rate" value="{{ old('tax_rate', $booking->invoices->sortByDesc('id')->first()?->tax_rate) }}" placeholder="No tax" class="bk-input">
+                            </label>
+                            <p>Tax is added to what the customer owes.</p>
+                        </form>
+                    @endif
                     @forelse ($booking->invoices as $invoice)
                         <a href="{{ route('invoices.show', $invoice) }}" class="bk-pay bk-invoice {{ $invoice->isCancelled() ? 'is-void' : '' }}">
                             <div class="bk-pay-main">

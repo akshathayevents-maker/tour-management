@@ -96,7 +96,9 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
+            // Three days: links are only ever sent by an admin, and new staff
+            // may not open the invite straight away.
+            'expire' => 60 * 24 * 3,
             'throttle' => 60,
         ],
     ],

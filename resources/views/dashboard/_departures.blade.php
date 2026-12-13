@@ -18,7 +18,7 @@
                 $confirmed = $services->filter(fn ($i) => $i->status === \App\Enums\BookingItemStatus::Confirmed)->count();
                 $prep = $booking->checklistItems->where('phase', \App\Enums\ChecklistPhase::BeforeTrip);
                 $prepDone = $prep->filter->isDone()->count();
-                $value = $booking->totalSellPrice();
+                $value = $booking->totalCharged();
                 $due = $booking->amountRemaining();
                 $paidPct = $value > 0 ? (int) max(0, min(100, floor($booking->totalPaid() / $value * 100))) : 0;
             @endphp

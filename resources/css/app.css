@@ -755,6 +755,11 @@
     .bk-ready .dep-value { font-size: 14px; }
 
     .bk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+    @media (min-width: 1100px) { .bk-grid.is-even { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .sort-links { display: flex; gap: 0.25rem; }
+    .sort-links a { padding: 0.35rem 0.7rem; border-radius: 7px; white-space: nowrap; font-size: 12.5px; font-weight: 600; color: var(--dash-text); }
+    .sort-links a:hover { text-decoration: underline; }
+    .sort-links a[aria-current] { background: var(--tone); color: var(--dash-surface); }
     .bk-col { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
     .bk-col .dash-panel { margin-bottom: 0; }
     @media (min-width: 1100px) { .bk-grid { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); } }
@@ -847,6 +852,8 @@
         .bk-hero-main { flex-basis: 100%; }
         .bk-sums { grid-template-columns: minmax(0, 1fr); }
         .bk-sums > div { display: flex; align-items: baseline; justify-content: space-between; }
+        .bk-sums > div:has(.bk-part) { flex-wrap: wrap; }
+        .bk-sums .bk-part { flex-basis: 100%; text-align: right; }
         .bk-sums b { font-size: 17px; }
         .bk-cost-top { flex-direction: column; gap: 0.3rem; }
         .bk-cost-top .work-money { flex-wrap: wrap; }
@@ -920,7 +927,12 @@
     .ix-link:hover { text-decoration: underline; }
     .ix-above { position: relative; z-index: 1; }
     .ix-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    @media (min-width: 1024px) { .ix-acts.is-end { justify-content: flex-end; } }
     .ix-pages { padding: 0.8rem 1.25rem; border-top: 1px solid var(--dash-border); }
+    /* The framework's own pager has fixed light colours. */
+    [data-theme='dark'] .ix-pages p { color: var(--dash-muted) !important; }
+    [data-theme='dark'] .ix-pages :is(a, span[aria-disabled] > span, span[aria-current] > span, nav > div > span) { border-color: var(--dash-border-strong) !important; background: var(--dash-surface) !important; color: var(--dash-text) !important; }
+    [data-theme='dark'] .ix-pages span[aria-current] > span { background: var(--dash-surface-2) !important; font-weight: 700; }
 
     .ix-empty { padding: 2rem 1.25rem; text-align: center; font-size: 13.5px; color: var(--dash-muted); }
     .ix-empty-title { font-size: 15.5px; font-weight: 700; color: var(--dash-text); }
@@ -986,6 +998,25 @@
     .tpl-days li + li { border-top: 1px solid var(--dash-border); }
     .tpl-days b { font-size: 12.5px; color: var(--dash-ok); }
     .tpl-days .desk-hint { white-space: nowrap; }
+    .tpl-day { padding: 0 0 1rem; }
+    .tpl-day + .tpl-day { padding-top: 1.1rem; border-top: 1px solid var(--dash-border); }
+    .tpl-head { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr) auto auto; align-items: center; gap: 0.6rem; }
+    .tpl-head b { padding: 0.55rem 0; border-radius: 8px; text-align: center; font-size: 14px; color: color-mix(in srgb, var(--tone) 78%, var(--dash-text)); background: color-mix(in srgb, var(--tone) 12%, var(--dash-surface)); }
+    .tpl-item { display: grid; grid-template-columns: minmax(0, 1.2fr) 9.5rem minmax(0, 1fr) auto; align-items: start; gap: 0.6rem; margin: 0.6rem 0 0 5.2rem; }
+    .tpl-item > .it-move { padding-top: 0.4rem; }
+    .fm .tpl-day .bk-input { margin-top: 0; }
+    .tpl-day > .bk-text-btn { margin: 0.6rem 0 0 5.2rem; }
+    .tpl-add { margin-top: 0.4rem; }
+    @media (max-width: 767px) {
+        .tpl-head { grid-template-columns: 4.6rem minmax(0, 1fr) auto; }
+        .tpl-head .bk-input { grid-column: 1 / -1; order: 1; }
+        .tpl-head .it-move { justify-self: end; }
+        .tpl-item { grid-template-columns: minmax(0, 1fr) auto; margin-left: 0; padding: 0.7rem; border-radius: 10px; background: var(--dash-surface-2); }
+        .tpl-item > :first-child, .tpl-item > :nth-child(3) { grid-column: 1 / -1; }
+        .tpl-item > :nth-child(3) { order: 1; }
+        .tpl-day > .bk-text-btn { min-height: 2.75rem; margin-left: 0; }
+        .tpl-add { width: 100%; min-height: 2.75rem; }
+    }
     .tpl-rest { padding: 0.35rem 0 0; font-size: 12.5px; color: var(--dash-muted); }
 
     /* Supplier availability: one bar, four labelled shares. */
@@ -1011,6 +1042,8 @@
     }
     @media (max-width: 639px) {
         .ix-stage { flex-basis: 40%; }
+        .ix-stages.is-three .ix-stage { flex-basis: 25%; padding-inline: 0.75rem; }
+        .ix-acts.is-end .bk-btn { min-height: 2.75rem; }
         .ix-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .ix-row > .is-full { grid-column: 1 / -1; }
         .ix-stage-count { font-size: 21px; }
@@ -1250,6 +1283,26 @@
         .qt-total { padding-inline: 1rem; }
     }
 
+    /* ---------- Supplier and invoice pages ---------- */
+    .svc-scroll { max-height: 46rem; overflow-y: auto; }
+    .svc-name:hover { text-decoration: underline; }
+    .svc-status { display: block; margin-top: 0.35rem; }
+    .journey.is-single .journey-next { border-top: none; }
+    .inv-lines { padding: 0.25rem 1.25rem 0.75rem; }
+    .inv-new { display: flex; flex-wrap: wrap; align-items: end; gap: 0.4rem 1rem; padding: 0.9rem 1.25rem; border-bottom: 1px solid var(--dash-border); }
+    .inv-new .bk-label { width: 8.5rem; }
+    .inv-new p { flex: 1 1 10rem; font-size: 12.5px; color: var(--dash-muted); }
+    .inv-line { display: flex; align-items: baseline; justify-content: space-between; gap: 1.25rem; padding: 0.6rem 0; font-size: 14px; color: var(--dash-text); }
+    .inv-line + .inv-line { border-top: 1px solid var(--dash-border); }
+    .inv-line span { min-width: 0; overflow-wrap: anywhere; }
+    .inv-line b { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .inv-line.is-sum { color: var(--dash-muted); }
+    .inv-off :is(.inv-line b, .qt-total b) { text-decoration: line-through; color: var(--dash-muted); }
+    .rcpt { max-width: 44rem; }
+    .rcpt .inv-line b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+    .rcpt-void { text-decoration: line-through; opacity: .7; }
+    .rcpt-note { padding: 0.9rem 1.25rem; font-size: 13.5px; color: var(--dash-muted); white-space: pre-line; overflow-wrap: anywhere; }
+
     /* ---------- Suppliers: marked not available ---------- */
     .na-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .na-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 0.9rem; padding: 1.1rem 1.25rem; }
@@ -1273,8 +1326,8 @@
         .bk .na-form .bk-input { height: 2.75rem; font-size: 16px; }
     }
 
-    .money-due { margin: 0 0 1.25rem; padding: 0; min-height: 0; background: none; }
-    .money-due .dash-panel { margin-bottom: 0; }
+    .money-list { max-height: 36rem; }
+    @media (max-width: 639px) { .money-list { max-height: 27rem; } .panel-head:has(.sort-links) { flex-wrap: wrap; } .panel-head:has(.sort-links) .panel-titles { flex: 1 1 60%; } .sort-links a { padding-block: 0.55rem; } }
     .money-due-list { max-height: 26rem; overflow-y: auto; border-top: 1px solid var(--dash-border); }
     .money-due-foot { padding: 0.7rem 1.25rem; border-top: 1px solid var(--dash-border); font-size: 13px; color: var(--dash-muted); }
     .bk-sums.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1385,7 +1438,7 @@
     @media (min-width: 640px) { .qp-page { margin: 2rem auto; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(23, 35, 66, .15); } }
     @media print { .qp { background: #fff; } .vc-page { font-size: 13px; } .qp-page { margin: 0; max-width: none; box-shadow: none; border-radius: 0; } .qp-btn { display: none; } .qp-head { background: none; color: #172342; border-bottom: 2px solid #172342; } .qp-company { color: #172342; } .qp-items li { break-inside: avoid; } }
 
-    /* ---------- Create pages (leads, customers, enquiries, trips, bookings,
+    /* ---------- New and edit pages (leads, customers, enquiries, trips, bookings,
        suppliers) ----------
        Coloured panels in two columns that use the full width, with summary
        and save in a bar at the bottom. On phones: one column, thumb-sized

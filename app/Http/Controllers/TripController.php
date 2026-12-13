@@ -162,7 +162,7 @@ class TripController extends Controller
             'customer', 'enquiry', 'owner', 'travellers',
             'itinerary.days.items',
             'quotation.versions.lineItems',
-            'bookings.items', 'bookings.payments',
+            'bookings.items', 'bookings.payments', 'bookings.invoices',
         ]);
 
         $stage = $history->stage($trip);
@@ -183,11 +183,15 @@ class TripController extends Controller
         ]);
     }
 
-    public function edit(Trip $trip): View
+    public function edit(Trip $trip, FormSuggestionService $suggestions): View
     {
         $this->authorize('update', $trip);
 
-        return view('trips.edit', compact('trip'));
+        return view('trips.edit', [
+            'trip' => $trip->load('customer'),
+            'booking' => $trip->bookings()->billable()->latest('id')->first(),
+            'destinations' => $suggestions->destinations(),
+        ]);
     }
 
     public function update(UpdateTripRequest $request, Trip $trip): RedirectResponse

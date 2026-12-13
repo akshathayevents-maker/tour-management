@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -52,8 +53,8 @@ class PasswordResetTest extends TestCase
 
     public function test_password_reset_route_is_registered_and_named_correctly(): void
     {
-        $this->assertTrue(\Illuminate\Support\Facades\Route::has('password.reset'));
-        $this->assertTrue(\Illuminate\Support\Facades\Route::has('password.update'));
+        $this->assertTrue(Route::has('password.reset'));
+        $this->assertTrue(Route::has('password.update'));
     }
 
     public function test_reset_password_notification_generates_a_url_on_the_password_reset_route(): void
@@ -107,6 +108,21 @@ class PasswordResetTest extends TestCase
         $this->assertAuthenticatedAs($user->fresh());
     }
 
+    public function test_login_page_confirms_a_saved_password(): void
+    {
+        $user = User::factory()->create();
+
+        $this->get(route('password.reset', ['token' => 'abc', 'email' => $user->email]))->assertOk()
+            ->assertSee(['Choose a password', $user->email]);
+
+        $this->followingRedirects()->post(route('password.update'), [
+            'token' => Password::createToken($user),
+            'email' => $user->email,
+            'password' => 'new-strong-password',
+            'password_confirmation' => 'new-strong-password',
+        ])->assertOk()->assertSee(['Password reset. You can now sign in.', 'Welcome back']);
+    }
+
     public function test_reset_fails_with_an_invalid_token(): void
     {
         $user = User::factory()->create(['password' => bcrypt('old-password')]);
@@ -119,7 +135,7 @@ class PasswordResetTest extends TestCase
                 'password_confirmation' => 'new-strong-password',
             ]);
 
-        $response->assertSessionHasErrors('email');
+        $response->assertSessionHasErrors(['email' => 'This link has expired or was already used. Ask your admin to send a new one.']);
         $this->assertTrue(password_verify('old-password', $user->fresh()->password));
     }
 
@@ -129,12 +145,12 @@ class PasswordResetTest extends TestCase
 
         $token = Password::createToken($user);
 
-        // Backdate the token beyond the broker's configured expiry (60
-        // minutes, config/auth.php) so Password::reset() rejects it as
+        // Backdate the token beyond the broker's configured expiry (three
+        // days, config/auth.php) so Password::reset() rejects it as
         // expired via the framework's own expiry check.
         DB::table('password_reset_tokens')
             ->where('email', $user->email)
-            ->update(['created_at' => now()->subMinutes(120)]);
+            ->update(['created_at' => now()->subDays(4)]);
 
         $response = $this->post(route('password.update'), [
             'token' => $token,
@@ -143,7 +159,7 @@ class PasswordResetTest extends TestCase
             'password_confirmation' => 'new-strong-password',
         ]);
 
-        $response->assertSessionHasErrors('email');
+        $response->assertSessionHasErrors(['email' => 'This link has expired or was already used. Ask your admin to send a new one.']);
         $this->assertTrue(password_verify('old-password', $user->fresh()->password));
     }
 
@@ -190,6 +206,73 @@ class PasswordResetTest extends TestCase
         $this->assertSame($company->id, $user->company_id);
 
         Notification::assertSentTo($user, ResetPassword::class);
+    }
+
+    // ---- Sending a new link ---------------------------------------------
+
+    public function test_admin_can_send_a_new_link_which_replaces_the_old_one(): void
+    {
+        Notification::fake();
+        $company = Company::factory()->create();
+        $admin = $this->companyAdmin($company);
+        $staff = User::factory()->create(['company_id' => $company->id]);
+        $old = Password::createToken($staff);
+        $this->travel(2)->minutes();
+
+        $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()
+            ->assertSee(route('admin.users.send-link', $staff))->assertDontSee(route('admin.users.send-link', $admin));
+        $this->post(route('admin.users.send-link', $staff))->assertRedirect()->assertSessionHas('status');
+
+        $new = null;
+        Notification::assertSentTo($staff, ResetPassword::class, function (ResetPassword $sent) use (&$new) {
+            $new = $sent->token;
+
+            return true;
+        });
+        $this->assertFalse(Password::tokenExists($staff, $old));
+
+        // Still good two days later.
+        $this->travel(2)->days();
+        $this->assertTrue(Password::tokenExists($staff, $new));
+    }
+
+    public function test_links_cannot_be_sent_twice_within_a_minute(): void
+    {
+        Notification::fake();
+        $company = Company::factory()->create();
+        $staff = User::factory()->create(['company_id' => $company->id]);
+        $this->actingAs($this->companyAdmin($company));
+
+        $this->post(route('admin.users.send-link', $staff))->assertSessionHas('status');
+        $this->post(route('admin.users.send-link', $staff))->assertSessionHas('warning');
+
+        Notification::assertSentToTimes($staff, ResetPassword::class, 1);
+    }
+
+    public function test_no_link_for_people_who_cannot_sign_in_or_belong_elsewhere(): void
+    {
+        Notification::fake();
+        $company = Company::factory()->create();
+        $inactive = User::factory()->create(['company_id' => $company->id, 'is_active' => false]);
+        $stranger = User::factory()->create(['company_id' => Company::factory()->create()->id]);
+        $plain = User::factory()->create(['company_id' => $company->id]);
+        $plain->assignRole('company_user');
+        $this->actingAs($this->companyAdmin($company));
+
+        $this->post(route('admin.users.send-link', $inactive))->assertSessionHas('warning');
+        $this->post(route('admin.users.send-link', $stranger))->assertNotFound();
+        $this->actingAs($plain)->post(route('admin.users.send-link', $inactive))->assertForbidden();
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_link_email_names_the_company_and_how_long_it_works(): void
+    {
+        $user = User::factory()->create(['company_id' => Company::factory()->create(['name' => 'Mail Tours'])->id]);
+        $html = (string) (new ResetPassword('abc'))->toMail($user)->render();
+
+        $this->assertStringContainsString('Mail Tours', $html);
+        $this->assertStringContainsString('3 days', $html);
     }
 
     private function companyAdmin(Company $company): User

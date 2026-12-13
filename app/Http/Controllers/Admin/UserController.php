@@ -10,8 +10,10 @@ use App\Services\OwnershipService;
 use App\Services\UserProvisioningService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * Staff management: super admin sees/creates across all companies,
@@ -26,18 +28,21 @@ class UserController extends Controller
 
         $users = User::query()
             ->with('company', 'roles')
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $search = $request->string('q');
-                $query->where(function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            })
+            ->when($request->filled('q'), fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike('name', "%{$request->string('q')}%")
+                ->orWhereLike('email', "%{$request->string('q')}%")))
+            ->when(in_array($request->input('status'), ['active', 'inactive'], true),
+                fn ($query) => $query->where('is_active', $request->input('status') === 'active'))
             ->latest()
+            ->latest('id')
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.users.index', compact('users'));
+        return view('admin.users.index', [
+            'users' => $users,
+            'totalUsers' => User::count(),
+            'activeUsers' => User::where('is_active', true)->count(),
+        ]);
     }
 
     public function create(): View
@@ -70,6 +75,35 @@ class UserController extends Controller
         return redirect()
             ->route('admin.users.index')
             ->with('status', "User \"{$user->name}\" invited.");
+    }
+
+    /** For an invite that expired or got lost, or a forgotten password. */
+    public function sendLink(Request $request, User $user): RedirectResponse
+    {
+        $this->authorize('update', $user);
+
+        if (! $user->is_active || ($user->company && ! $user->company->is_active)) {
+            return back()->with('warning', "{$user->name} cannot sign in right now. Activate the user and their company first.");
+        }
+
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (TransportExceptionInterface $e) {
+            report($e);
+
+            return back()->with('warning', "The email to {$user->email} could not be sent. Try again in a minute.");
+        }
+
+        if ($status !== Password::RESET_LINK_SENT) {
+            return back()->with('warning', $status === Password::RESET_THROTTLED
+                ? "{$user->name} was sent a link less than a minute ago. Wait a moment before sending another."
+                : trans($status));
+        }
+
+        activity()->performedOn($user)->causedBy($request->user())
+            ->log("New password link sent to \"{$user->name}\".");
+
+        return back()->with('status', "New link sent to {$user->email}. Older links no longer work.");
     }
 
     /** Where a leaver's (or a holidaying colleague's) open work goes. */
@@ -107,9 +141,14 @@ class UserController extends Controller
             ->with('status', $moved ? "{$to->name} now looks after {$ownership->describe($moved)}." : "{$user->name} had no open work.");
     }
 
-    public function toggleActive(User $user, OwnershipService $ownership): RedirectResponse
+    public function toggleActive(Request $request, User $user, OwnershipService $ownership): RedirectResponse
     {
         $this->authorize('update', $user);
+
+        // Nobody can lock themselves out: there may be no one left to let them back in.
+        if ($user->is($request->user())) {
+            return back()->with('warning', 'You cannot deactivate your own account. Ask another admin to do it.');
+        }
 
         $user->update(['is_active' => ! $user->is_active]);
 
