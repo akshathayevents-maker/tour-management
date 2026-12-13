@@ -39,6 +39,8 @@
         </div>
     </div>
 
+    <x-owner-bar :record="$trip" type="trip" class="mb-6" />
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 space-y-6">
             {{-- Itinerary --}}
@@ -115,6 +117,8 @@
                     @include('quotation_versions._summary', ['quotation' => $trip->quotation])
                 @endif
             </x-summary-panel>
+
+            <div class="dash bk dash-embed">@include('travellers._panel', ['trip' => $trip])</div>
 
             {{-- Booking --}}
             @php $booking = $trip->activeBooking(); @endphp

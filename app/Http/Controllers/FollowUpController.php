@@ -5,7 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\FollowUpStatus;
 use App\Http\Requests\FollowUp\RescheduleFollowUpRequest;
 use App\Http\Requests\FollowUp\StoreFollowUpRequest;
+use App\Models\Customer;
+use App\Models\Enquiry;
 use App\Models\FollowUp;
+use App\Models\Lead;
+use App\Models\Trip;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,16 +21,27 @@ class FollowUpController extends Controller
     {
         $this->authorize('viewAny', FollowUp::class);
 
-        // reason/notes are the only directly-searchable columns on the
-        // follow_ups table itself — the related subject (Lead/Customer/
-        // Enquiry/Trip) is polymorphic, so searching by subject name
-        // would need a per-type join; not attempted here, kept simple
-        // and fast for what the table actually supports.
+        // Staff search for a person or a place, so the subject's own name,
+        // phone and destination count as well as the follow-up's text.
         $withSubject = fn ($query) => $query
-            ->with('followupable', 'creator')
+            ->ownedBy($request->string('owner')->value())
+            ->with(['followupable' => fn (MorphTo $morph) => $morph->morphWith([
+                Lead::class => ['owner'],
+                Customer::class => ['owner'],
+                Enquiry::class => ['customer', 'owner'],
+                Trip::class => ['customer', 'owner'],
+            ])])
             ->when($request->filled('q'), fn ($q) => $q->where(function ($q) use ($request) {
-                $search = $request->string('q');
-                $q->where('reason', 'like', "%{$search}%")->orWhere('notes', 'like', "%{$search}%");
+                $term = "%{$request->string('q')}%";
+                $person = fn ($q) => $q->whereLike('name', $term)->orWhereLike('phone', $term);
+
+                $q->whereLike('reason', $term)
+                    ->orWhereLike('notes', $term)
+                    ->orWhereHasMorph('followupable', [Customer::class], fn ($q) => $q->where($person))
+                    ->orWhereHasMorph('followupable', [Lead::class], fn ($q) => $q
+                        ->where(fn ($q) => $q->where($person)->orWhereLike('destination', $term)))
+                    ->orWhereHasMorph('followupable', [Enquiry::class, Trip::class], fn ($q) => $q
+                        ->where(fn ($q) => $q->whereLike('destination', $term)->orWhereHas('customer', $person)));
             }))
             ->orderBy('due_at');
 
@@ -33,7 +49,9 @@ class FollowUpController extends Controller
         // same pattern as the Money page's customer_page/supplier_page)
         // rather than loading every pending follow-up into memory.
         $overdue = $withSubject(FollowUp::query()->overdue())->paginate(15, ['*'], 'overdue_page')->withQueryString();
-        $dueToday = $withSubject(FollowUp::query()->dueToday())->paginate(15, ['*'], 'today_page')->withQueryString();
+        // A time that has already passed today is overdue, not due: without
+        // the extra clause it would be listed and counted in both groups.
+        $dueToday = $withSubject(FollowUp::query()->dueToday()->where('due_at', '>=', now()))->paginate(15, ['*'], 'today_page')->withQueryString();
         $upcoming = $withSubject(FollowUp::query()->upcoming())->paginate(15, ['*'], 'upcoming_page')->withQueryString();
 
         return view('follow_ups.index', compact('overdue', 'dueToday', 'upcoming'));

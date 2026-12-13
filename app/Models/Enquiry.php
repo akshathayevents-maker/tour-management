@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EnquiryStatus;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasOwner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,21 +16,37 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'customer_id', 'lead_id', 'destination', 'start_date', 'end_date',
     'adults', 'children', 'budget', 'hotel_category', 'transport_required',
-    'meal_plan', 'notes', 'status',
+    'meal_plan', 'notes', 'status', 'lost_reason', 'travel_month',
 ])]
 class Enquiry extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasOwner, SoftDeletes;
 
     protected function casts(): array
     {
         return [
             'status' => EnquiryStatus::class,
             'start_date' => 'date',
+            'travel_month' => 'date',
             'end_date' => 'date',
             'budget' => 'decimal:2',
             'transport_required' => 'boolean',
         ];
+    }
+
+    /** When they travel, as precisely as anyone knows: exact dates, a month, or null. */
+    public function travelLabel(): ?string
+    {
+        return match (true) {
+            $this->start_date && $this->end_date => $this->start_date->format('j M').' to '.$this->end_date->format('j M Y'),
+            $this->start_date !== null => $this->start_date->format('j M Y'),
+            default => $this->travel_month?->format('F Y'),
+        };
+    }
+
+    public function ownerSource(): ?Model
+    {
+        return $this->lead;
     }
 
     public function customer(): BelongsTo

@@ -151,7 +151,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($user)->get(route('dashboard'));
 
         $response->assertOk();
-        $response->assertViewHas('bookingsNeedingAttention', fn ($bookings) => $bookings->isEmpty());
+        $response->assertViewHas('actionDesk', fn ($desk) => $desk['categories']['collect']['count'] === 0);
     }
 
     public function test_unconfirmed_supplier_items_appear(): void
@@ -366,8 +366,8 @@ class DashboardTest extends TestCase
 
         $response->assertOk();
         $response->assertViewHas('overdueCount', 12);
-        $response->assertViewHas('overdueFollowUps', fn ($rows) => $rows->count() === 5);
-        $response->assertSee('Needs attention today (12)');
+        $response->assertViewHas('actionDesk', fn ($desk) => $desk['rows']->count() === 5);
+        $response->assertSee('Needs action (12)');
         $response->assertSee('+7 more follow-ups');
     }
 
@@ -387,7 +387,7 @@ class DashboardTest extends TestCase
         $response = $this->actingAs($user)->get(route('dashboard'));
 
         $response->assertOk()
-            ->assertSee('Needs attention today (1)')
+            ->assertSee('Needs action (1)')
             ->assertDontSee('more follow-ups');
     }
 
@@ -414,5 +414,88 @@ class DashboardTest extends TestCase
         $response->assertViewHas('totalActivityCount', 11);
         $response->assertViewHas('recentActivity', fn ($rows) => $rows->count() === 8);
         $response->assertSee('8 of 11');
+    }
+
+    public function test_action_desk_totals_cover_every_row_beyond_the_display_cap(): void
+    {
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+
+        foreach (range(1, 7) as $i) {
+            $booking = $this->confirmedBooking($company);
+            $item = BookingItem::factory()->create([
+                'company_id' => $company->id,
+                'booking_id' => $booking->id,
+                'sell_price' => 1000,
+                'cost' => 600,
+                'status' => BookingItemStatus::Confirmed,
+            ]);
+            CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'amount' => 400]);
+            CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'amount' => 600, 'voided_at' => now()]);
+            SupplierPayment::factory()->create(['company_id' => $company->id, 'booking_item_id' => $item->id, 'amount' => 100]);
+        }
+
+        $desk = $this->actingAs($user)->get(route('dashboard'))->assertOk()->viewData('actionDesk');
+
+        $this->assertSame(7, $desk['categories']['collect']['count']);
+        $this->assertSame(4200.0, $desk['categories']['collect']['amount']);
+        $this->assertSame(7, $desk['categories']['pay']['count']);
+        $this->assertSame(3500.0, $desk['categories']['pay']['amount']);
+        $this->assertCount(5, $desk['categories']['collect']['rows']);
+    }
+
+    public function test_follow_up_due_earlier_today_is_counted_once(): void
+    {
+        $this->travelTo(now()->setTime(15, 0));
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+        $lead = Lead::factory()->create(['company_id' => $company->id]);
+
+        FollowUp::factory()->create([
+            'company_id' => $company->id,
+            'followupable_type' => Lead::class,
+            'followupable_id' => $lead->id,
+            'due_at' => now()->setTime(9, 0),
+        ]);
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('Needs action (1)');
+    }
+
+    public function test_departures_are_soonest_first_and_flag_missing_itineraries(): void
+    {
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+
+        foreach (['Later' => 40, 'Soon' => 5, 'Left' => -10, 'Travelling' => -1] as $destination => $days) {
+            $trip = $this->tripFor($company);
+            $trip->update([
+                'destination' => $destination,
+                'start_date' => now()->addDays($days),
+                'end_date' => now()->addDays($days + 3),
+            ]);
+            $this->confirmedBooking($company, $trip);
+        }
+
+        $response = $this->actingAs($user)->get(route('dashboard'))->assertOk();
+
+        $departures = $response->viewData('departures');
+        $this->assertSame(['Travelling', 'Soon', 'Later'], $departures['bookings']->pluck('trip.destination')->all());
+        $this->assertSame(3, $departures['total']);
+        $this->assertSame('Soon', $departures['next']->trip->destination);
+        $response->assertSee('Build itinerary for Soon')->assertDontSee('Build itinerary for Later');
+    }
+
+    public function test_opportunities_exclude_closed_records_and_show_follow_up_state(): void
+    {
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+        Lead::factory()->create(['company_id' => $company->id, 'name' => 'Open Lead', 'status' => 'new']);
+        Lead::factory()->create(['company_id' => $company->id, 'name' => 'Won Lead', 'status' => 'won']);
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Open Lead')
+            ->assertSee('No follow-up set')
+            ->assertDontSee('Won Lead');
     }
 }

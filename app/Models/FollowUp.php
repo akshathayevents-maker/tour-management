@@ -80,6 +80,16 @@ class FollowUp extends Model
         };
     }
 
+    /** A follow-up belongs to whoever looks after its record, so handing the record over moves it too. */
+    public function scopeOwnedBy(Builder $query, string|int|null $owner): Builder
+    {
+        return blank($owner) ? $query : $query->whereHasMorph(
+            'followupable',
+            [Lead::class, Customer::class, Enquiry::class, Trip::class],
+            fn (Builder $subject) => $subject->ownedBy($owner),
+        );
+    }
+
     public function scopePending(Builder $query): Builder
     {
         return $query->where('status', FollowUpStatus::Pending);

@@ -171,6 +171,7 @@ class EnquiryActivityTest extends TestCase
 
         $this->actingAs($user)->put(route('enquiries.update', $enquiry), $this->baseEnquiryPayload($enquiry, [
             'status' => EnquiryStatus::Lost->value,
+            'lost_reason' => 'Chose another agency.',
         ]))->assertSessionDoesntHaveErrors();
 
         $this->assertTrue($enquiry->fresh()->status === EnquiryStatus::Lost);

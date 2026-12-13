@@ -100,7 +100,7 @@
                         <td class="py-2.5 pr-3 text-slate-600">{{ $item->category?->label() ?? '—' }}</td>
                         <td class="py-2.5 pr-3 text-slate-600">{{ $item->supplier?->name ?? $item->supplier_name_snapshot ?? '—' }}</td>
                         <td class="py-2.5 pr-3 text-slate-600">{{ $item->status->label() }}</td>
-                        <td class="py-2.5 text-right tabular-nums text-slate-900">{{ $item->sell_price !== null ? number_format((float) $item->sell_price, 2) : '—' }}</td>
+                        <td class="py-2.5 text-right tabular-nums {{ $item->status === \App\Enums\BookingItemStatus::Cancelled ? 'line-through text-slate-400' : 'text-slate-900' }}">{{ $item->sell_price !== null ? number_format((float) $item->sell_price, 2) : '—' }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="5" class="py-4 text-center text-slate-400">No services added yet.</td></tr>
@@ -120,8 +120,8 @@
                     <dd class="font-medium text-emerald-700 tabular-nums">{{ number_format($booking->totalPaid(), 2) }}</dd>
                 </div>
                 <div class="flex justify-between border-t border-slate-200 pt-1.5 mt-1.5">
-                    <dt class="font-semibold text-slate-900">Amount remaining</dt>
-                    <dd class="font-semibold text-slate-900 tabular-nums">{{ number_format($booking->amountRemaining(), 2) }}</dd>
+                    <dt class="font-semibold text-slate-900">{{ $booking->amountRemaining() < 0 ? 'Overpaid' : 'Amount remaining' }}</dt>
+                    <dd class="font-semibold text-slate-900 tabular-nums">{{ number_format(abs($booking->amountRemaining()), 2) }}</dd>
                 </div>
             </dl>
         </div>

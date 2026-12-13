@@ -9,6 +9,6 @@
     ];
 @endphp
 
-<div {{ $attributes->merge(['class' => 'mb-4 rounded-md border px-4 py-3 text-sm '.($styles[$type] ?? $styles['success'])]) }}>
+<div {{ $attributes->merge(['class' => 'app-alert mb-4 rounded-md border px-4 py-3 text-sm '.($styles[$type] ?? $styles['success'])]) }}>
     {{ $slot }}
 </div>

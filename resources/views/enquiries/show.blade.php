@@ -12,8 +12,8 @@
     @endphp
 
     {{-- Enquiry dossier hero --}}
-    <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 px-6 py-6 sm:px-8 sm:py-7 mb-6">
-        <svg class="absolute -right-8 -bottom-10 h-48 w-48 text-white/[0.05]" viewBox="0 0 24 24" fill="currentColor"><path d="M8.161 2.58a1.5 1.5 0 011.678 0l4.144 2.796 4.144-2.796a1.5 1.5 0 012.373 1.229v13.564a1.5 1.5 0 01-.878 1.363l-5.639 2.579a1.5 1.5 0 01-1.259 0L8.5 18.084l-4.144 2.796A1.5 1.5 0 012 19.65V6.087a1.5 1.5 0 01.878-1.363l5.283-2.144z" /></svg>
+    <div class="relative rounded-2xl bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 px-6 py-6 sm:px-8 sm:py-7 mb-6">
+        <span class="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none"><svg class="absolute -right-8 -bottom-10 h-48 w-48 text-white/[0.05]" viewBox="0 0 24 24" fill="currentColor"><path d="M8.161 2.58a1.5 1.5 0 011.678 0l4.144 2.796 4.144-2.796a1.5 1.5 0 012.373 1.229v13.564a1.5 1.5 0 01-.878 1.363l-5.639 2.579a1.5 1.5 0 01-1.259 0L8.5 18.084l-4.144 2.796A1.5 1.5 0 012 19.65V6.087a1.5 1.5 0 01.878-1.363l5.283-2.144z" /></svg></span>
         <div class="relative flex flex-wrap items-start justify-between gap-4">
             <div>
                 <div class="flex items-center gap-2 mb-2">
@@ -30,11 +30,32 @@
                     &middot; {{ $enquiry->customer->phone }}
                 </p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-start gap-2">
+                @if ($supplierCheck)
+                    <x-button tag="a" href="{{ $supplierCheck }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">Check suppliers</x-button>
+                @endif
                 @if ($enquiry->trip)
                     <x-button tag="a" href="{{ route('trips.show', $enquiry->trip) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">View trip</x-button>
                 @else
                     <x-button tag="a" href="{{ route('trips.create', ['enquiry_id' => $enquiry->id]) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">Start planning</x-button>
+                @endif
+                @if ($enquiry->status->isOpen())
+                    <details class="relative" @if ($errors->has('lost_reason')) open @endif>
+                        <summary class="list-none cursor-pointer rounded-md bg-white/10 border border-white/15 text-red-200 text-[13px] font-medium px-3.5 py-2 hover:bg-red-500/20 hover:text-white">
+                            Mark as lost
+                        </summary>
+                        <form method="POST" action="{{ route('enquiries.lost', $enquiry) }}"
+                              class="sm:absolute sm:right-0 mt-1 w-64 sm:w-72 bg-white rounded-md shadow-lg border border-slate-200 p-3 z-10 space-y-2">
+                            @csrf
+                            @method('PATCH')
+                            <label for="lost_reason" class="block text-xs text-slate-600">Why was it lost? <span class="text-red-600">*</span></label>
+                            <textarea id="lost_reason" name="lost_reason" rows="2" required maxlength="2000" placeholder="Price, dates, chose another agency"
+                                      class="block w-full rounded-md border border-slate-400 px-3 py-2 text-slate-800 shadow-sm text-sm">{{ old('lost_reason') }}</textarea>
+                            <button type="submit" class="w-full rounded-md bg-red-600 text-white text-xs font-medium px-3 py-2 hover:bg-red-700">
+                                Confirm lost
+                            </button>
+                        </form>
+                    </details>
                 @endif
                 <x-button tag="a" href="{{ route('enquiries.edit', $enquiry) }}" size="sm" class="!bg-white/10 !border-white/15 !text-white hover:!bg-white/15">Edit</x-button>
             </div>
@@ -44,8 +65,13 @@
             <div>
                 <p class="text-[11px] font-medium uppercase tracking-wide text-brand-300">Travel dates</p>
                 <p class="text-sm font-medium text-white mt-0.5">
-                    {{ $enquiry->start_date?->format('d M Y') ?? 'Not set' }}
-                    @if ($enquiry->end_date) &ndash; {{ $enquiry->end_date->format('d M Y') }} @endif
+                    @if ($enquiry->start_date)
+                        {{ $enquiry->start_date->format('d M Y') }}@if ($enquiry->end_date) &ndash; {{ $enquiry->end_date->format('d M Y') }}@endif
+                    @elseif ($enquiry->travel_month)
+                        {{ $enquiry->travel_month->format('F Y') }}, dates not fixed
+                    @else
+                        Not set
+                    @endif
                 </p>
             </div>
             @if ($enquiry->adults || $enquiry->children)
@@ -73,6 +99,15 @@
             @endif
         </div>
     </div>
+
+    <x-owner-bar :record="$enquiry" type="enquiry" class="mb-6" />
+
+    @if ($enquiry->lost_reason && ! $enquiry->status->isOpen())
+        <div class="rounded-2xl bg-white border border-slate-200 px-5 py-4 mb-6">
+            <p class="text-sm font-semibold text-slate-700">Why it did not go ahead</p>
+            <p class="mt-1 text-sm text-slate-600 whitespace-pre-line">{{ $enquiry->lost_reason }}</p>
+        </div>
+    @endif
 
     {{-- Journey progress — the "understand everything at a glance" strip --}}
     <div class="rounded-2xl bg-white border border-slate-100 px-5 py-4 mb-6">

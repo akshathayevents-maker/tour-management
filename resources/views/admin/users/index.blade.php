@@ -52,7 +52,8 @@
                             </td>
                             <td class="px-4 py-2.5 text-right">
                                 @can('update', $user)
-                                    <form method="POST" action="{{ route('admin.users.toggle-active', $user) }}"
+                                    @if ($user->company_id) <a href="{{ route('admin.users.hand-over', $user) }}" class="mr-3 text-xs font-medium text-slate-500 hover:text-slate-900">Hand over work</a> @endif
+                                    <form method="POST" class="inline" action="{{ route('admin.users.toggle-active', $user) }}"
                                           onsubmit="return confirm('{{ $user->is_active ? 'Deactivate' : 'Activate' }} \'{{ $user->name }}\'? {{ $user->is_active ? 'They will immediately lose access.' : 'They will regain access.' }}');">
                                         @csrf
                                         @method('PATCH')
@@ -82,6 +83,7 @@
                     <div class="mt-2.5 pt-2.5 border-t border-slate-50 flex items-center justify-between">
                         <p class="text-xs text-slate-400">{{ $user->roles->pluck('name')->map(fn ($role) => Str::headline($role))->join(', ') ?: '—' }}</p>
                         @can('update', $user)
+                            @if ($user->company_id) <a href="{{ route('admin.users.hand-over', $user) }}" class="text-xs font-medium text-slate-500 hover:text-slate-900">Hand over work</a> @endif
                             <form method="POST" action="{{ route('admin.users.toggle-active', $user) }}"
                                   onsubmit="return confirm('{{ $user->is_active ? 'Deactivate' : 'Activate' }} \'{{ $user->name }}\'? {{ $user->is_active ? 'They will immediately lose access.' : 'They will regain access.' }}');">
                                 @csrf

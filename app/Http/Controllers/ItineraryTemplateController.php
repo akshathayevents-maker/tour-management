@@ -17,15 +17,16 @@ class ItineraryTemplateController extends Controller
         $this->authorize('viewAny', ItineraryTemplate::class);
 
         $templates = ItineraryTemplate::query()
-            ->withCount('days')
+            ->with('days.items')
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('destination', 'like', "%{$search}%");
+                    $query->whereLike('name', "%{$search}%")
+                        ->orWhereLike('destination', "%{$search}%");
                 });
             })
             ->when($request->filled('status'), fn ($query) => $query->where('is_active', $request->string('status')->value() === 'active'))
+            ->when($request->filled('destination'), fn ($query) => $query->where('destination', $request->string('destination')))
             ->orderBy('destination')
             ->orderBy('name')
             ->paginate(20)
@@ -33,11 +34,15 @@ class ItineraryTemplateController extends Controller
 
         $totalTemplates = ItineraryTemplate::count();
         $activeCount = ItineraryTemplate::where('is_active', true)->count();
-        $destinationCount = ItineraryTemplate::distinct()->count('destination');
-        $avgDays = (int) round((float) (ItineraryTemplate::withCount('days')->get()->avg('days_count') ?? 0));
+        $destinations = ItineraryTemplate::query()
+            ->selectRaw('destination, count(*) as aggregate')
+            ->groupBy('destination')
+            ->orderBy('destination')
+            ->pluck('aggregate', 'destination');
+        $destinationCount = $destinations->count();
 
         return view('itinerary_templates.index', compact(
-            'templates', 'totalTemplates', 'activeCount', 'destinationCount', 'avgDays'
+            'templates', 'totalTemplates', 'activeCount', 'destinationCount', 'destinations'
         ));
     }
 

@@ -28,6 +28,11 @@ class Supplier extends Model
         return $this->hasMany(BookingItem::class)->latest('id');
     }
 
+    public function availabilities(): HasMany
+    {
+        return $this->hasMany(SupplierAvailability::class);
+    }
+
     /**
      * Case-insensitive match against a trip/destination string — used to
      * prioritize suppliers in selection UIs, never to restrict them.

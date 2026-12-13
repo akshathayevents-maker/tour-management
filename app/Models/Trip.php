@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\TripStatus;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasOwner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 ])]
 class Trip extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasOwner, SoftDeletes;
 
     protected function casts(): array
     {
@@ -30,6 +31,11 @@ class Trip extends Model
         ];
     }
 
+    public function ownerSource(): ?Model
+    {
+        return $this->enquiry;
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
@@ -38,6 +44,12 @@ class Trip extends Model
     public function enquiry(): BelongsTo
     {
         return $this->belongsTo(Enquiry::class);
+    }
+
+    /** Lead traveller first, then in the order they were added. */
+    public function travellers(): HasMany
+    {
+        return $this->hasMany(Traveller::class)->orderByDesc('is_lead')->orderBy('id');
     }
 
     public function itinerary(): HasOne

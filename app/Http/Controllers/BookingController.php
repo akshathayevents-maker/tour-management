@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
 use App\Enums\QuotationVersionStatus;
 use App\Http\Requests\Booking\CancelBookingRequest;
 use App\Http\Requests\Booking\StoreBookingRequest;
 use App\Models\Booking;
+use App\Models\BookingItem;
 use App\Models\Customer;
 use App\Models\QuotationVersion;
 use App\Models\Supplier;
 use App\Models\Trip;
 use App\Services\BookingService;
+use App\Services\FormSuggestionService;
+use App\Services\SalesStageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Spatie\Activitylog\Models\Activity;
 
@@ -23,27 +28,34 @@ class BookingController extends Controller
     {
         $this->authorize('viewAny', Booking::class);
 
+        // Confirmed bookings still waiting on at least one supplier.
+        $awaitingSuppliers = fn ($query) => $query
+            ->where('status', BookingStatus::Confirmed)
+            ->whereHas('items', fn ($q) => $q->whereIn('status', [BookingItemStatus::Pending, BookingItemStatus::Requested]));
+
         $bookings = Booking::query()
             // items/payments eager-loaded — Booking::totalSellPrice()/
             // totalPaid()/amountRemaining() sum already-loaded collections,
             // not queries, so the row loop below would otherwise N+1.
-            ->with(['customer', 'trip', 'items', 'payments'])
+            ->with(['customer', 'trip', 'items', 'payments', 'owner'])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
                     $query->where('id', is_numeric($search->value()) ? (int) $search->value() : -1)
                         ->orWhereHas('customer', fn ($q) => $q
-                            ->where('name', 'like', "%{$search}%")
-                            ->orWhere('phone', 'like', "%{$search}%"))
-                        ->orWhereHas('trip', fn ($q) => $q->where('destination', 'like', "%{$search}%"));
+                            ->whereLike('name', "%{$search}%")
+                            ->orWhereLike('phone', "%{$search}%"))
+                        ->orWhereHas('trip', fn ($q) => $q->whereLike('destination', "%{$search}%"));
                 });
             })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+            ->ownedBy($request->string('owner')->value())
             ->when($request->filled('balance'), function ($query) use ($request) {
                 if ($request->string('balance')->value() === 'outstanding') {
-                    $query->whereRaw($this->outstandingBalanceSql());
+                    $query->billable()->withBalanceDue();
                 }
             })
+            ->tap($request->string('services')->value() === 'waiting' ? $awaitingSuppliers : fn () => null)
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -55,31 +67,26 @@ class BookingController extends Controller
         $totalBookings = $statusCounts->sum();
         $confirmedCount = (int) ($statusCounts[BookingStatus::Confirmed->value] ?? 0);
 
-        $outstandingBalanceTotal = (float) (Booking::query()
-            ->selectRaw('coalesce(sum('.$this->outstandingPerBookingSql().'), 0) as total')
-            ->value('total') ?? 0);
-        $outstandingBalanceCount = Booking::query()->whereRaw($this->outstandingBalanceSql())->count();
+        // Only positive balances: an overpaid booking must not hide what
+        // other bookings still owe.
+        $outstandingBalanceTotal = (float) Booking::query()->billable()->withBalanceDue()->toBase()->sum(Booking::balanceDueExpression());
+        $outstandingBalanceCount = Booking::query()->billable()->withBalanceDue()->count();
 
-        $pendingSupplierItemsCount = \App\Models\BookingItem::query()
-            ->whereIn('status', [\App\Enums\BookingItemStatus::Pending, \App\Enums\BookingItemStatus::Requested])
+        $pendingSupplierItemsCount = BookingItem::query()
+            ->whereIn('status', [BookingItemStatus::Pending, BookingItemStatus::Requested])
             ->whereHas('booking', fn ($q) => $q->where('status', BookingStatus::Confirmed))
             ->count();
 
-        // Needs attention — bounded candidate rows, sorted by outstanding
-        // balance in PHP via the existing model method (same house style as
-        // DashboardController::bookingsNeedingAttention — never a second,
-        // competing SQL sum).
-        $attentionItems = Booking::query()
-            ->where('status', BookingStatus::Confirmed)
+        // Needs attention: bookings that still owe money, largest
+        // first. Ranked and counted in SQL so no booking is missed however
+        // many the company has, and the count describes exactly this list.
+        $owing = Booking::query()->billable()->withBalanceDue();
+        $attentionTotal = (clone $owing)->count();
+        $attentionItems = $owing
             ->with(['customer', 'trip', 'items', 'payments'])
-            ->latest('confirmed_at')
-            ->limit(100)
-            ->get()
-            ->filter(fn (Booking $b) => $b->amountRemaining() > 0.0)
-            ->sortByDesc(fn (Booking $b) => $b->amountRemaining())
-            ->take(8)
-            ->values();
-        $attentionTotal = $outstandingBalanceCount;
+            ->orderByDesc(Booking::balanceDueExpression())
+            ->limit(8)
+            ->get();
         $attentionShown = $attentionItems->count();
 
         return view('bookings.index', [
@@ -91,32 +98,14 @@ class BookingController extends Controller
             'outstandingBalanceTotal' => $outstandingBalanceTotal,
             'outstandingBalanceCount' => $outstandingBalanceCount,
             'pendingSupplierItemsCount' => $pendingSupplierItemsCount,
+            'awaitingSuppliersCount' => Booking::query()->tap($awaitingSuppliers)->count(),
             'attentionItems' => $attentionItems,
             'attentionTotal' => $attentionTotal,
             'attentionShown' => $attentionShown,
         ]);
     }
 
-    /**
-     * Same arithmetic as Booking::amountRemaining() (totalSellPrice -
-     * totalPaid, voided payments excluded) expressed as a correlated SQL
-     * subquery — needed for filtering/aggregating in SQL since the model
-     * method only operates on already-loaded collections.
-     */
-    private function outstandingPerBookingSql(): string
-    {
-        return '(
-            (select coalesce(sum(bi.sell_price), 0) from booking_items bi where bi.booking_id = bookings.id)
-            - (select coalesce(sum(cp.amount), 0) from customer_payments cp where cp.booking_id = bookings.id and cp.voided_at is null)
-        )';
-    }
-
-    private function outstandingBalanceSql(): string
-    {
-        return $this->outstandingPerBookingSql().' > 0';
-    }
-
-    public function create(Request $request): View
+    public function create(Request $request, FormSuggestionService $suggestions): View
     {
         $this->authorize('create', Booking::class);
 
@@ -126,22 +115,55 @@ class BookingController extends Controller
 
         $trip = $request->filled('trip_id')
             ? Trip::findOrFail($request->integer('trip_id'))
-            : null;
+            : Trip::query()->whereKey((int) $request->old('trip_id'))->first();
 
-        return view('bookings.create', compact('customer', 'trip'));
+        $trips = $suggestions->trips(customerId: $customer?->id);
+
+        // One waiting trip for this customer leaves nothing to choose.
+        if (! $trip && $customer && $trips['total'] === 1) {
+            $trip = Trip::find($trips['items']->first()['id']);
+        }
+
+        return view('bookings.create', [
+            'trip' => $trip,
+            'trips' => $trips,
+            'forCustomer' => $customer,
+            'customer' => $suggestions->chosenCustomer($request, $customer),
+            'customers' => $suggestions->customers(),
+            'destinations' => $suggestions->destinations(),
+            'mode' => $request->old('trip_mode', $trip || $trips['total'] > 0 ? 'existing' : 'new'),
+        ]);
     }
 
     public function store(StoreBookingRequest $request, BookingService $bookings): RedirectResponse
     {
-        $trip = Trip::findOrFail($request->integer('trip_id'));
+        $booking = DB::transaction(function () use ($request, $bookings) {
+            $trip = $request->wantsNewTrip()
+                ? $this->createTrip($request)
+                : Trip::findOrFail($request->integer('trip_id'));
 
-        $booking = $bookings->createDirect($trip);
+            $booking = $bookings->createDirect($trip);
 
-        activity()->performedOn($booking)->causedBy($request->user())->log('Booking created directly.');
+            activity()->performedOn($booking)->causedBy($request->user())->log('Booking created directly.');
+
+            return $booking;
+        });
 
         return redirect()
             ->route('bookings.show', $booking)
             ->with('status', 'Booking created.');
+    }
+
+    private function createTrip(StoreBookingRequest $request): Trip
+    {
+        $trip = Trip::create([
+            ...$request->safe()->only(['destination', 'start_date', 'end_date', 'travellers_count']),
+            'customer_id' => $request->resolveCustomerId(),
+        ]);
+
+        activity()->performedOn($trip)->causedBy($request->user())->log("Trip to \"{$trip->destination}\" created.");
+
+        return $trip;
     }
 
     public function storeFromQuotation(QuotationVersion $quotationVersion, BookingService $bookings): RedirectResponse
@@ -167,14 +189,15 @@ class BookingController extends Controller
         $this->authorize('view', $booking);
 
         $booking->load([
-            'customer', 'trip',
+            'customer', 'trip.travellers', 'owner',
             'acceptedQuotationVersion.lineItems',
             'items.supplier', 'items.supplierPayments',
             'checklistItems.doneBy',
-            'payments', 'invoices',
+            'payments', 'instalments', 'invoices', 'company',
         ]);
 
         $activities = Activity::forSubject($booking)->latest()->limit(20)->get();
+        $activityTotal = Activity::forSubject($booking)->count();
 
         // Grouped once here (not per booking-item row, which was the
         // previous behaviour in booking_items/_item.blade.php) so the
@@ -188,7 +211,7 @@ class BookingController extends Controller
         $unspecifiedSuppliers = $allSuppliers->filter(fn (Supplier $s) => $s->operating_location === null)->values();
 
         return view('bookings.show', compact(
-            'booking', 'activities', 'destination',
+            'booking', 'activities', 'activityTotal', 'destination',
             'matchingSuppliers', 'otherSuppliers', 'unspecifiedSuppliers',
         ));
     }
@@ -206,17 +229,21 @@ class BookingController extends Controller
         return view('bookings.print', compact('booking'));
     }
 
-    public function cancel(CancelBookingRequest $request, Booking $booking): RedirectResponse
+    public function cancel(CancelBookingRequest $request, Booking $booking, SalesStageService $sales): RedirectResponse
     {
         if ($booking->status !== BookingStatus::Confirmed) {
             abort(422, 'Only a confirmed booking can be cancelled.');
         }
 
-        $booking->update([
-            'status' => BookingStatus::Cancelled,
-            'cancelled_at' => now(),
-            'cancellation_reason' => $request->string('cancellation_reason')->value() ?: null,
-        ]);
+        DB::transaction(function () use ($request, $booking, $sales) {
+            $booking->update([
+                'status' => BookingStatus::Cancelled,
+                'cancelled_at' => now(),
+                'cancellation_reason' => $request->string('cancellation_reason')->value() ?: null,
+            ]);
+
+            $sales->bookingChanged($booking->trip);
+        });
 
         activity()->performedOn($booking)->causedBy($request->user())->log('Booking cancelled.');
 

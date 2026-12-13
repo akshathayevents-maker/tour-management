@@ -28,6 +28,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Country code added to phone numbers saved without one, for wa.me links.
+    'whatsapp' => [
+        'dial_code' => env('WHATSAPP_DIAL_CODE', '91'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

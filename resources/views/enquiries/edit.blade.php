@@ -22,9 +22,28 @@
                         @endforeach
                     </select>
                 </x-field>
+                <x-field label="Reason it was lost" name="lost_reason" wide hint="Required when status is Lost.">
+                    <textarea id="lost_reason" name="lost_reason" rows="2" maxlength="2000"
+                              class="block w-full rounded-md border-slate-300 shadow-sm sm:text-sm">{{ old('lost_reason', $enquiry->lost_reason) }}</textarea>
+                </x-field>
             </x-form-section>
 
             <x-form-section title="Travel details">
+                @php
+                    $currentMonth = $enquiry->travel_month?->copy()->startOfMonth();
+                    $months = collect(range(0, 17))->map(fn ($ahead) => now()->startOfMonth()->addMonths($ahead));
+                    if ($currentMonth && ! $months->contains(fn ($month) => $month->isSameMonth($currentMonth))) {
+                        $months->prepend($currentMonth);
+                    }
+                @endphp
+                <x-field label="Travel month" name="travel_month" hint="Use this until the exact dates are known.">
+                    <select id="travel_month" name="travel_month" class="block w-full rounded-md border-slate-300 shadow-sm sm:text-sm">
+                        <option value="">Not decided</option>
+                        @foreach ($months as $month)
+                            <option value="{{ $month->format('Y-m-d') }}" @selected(old('travel_month', $currentMonth?->format('Y-m-d')) === $month->format('Y-m-d'))>{{ $month->format('F Y') }}</option>
+                        @endforeach
+                    </select>
+                </x-field>
                 <x-field label="Start date" name="start_date">
                     <input id="start_date" name="start_date" type="date" value="{{ old('start_date', $enquiry->start_date?->format('Y-m-d')) }}"
                            class="block w-full rounded-md border-slate-300 shadow-sm sm:text-sm">

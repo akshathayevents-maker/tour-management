@@ -8,6 +8,7 @@ use App\Http\Requests\Customer\UpdateCustomerRequest;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Trip;
+use App\Services\FormSuggestionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -19,19 +20,11 @@ class CustomerController extends Controller
     {
         $this->authorize('viewAny', Customer::class);
 
-        // Same arithmetic as Booking::amountRemaining() (totalSellPrice -
-        // totalPaid, voided payments excluded) expressed as a correlated
-        // subquery so "outstanding balance" can be filtered/summed in SQL
-        // without loading every booking's items/payments into PHP.
-        $outstandingPerBookingSql = '(
-            (select coalesce(sum(bi.sell_price), 0) from booking_items bi where bi.booking_id = bookings.id)
-            - (select coalesce(sum(cp.amount), 0) from customer_payments cp where cp.booking_id = bookings.id and cp.voided_at is null)
-        )';
-        $outstandingBalanceSql = $outstandingPerBookingSql.' > 0';
-
         $query = Customer::query()
+            ->ownedBy($request->string('owner')->value())
             ->withCount('bookings')
             ->with([
+                'owner',
                 'enquiries' => fn ($q) => $q->latest()->limit(1),
                 'trips' => fn ($q) => $q->latest('start_date'),
                 // Bounded to this page's 20 customers (not every booking in
@@ -44,9 +37,9 @@ class CustomerController extends Controller
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                    $query->whereLike('name', "%{$search}%")
+                        ->orWhereLike('phone', "%{$search}%")
+                        ->orWhereLike('email', "%{$search}%");
                 });
             });
 
@@ -55,7 +48,7 @@ class CustomerController extends Controller
             'upcoming_trips' => $query->whereHas('trips', fn ($q) => $q
                 ->where('status', '!=', TripStatus::Cancelled)
                 ->where('start_date', '>=', now()->toDateString())),
-            'with_balance' => $query->whereHas('bookings', fn ($q) => $q->whereRaw($outstandingBalanceSql)),
+            'with_balance' => $query->whereHas('bookings', fn ($q) => $q->withBalanceDue()),
             'recent' => $query->where('created_at', '>=', now()->startOfMonth()),
             default => null,
         };
@@ -68,10 +61,11 @@ class CustomerController extends Controller
         $customers->getCollection()->transform(function (Customer $customer) {
             $customer->totalBookingValue = $customer->bookings->sum(fn ($b) => $b->totalSellPrice());
             $customer->totalCollected = $customer->bookings->sum(fn ($b) => $b->totalPaid());
-            $customer->outstandingBalance = $customer->bookings->sum(fn ($b) => $b->amountRemaining());
-            $customer->upcomingTrip = $customer->trips->first(fn ($t) => $t->status !== TripStatus::Cancelled
+            $customer->outstandingBalance = $customer->bookings->sum(fn ($b) => max(0, $b->amountRemaining()));
+            // Trips arrive latest first, so the nearest one is the last match.
+            $customer->upcomingTrip = $customer->trips->last(fn ($t) => $t->status !== TripStatus::Cancelled
                 && $t->start_date !== null
-                && $t->start_date->isFuture());
+                && $t->start_date->gte(today()));
 
             return $customer;
         });
@@ -92,20 +86,21 @@ class CustomerController extends Controller
                 ->orderBy('start_date')
                 ->value('start_date'),
             'addedThisMonth' => Customer::where('created_at', '>=', now()->startOfMonth())->count(),
-            'withBalance' => Customer::whereHas('bookings', fn ($q) => $q->whereRaw($outstandingBalanceSql))->count(),
-            'outstandingTotal' => (float) (Booking::query()
-                ->selectRaw("coalesce(sum({$outstandingPerBookingSql}), 0) as total")
-                ->value('total') ?? 0),
+            'withBalance' => Customer::whereHas('bookings', fn ($q) => $q->withBalanceDue())->count(),
+            'outstandingTotal' => (float) Booking::query()->withBalanceDue()->toBase()->sum(Booking::balanceDueExpression()),
         ];
 
         return view('customers.index', compact('customers', 'stats'));
     }
 
-    public function create(): View
+    public function create(FormSuggestionService $suggestions): View
     {
         $this->authorize('create', Customer::class);
 
-        return view('customers.create');
+        return view('customers.create', [
+            'cities' => $suggestions->values(Customer::class, 'city'),
+            'countries' => $suggestions->values(Customer::class, 'country'),
+        ]);
     }
 
     public function store(StoreCustomerRequest $request): RedirectResponse
@@ -114,6 +109,12 @@ class CustomerController extends Controller
 
         activity()->performedOn($customer)->causedBy(request()->user())
             ->log("Customer \"{$customer->name}\" created.");
+
+        if ($request->query('then') === 'another') {
+            return redirect()
+                ->route('customers.create')
+                ->with('status', "Customer \"{$customer->name}\" created. Ready for the next one.");
+        }
 
         return redirect()
             ->route('customers.show', $customer)
@@ -150,7 +151,7 @@ class CustomerController extends Controller
 
         $totalBookingValue = $bookings->sum(fn ($booking) => $booking->totalSellPrice());
         $totalCollected = $bookings->sum(fn ($booking) => $booking->totalPaid());
-        $outstandingBalance = $bookings->sum(fn ($booking) => $booking->amountRemaining());
+        $outstandingBalance = $bookings->sum(fn ($booking) => max(0, $booking->amountRemaining()));
 
         $upcomingTrip = $trips->first(fn ($trip) => $trip->status !== TripStatus::Cancelled
             && $trip->start_date !== null

@@ -13,6 +13,7 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnquiryController;
 use App\Http\Controllers\FollowUpController;
+use App\Http\Controllers\FormLookupController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\ItineraryBuilderController;
 use App\Http\Controllers\ItineraryController;
@@ -21,15 +22,32 @@ use App\Http\Controllers\ItineraryItemController;
 use App\Http\Controllers\ItineraryTemplateController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\MoneyController;
+use App\Http\Controllers\OwnerController;
+use App\Http\Controllers\PaymentPlanController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\QuotationLineItemController;
+use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\QuotationVersionController;
+use App\Http\Controllers\SupplierAvailabilityController;
+use App\Http\Controllers\SupplierCalendarController;
+use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
+use App\Http\Controllers\TravellerController;
 use App\Http\Controllers\TripController;
+use App\Http\Controllers\VoucherController;
+use App\Services\OwnershipService;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
+
+// Customer's read-only quotation. No login: the long random token is the key.
+Route::get('q/{token}', [QuotationShareController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('quotations.public');
+
+// Customer's service vouchers, on the same terms.
+Route::get('v/{token}', [VoucherController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('vouchers.public');
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -63,17 +81,32 @@ Route::middleware('auth')->group(function () {
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::patch('users/{user}/toggle-active', [UserController::class, 'toggleActive'])
             ->name('users.toggle-active');
+        Route::get('users/{user}/hand-over', [UserController::class, 'handOver'])->name('users.hand-over');
+        Route::post('users/{user}/hand-over', [UserController::class, 'storeHandOver'])->name('users.hand-over.store');
     });
 
     // Business data: company staff only. Super admin has no company and
     // has no reason to touch operational records.
     Route::middleware('role:company_admin|company_user')->group(function () {
+        // Before the resources, so "lookup" is never read as a record id.
+        Route::get('customers/lookup', [FormLookupController::class, 'customers'])->name('customers.lookup');
+        Route::get('trips/lookup', [FormLookupController::class, 'trips'])->name('trips.lookup');
+        Route::get('duplicates', [FormLookupController::class, 'duplicates'])->name('duplicates.lookup');
+
         Route::resource('customers', CustomerController::class)->except(['destroy']);
         Route::resource('leads', LeadController::class)->except(['destroy']);
         Route::post('leads/{lead}/convert', [LeadController::class, 'convert'])->name('leads.convert');
         Route::resource('enquiries', EnquiryController::class)->except(['destroy']);
+        Route::patch('enquiries/{enquiry}/lost', [EnquiryController::class, 'markLost'])->name('enquiries.lost');
+
+        Route::patch('owners/{type}/{id}', [OwnerController::class, 'update'])
+            ->whereIn('type', array_keys(OwnershipService::TYPES))->whereNumber('id')->name('owners.update');
 
         Route::resource('trips', TripController::class)->except(['destroy']);
+        Route::post('trips/{trip}/travellers', [TravellerController::class, 'store'])->name('travellers.store');
+        Route::post('trips/{trip}/travellers/copy', [TravellerController::class, 'copy'])->name('travellers.copy');
+        Route::patch('travellers/{traveller}', [TravellerController::class, 'update'])->name('travellers.update');
+        Route::delete('travellers/{traveller}', [TravellerController::class, 'destroy'])->name('travellers.destroy');
         Route::post('trips/{trip}/itinerary', [ItineraryController::class, 'store'])->name('trips.itinerary.store');
         Route::get('trips/{trip}/itinerary/print', [ItineraryController::class, 'print'])->name('trips.itinerary.print');
         Route::patch('itineraries/{itinerary}', [ItineraryController::class, 'update'])->name('itineraries.update');
@@ -100,12 +133,18 @@ Route::middleware('auth')->group(function () {
         Route::delete('itinerary-templates/{itineraryTemplate}', [ItineraryTemplateController::class, 'destroy'])->name('itinerary-templates.destroy');
 
         Route::resource('suppliers', SupplierController::class)->except(['destroy']);
+        Route::post('suppliers/{supplier}/availabilities', [SupplierAvailabilityController::class, 'store'])->name('supplier-availabilities.store');
+        Route::delete('supplier-availabilities/{supplierAvailability}', [SupplierAvailabilityController::class, 'destroy'])->name('supplier-availabilities.destroy');
+        Route::get('calendar', SupplierCalendarController::class)->name('supplier-calendar');
+        Route::get('bookings/{booking}/supplier-suggestions', SupplierSuggestionController::class)->name('bookings.supplier-suggestions');
 
         Route::post('trips/{trip}/quotation', [QuotationController::class, 'store'])->name('trips.quotation.store');
 
         Route::get('quotation-versions/{quotationVersion}', [QuotationVersionController::class, 'show'])->name('quotation-versions.show');
         Route::get('quotation-versions/{quotationVersion}/print', [QuotationVersionController::class, 'print'])->name('quotation-versions.print');
         Route::patch('quotation-versions/{quotationVersion}', [QuotationVersionController::class, 'update'])->name('quotation-versions.update');
+        Route::post('quotation-versions/{quotationVersion}/share', [QuotationShareController::class, 'store'])->name('quotation-versions.share');
+        Route::delete('quotation-versions/{quotationVersion}/share', [QuotationShareController::class, 'destroy'])->name('quotation-versions.unshare');
         Route::post('quotation-versions/{quotationVersion}/send', [QuotationVersionController::class, 'send'])->name('quotation-versions.send');
         Route::post('quotation-versions/{quotationVersion}/accept', [QuotationVersionController::class, 'accept'])->name('quotation-versions.accept');
         Route::post('quotation-versions/{quotationVersion}/reject', [QuotationVersionController::class, 'reject'])->name('quotation-versions.reject');
@@ -131,6 +170,11 @@ Route::middleware('auth')->group(function () {
         Route::post('bookings/{booking}/checklist-items', [BookingChecklistItemController::class, 'store'])->name('booking-checklist-items.store');
         Route::patch('booking-checklist-items/{bookingChecklistItem}/complete', [BookingChecklistItemController::class, 'complete'])->name('booking-checklist-items.complete');
 
+        Route::get('bookings/{booking}/vouchers', [VoucherController::class, 'print'])->name('vouchers.print');
+        Route::post('bookings/{booking}/vouchers/share', [VoucherController::class, 'store'])->name('vouchers.share');
+        Route::delete('bookings/{booking}/vouchers/share', [VoucherController::class, 'destroy'])->name('vouchers.unshare');
+
+        Route::put('bookings/{booking}/payment-plan', [PaymentPlanController::class, 'update'])->name('payment-plan.update');
         Route::post('bookings/{booking}/payments', [CustomerPaymentController::class, 'store'])->name('customer-payments.store');
         Route::post('customer-payments/{customerPayment}/void', [CustomerPaymentController::class, 'void'])->name('customer-payments.void');
         Route::get('customer-payments/{customerPayment}/receipt', [CustomerPaymentController::class, 'receipt'])->name('customer-payments.receipt');

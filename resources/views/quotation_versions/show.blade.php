@@ -25,16 +25,6 @@
         </x-slot:actions>
     </x-page-header>
 
-    @if ($errors->any())
-        <x-alert type="error">
-            <ul class="list-disc list-inside">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </x-alert>
-    @endif
-
     @if ($isViewingOlderVersion)
         <x-alert type="info">
             You're viewing <strong>V{{ $quotationVersion->version_number }}</strong> ({{ $quotationVersion->status->label() }}).
@@ -161,14 +151,16 @@
         </div>
 
         <div class="space-y-6">
+            @include('quotation_versions._share')
+
             <x-summary-panel title="Actions">
                 <div class="space-y-2">
 
                 @if ($quotationVersion->isEditable())
                     <form method="POST" action="{{ route('quotation-versions.send', $quotationVersion) }}">
                         @csrf
-                        <button type="submit" class="w-full rounded-md bg-brand-700 text-white text-sm font-medium px-4 py-2 hover:bg-brand-800">
-                            Send to customer
+                        <button type="submit" class="w-full rounded-md bg-white border border-slate-300 text-slate-700 text-sm font-medium px-4 py-2 hover:bg-slate-50">
+                            Mark as sent without WhatsApp
                         </button>
                     </form>
                 @endif

@@ -5,11 +5,16 @@ namespace App\Models;
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasOwner;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'customer_id', 'trip_id', 'accepted_quotation_version_id', 'status',
@@ -17,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Booking extends Model
 {
-    use BelongsToCompany, HasFactory;
+    use BelongsToCompany, HasFactory, HasOwner;
 
     protected function casts(): array
     {
@@ -36,6 +41,11 @@ class Booking extends Model
                 $booking->confirmed_at = now();
             }
         });
+    }
+
+    public function ownerSource(): ?Model
+    {
+        return $this->trip;
     }
 
     public function customer(): BelongsTo
@@ -58,6 +68,14 @@ class Booking extends Model
         return $this->hasMany(BookingItem::class)->orderBy('id');
     }
 
+    /** Services that can have a voucher: only what a supplier has confirmed, in travel order. */
+    public function voucherItems(): Collection
+    {
+        return $this->items->where('status', BookingItemStatus::Confirmed)
+            ->sortBy(fn (BookingItem $item) => [$item->start_at?->getTimestamp() ?? PHP_INT_MAX, $item->id])
+            ->values()->toBase();
+    }
+
     public function checklistItems(): HasMany
     {
         return $this->hasMany(BookingChecklistItem::class)->orderBy('sort_order');
@@ -66,6 +84,11 @@ class Booking extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(CustomerPayment::class)->orderByDesc('paid_at');
+    }
+
+    public function instalments(): HasMany
+    {
+        return $this->hasMany(PaymentInstalment::class)->orderBy('due_on')->orderBy('id');
     }
 
     public function invoices(): HasMany
@@ -94,9 +117,13 @@ class Booking extends Model
         return now()->between($trip->start_date->startOfDay(), $end->endOfDay());
     }
 
+    /**
+     * What the customer is charged. Cancelled services are not charged,
+     * matching how supplier payables already treat them.
+     */
     public function totalSellPrice(): float
     {
-        return (float) $this->items->sum('sell_price');
+        return (float) $this->items->where('status', '!=', BookingItemStatus::Cancelled)->sum('sell_price');
     }
 
     /**
@@ -111,6 +138,95 @@ class Booking extends Model
     public function amountRemaining(): float
     {
         return $this->totalSellPrice() - $this->totalPaid();
+    }
+
+    /**
+     * The agreed payments with what is still open on each. Money received
+     * always settles the earliest due date first, so nothing has to be
+     * matched by hand and a voided payment reopens the right date.
+     *
+     * @return Collection<int, array{instalment: PaymentInstalment, open: float, state: string}>
+     */
+    public function paymentPlan(): Collection
+    {
+        $covered = 0.0;
+        $paid = $this->totalPaid();
+        $total = $this->totalSellPrice();
+
+        return $this->instalments->toBase()->map(function (PaymentInstalment $instalment) use (&$covered, $paid, $total) {
+            $from = $covered;
+            // Never ask for more than the booking costs.
+            $covered = round(min($total, $covered + (float) $instalment->amount), 2);
+            $open = round(max(0, $covered - max($from, $paid)), 2);
+
+            return [
+                'instalment' => $instalment,
+                'open' => $open,
+                'state' => match (true) {
+                    $open <= 0 => 'paid',
+                    $instalment->due_on->isToday() => 'today',
+                    $instalment->due_on->isPast() => 'late',
+                    default => 'upcoming',
+                },
+            ];
+        });
+    }
+
+    /** The earliest due date that is not fully paid yet. */
+    public function nextPaymentDue(): ?array
+    {
+        return $this->paymentPlan()->firstWhere('open', '>', 0);
+    }
+
+    /** Received so far, in SQL. */
+    public static function paidSql(): string
+    {
+        return '(select coalesce(sum(cp.amount), 0) from customer_payments cp where cp.booking_id = bookings.id and cp.voided_at is null)';
+    }
+
+    /** Planned to be paid before one bound date, in SQL. */
+    public static function plannedBeforeSql(): string
+    {
+        return '(select coalesce(sum(pi.amount), 0) from payment_instalments pi where pi.booking_id = bookings.id and pi.due_on < ?)';
+    }
+
+    /** SQL equivalent of nextPaymentDue()'s date. */
+    public static function nextDueSql(): string
+    {
+        return '(select min(pi.due_on) from payment_instalments pi where pi.booking_id = bookings.id and '.self::paidSql()
+            .' < (select sum(p2.amount) from payment_instalments p2 where p2.booking_id = pi.booking_id'
+            .' and (p2.due_on < pi.due_on or (p2.due_on = pi.due_on and p2.id <= pi.id))))';
+    }
+
+    /**
+     * SQL equivalent of amountRemaining(), for filtering and totals.
+     * Every page that sums balances in SQL must use this one definition.
+     */
+    public static function balanceDueSql(): string
+    {
+        return "((select coalesce(sum(bi.sell_price), 0) from booking_items bi where bi.booking_id = bookings.id and bi.status != '"
+            .BookingItemStatus::Cancelled->value."')"
+            .' - '.self::paidSql().')';
+    }
+
+    public static function balanceDueExpression(): Expression
+    {
+        return DB::raw(self::balanceDueSql());
+    }
+
+    public function scopeWithBalanceDue(Builder $query): Builder
+    {
+        return $query->where(self::balanceDueExpression(), '>', 0);
+    }
+
+    /**
+     * Bookings whose money still matters. Completing a trip does not settle
+     * it; only a cancelled booking is out. Money, Dashboard and Bookings all
+     * use this one rule.
+     */
+    public function scopeBillable(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('status'), '!=', BookingStatus::Cancelled);
     }
 
     public function isFullyPaid(): bool
@@ -150,6 +266,7 @@ class Booking extends Model
             $state = match (true) {
                 $items->contains('status', BookingItemStatus::Pending) => BookingItemStatus::Pending,
                 $items->contains('status', BookingItemStatus::Requested) => BookingItemStatus::Requested,
+                $items->contains('status', BookingItemStatus::Held) => BookingItemStatus::Held,
                 default => BookingItemStatus::Confirmed,
             };
 

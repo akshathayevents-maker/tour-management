@@ -75,6 +75,8 @@
         </div>
     </div>
 
+    <x-owner-bar :record="$customer" type="customer" class="mb-6" />
+
     {{-- Section navigation — live counts so each tab says what's inside before you click --}}
     <nav class="mb-5 flex items-center gap-1 overflow-x-auto rounded-xl bg-white p-1.5" style="border: 1px solid #E7E2D6;">
         @foreach ([
@@ -171,7 +173,7 @@
                             <p class="text-base font-semibold" style="color: #172342;">{{ $enquiry->destination }}</p>
                             <p class="text-xs mt-1" style="color: #718096;">
                                 Raised {{ $enquiry->created_at->format('d M Y') }}
-                                @if ($enquiry->start_date) &middot; Travel {{ $enquiry->start_date->format('d M Y') }} @endif
+                                @if ($enquiry->travelLabel()) &middot; Travel {{ $enquiry->travelLabel() }} @endif
                             </p>
                             @if ($enquiry->adults || $enquiry->children)
                                 <p class="text-xs mt-0.5" style="color: #718096;">{{ $enquiry->adults ?? 0 }} adults, {{ $enquiry->children ?? 0 }} children</p>

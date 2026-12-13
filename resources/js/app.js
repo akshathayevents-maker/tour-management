@@ -1,3 +1,7 @@
+import './forms.js';
+import './payments.js';
+import './suppliers.js';
+
 // Global duplicate-submission guard: disables submit controls while a form
 // request is in flight, and restores them on back/forward-cache restore.
 // Skips forms that already had their submission cancelled (e.g. a dismissed
@@ -91,4 +95,16 @@ window.addEventListener('pageshow', () => {
         control.disabled = false;
         control.removeAttribute('aria-busy');
     });
+});
+
+// Dashboard action desk: filter the worklist by type.
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-desk-filter]');
+    if (!button) return;
+
+    const desk = button.closest('[data-desk]');
+    const key = button.dataset.deskFilter;
+
+    desk.querySelectorAll('[data-desk-filter]').forEach((el) => el.setAttribute('aria-pressed', String(el === button)));
+    desk.querySelectorAll('[data-desk-row]').forEach((el) => { el.hidden = key !== '' && el.dataset.deskRow !== key; });
 });

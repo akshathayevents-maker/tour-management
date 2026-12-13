@@ -8,75 +8,60 @@
     $otherSuppliers = $otherSuppliers ?? collect();
     $unspecifiedSuppliers = $unspecifiedSuppliers ?? collect();
 @endphp
-<div class="py-3 border-b border-slate-50 last:border-0 text-sm">
-    <div class="flex items-start justify-between gap-2">
-        <div class="flex-1 min-w-0">
-            <span class="text-slate-900 font-medium">{{ $item->description }}</span>
-            @if ($item->category)
-                <span class="text-xs text-slate-400">&middot; {{ $item->category->label() }}</span>
-            @endif
-            <div class="text-xs text-slate-500 mt-0.5 space-x-2">
-                @if ($item->supplier || $item->supplier_name_snapshot)
-                    <span>{{ $item->supplier?->name ?? $item->supplier_name_snapshot }}</span>
-                @endif
+@php
+    $cancelled = $item->status === \App\Enums\BookingItemStatus::Cancelled;
+    $otherStatuses = collect(\App\Enums\BookingItemStatus::cases())->reject(fn ($s) => $s === $item->status);
+@endphp
+<article class="bk-item {{ $cancelled ? 'is-void' : '' }}">
+    <div class="bk-item-top">
+        <span class="work-kind is-cat-{{ $item->category?->value ?? 'other' }}">{{ $item->category?->label() ?? 'Service' }}</span>
+        <div class="bk-pay-main">
+            <span class="desk-title">{{ $item->description }}</span>
+            <span class="desk-context">
+                {{ $item->supplier?->name ?? $item->supplier_name_snapshot ?? 'No supplier yet' }}
+                &middot;
                 @if ($item->start_at)
-                    <span>{{ $item->start_at->format('d M Y') }}@if($item->end_at) &ndash; {{ $item->end_at->format('d M Y') }}@endif</span>
+                    {{ $item->start_at->format('j M Y') }}@if ($item->end_at && ! $item->end_at->isSameDay($item->start_at)) &ndash; {{ $item->end_at->format('j M Y') }}@endif
+                @else
+                    No dates yet
                 @endif
-                @if ($item->confirmation_number)
-                    <span>Ref: {{ $item->confirmation_number }}</span>
-                @endif
-            </div>
-            @if ($item->notes)
-                <p class="text-xs text-slate-400 mt-0.5">{{ $item->notes }}</p>
-            @endif
+                @if ($item->confirmation_number) &middot; Ref: {{ $item->confirmation_number }} @endif
+            </span>
+            @if ($item->voucher_note) <span class="desk-context">On voucher: {{ $item->voucher_note }}</span> @endif
+            @if ($item->notes) <span class="desk-context">{{ $item->notes }}</span> @endif
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-            @if ($item->sell_price !== null)
-                <x-currency :amount="$item->sell_price" size="sm" />
-            @endif
-            <x-status-badge :color="$item->status->badgeColor()" :label="$item->status->label()" />
-        </div>
+        <b class="bk-amount">{{ $item->sell_price !== null ? number_format($item->sell_price, 2) : 'Not priced' }}</b>
+        <x-status-badge :color="$item->status->badgeColor()" :label="$item->status->label()" />
     </div>
 
-    @unless ($locked)
-        <div class="flex flex-wrap items-center gap-2 mt-2">
-            @if ($item->status !== \App\Enums\BookingItemStatus::Cancelled)
-                @foreach (\App\Enums\BookingItemStatus::cases() as $status)
-                    @continue($status === $item->status)
-                    <form method="POST" action="{{ route('booking-items.status', $item) }}"
-                          @if($status === \App\Enums\BookingItemStatus::Cancelled) onsubmit="return confirm('Cancel this service?');" @endif>
-                        @csrf
-                        @method('PATCH')
-                        <input type="hidden" name="status" value="{{ $status->value }}">
-                        @if ($status === \App\Enums\BookingItemStatus::Cancelled)
-                            <button type="submit" class="text-xs rounded-md border border-slate-200 px-2 py-1 text-red-500 hover:bg-red-50 hover:text-red-700 hover:border-red-200">
-                                Mark {{ $status->label() }}
-                            </button>
-                        @else
-                            <button type="submit" class="text-xs rounded-md border border-slate-300 px-2 py-1 text-slate-600 hover:bg-slate-50">
-                                Mark {{ $status->label() }}
-                            </button>
-                        @endif
-                    </form>
-                @endforeach
-            @endif
-
-            @if ($item->status !== \App\Enums\BookingItemStatus::Cancelled)
-            <details class="relative">
-                <summary class="list-none cursor-pointer text-xs text-slate-500 hover:text-slate-900 px-2 py-1">Edit</summary>
-                <form method="POST" action="{{ route('booking-items.update', $item) }}"
-                      class="absolute left-0 mt-1 w-64 bg-white rounded-md shadow-lg border border-slate-200 p-3 z-10 space-y-2">
+    @if (! $locked && ! $cancelled)
+        <div class="bk-item-actions">
+            <details class="bk-fold" name="item-{{ $item->id }}">
+                <summary class="bk-btn is-small">Edit</summary>
+                <form method="POST" action="{{ route('booking-items.update', $item) }}" class="bk-form"
+                      data-supplier-suggestions data-suggestions-url="{{ route('bookings.supplier-suggestions', $item->booking_id) }}"
+                      data-exclude-item-id="{{ $item->id }}">
                     @csrf
                     @method('PATCH')
-                    <input name="description" value="{{ $item->description }}" required
-                           class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                    <select name="category" class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                        <option value="">Category</option>
-                        @foreach (\App\Enums\QuotationLineCategory::cases() as $category)
-                            <option value="{{ $category->value }}" @selected($item->category === $category)>{{ $category->label() }}</option>
-                        @endforeach
-                    </select>
-                    <select name="supplier_id" class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
+                    <label class="bk-label is-wide">Service
+                        <input name="description" value="{{ $item->description }}" required class="bk-input">
+                    </label>
+                    <label class="bk-label">Category
+                        <select name="category" data-suggestion-trigger class="bk-input">
+                            <option value="">Optional</option>
+                            @foreach (\App\Enums\QuotationLineCategory::cases() as $category)
+                                <option value="{{ $category->value }}" @selected($item->category === $category)>{{ $category->label() }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="bk-label">Start date
+                        <input type="date" name="start_at" value="{{ $item->start_at?->toDateString() }}" data-suggestion-trigger class="bk-input">
+                    </label>
+                    <label class="bk-label">End date
+                        <input type="date" name="end_at" value="{{ $item->end_at?->toDateString() }}" data-suggestion-trigger class="bk-input">
+                    </label>
+                    <label class="bk-label">Supplier
+                    <select name="supplier_id" data-supplier-select class="bk-input">
                         <option value="">Supplier (optional)</option>
                         @if ($matchingSuppliers->isNotEmpty())
                             <optgroup label="Matches {{ $destination }}">
@@ -103,22 +88,44 @@
                             <option value="" disabled>No active suppliers yet</option>
                         @endif
                     </select>
-                    <input type="number" step="0.01" min="0" name="sell_price" value="{{ $item->sell_price }}" placeholder="Selling price"
-                           class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                    <input type="number" step="0.01" min="0" name="cost" value="{{ $item->cost }}" placeholder="Cost (optional)"
-                           class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                    <input name="confirmation_number" value="{{ $item->confirmation_number }}" placeholder="Confirmation number"
-                           class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                    <input name="notes" value="{{ $item->notes }}" placeholder="Notes"
-                           class="block w-full rounded-md border-slate-300 shadow-sm text-sm">
-                    <button type="submit" class="w-full rounded-md bg-brand-700 text-white text-xs font-medium px-3 py-1.5 hover:bg-brand-800">
-                        Save
-                    </button>
+                    </label>
+                    @include('bookings._supplier_check')
+                    <label class="bk-label">Selling price
+                        <input type="number" step="0.01" min="0" name="sell_price" value="{{ $item->sell_price }}" class="bk-input">
+                    </label>
+                    <label class="bk-label">Supplier cost
+                        <input type="number" step="0.01" min="0" name="cost" value="{{ $item->cost }}" class="bk-input">
+                    </label>
+                    <label class="bk-label">Confirmation number
+                        <input name="confirmation_number" value="{{ $item->confirmation_number }}" class="bk-input">
+                    </label>
+                    <label class="bk-label is-span">Note for the customer, printed on the voucher
+                        <input name="voucher_note" value="{{ $item->voucher_note }}" maxlength="500" placeholder="e.g. Pickup at 6:30 AM from the hotel lobby" class="bk-input">
+                    </label>
+                    <label class="bk-label is-span">Staff notes, never shown to the customer
+                        <input name="notes" value="{{ $item->notes }}" class="bk-input">
+                    </label>
+                    <div class="bk-form-end">
+                        <button type="submit" class="bk-btn is-main">Save changes</button>
+                        <p class="desk-context" data-suggestion-status role="status"></p>
+                    </div>
                 </form>
             </details>
-            @else
-                <span class="text-xs text-slate-400 px-2 py-1">Cancelled services can't be edited</span>
-            @endif
+            <details class="bk-fold" name="item-{{ $item->id }}">
+                <summary class="bk-btn is-small">Change status</summary>
+                <div class="bk-statuses">
+                    @foreach ($otherStatuses as $status)
+                        @php $isCancel = $status === \App\Enums\BookingItemStatus::Cancelled; @endphp
+                        <form method="POST" action="{{ route('booking-items.status', $item) }}"
+                              @if ($isCancel) onsubmit="return confirm('Cancel this service?');" @endif>
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="status" value="{{ $status->value }}">
+                            <button type="submit" class="bk-btn is-small {{ $isCancel ? 'is-danger' : '' }}">{{ $isCancel ? 'Cancel service' : 'Mark '.strtolower($status->label()) }}</button>
+                        </form>
+                    @endforeach
+                </div>
+            </details>
         </div>
-    @endunless
-</div>
+    @endif
+</article>

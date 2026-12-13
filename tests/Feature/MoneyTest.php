@@ -520,4 +520,60 @@ class MoneyTest extends TestCase
         $this->assertNotNull($row);
         $this->assertSame($modelPayable, (float) $row->payable);
     }
+
+    public function test_cancelled_services_are_not_charged_on_any_page(): void
+    {
+        $company = Company::factory()->create();
+        $user = $this->companyUser($company);
+        $customer = Customer::factory()->create(['company_id' => $company->id]);
+
+        $booking = $this->booking($company, $customer);
+        $this->item($company, $booking, ['sell_price' => 2500]);
+        $this->item($company, $booking, ['sell_price' => 2200, 'status' => BookingItemStatus::Cancelled]);
+        $this->customerPayment($company, $booking, ['amount' => 1000]);
+
+        // Paid in full, then the service was cancelled: 800 overpaid. It
+        // must not reduce what the first booking still owes.
+        $overpaid = $this->booking($company, $customer);
+        $this->item($company, $overpaid, ['sell_price' => 800, 'status' => BookingItemStatus::Cancelled]);
+        $this->customerPayment($company, $overpaid, ['amount' => 800]);
+
+        $this->assertSame(1500.0, $booking->fresh()->amountRemaining());
+
+        $this->actingAs($user);
+        $this->get(route('money'))->assertOk()->assertViewHas('customerTotal', 1500.0);
+        $this->get(route('dashboard'))->assertOk()
+            ->assertViewHas('actionDesk', fn ($desk) => $desk['categories']['collect']['amount'] === 1500.0
+                && $desk['categories']['collect']['count'] === 1);
+        $this->get(route('bookings.index'))->assertOk()->assertViewHas('outstandingBalanceTotal', 1500.0);
+        $this->get(route('customers.index'))->assertOk()
+            ->assertViewHas('stats', fn ($stats) => $stats['outstandingTotal'] === 1500.0 && $stats['withBalance'] === 1);
+        $this->get(route('bookings.show', $booking))->assertOk()->assertSee('1,500.00 due');
+        $this->get(route('bookings.show', $overpaid))->assertOk()->assertSee('Overpaid by 800.00');
+
+        $this->post(route('invoices.store', $booking));
+        $this->assertEquals(2500, $booking->invoices()->first()->total);
+    }
+
+    public function test_completed_bookings_still_count_and_cancelled_ones_never_do(): void
+    {
+        $company = Company::factory()->create();
+        $customer = Customer::factory()->create(['company_id' => $company->id]);
+        $supplier = Supplier::factory()->create(['company_id' => $company->id]);
+        $this->actingAs($this->companyUser($company));
+
+        foreach ([[BookingStatus::Confirmed, 1000, 600], [BookingStatus::Completed, 400, 250], [BookingStatus::Cancelled, 9000, 8000]] as [$status, $sell, $cost]) {
+            $this->item($company, $this->booking($company, $customer, $status), ['sell_price' => $sell, 'cost' => $cost, 'supplier_id' => $supplier->id]);
+        }
+
+        $money = $this->get(route('money'))->assertOk();
+        $desk = $this->get(route('dashboard'))->assertOk()->viewData('actionDesk')['categories'];
+        $bookings = $this->get(route('bookings.index', ['balance' => 'outstanding']))->assertOk();
+
+        $this->assertSame([1400.0, 850.0], [$money->viewData('customerTotal'), $money->viewData('supplierTotal')]);
+        $this->assertSame([2, 1400.0, 2, 850.0], [$desk['collect']['count'], $desk['collect']['amount'], $desk['pay']['count'], $desk['pay']['amount']]);
+        $this->assertSame([2, 1400.0], [$bookings->viewData('bookings')->total(), $bookings->viewData('outstandingBalanceTotal')]);
+        // A finished trip cannot be given a payment plan, so nobody is nagged to add one.
+        $this->assertSame(1, $money->viewData('due')['unplanned']);
+    }
 }

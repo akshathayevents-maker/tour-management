@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Trip;
 
-use App\Models\Customer;
+use App\Http\Requests\Concerns\AcceptsNewCustomer;
 use App\Models\Enquiry;
 use App\Models\Trip;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 class StoreTripRequest extends FormRequest
 {
+    use AcceptsNewCustomer;
+
     public function authorize(): bool
     {
         return $this->user()->can('create', Trip::class);
@@ -18,10 +20,7 @@ class StoreTripRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'customer_id' => [
-                'required',
-                Rule::exists(Customer::class, 'id')->where('company_id', $this->user()->company_id),
-            ],
+            ...$this->customerRules(),
             'enquiry_id' => [
                 'nullable',
                 Rule::exists(Enquiry::class, 'id')->where('company_id', $this->user()->company_id),

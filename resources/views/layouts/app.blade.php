@@ -147,6 +147,10 @@
                     <x-alert type="success">{{ session('status') }}</x-alert>
                 @endif
 
+                @if (session('warning'))
+                    <x-alert type="warning">{{ session('warning') }}</x-alert>
+                @endif
+
                 @if ($errors->any())
                     <x-alert type="error">
                         <ul class="list-disc list-inside space-y-0.5">

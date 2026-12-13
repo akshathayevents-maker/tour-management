@@ -47,7 +47,8 @@ class QuotationVersion extends Model
     public function isExpired(): bool
     {
         return $this->valid_until !== null
-            && $this->valid_until->isPast()
+            // The last valid day still counts in full.
+            && $this->valid_until->copy()->endOfDay()->isPast()
             && $this->status === QuotationVersionStatus::Sent;
     }
 

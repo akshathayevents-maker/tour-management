@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\LeadSource;
 use App\Enums\LeadStatus;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasOwner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,10 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'phone', 'source', 'destination', 'travel_month', 'travellers_count', 'budget', 'notes', 'status', 'lost_reason'])]
+#[Fillable(['name', 'phone', 'source', 'destination', 'travel_month', 'travellers_count', 'budget', 'notes', 'status', 'lost_reason', 'owner_id'])]
 class Lead extends Model
 {
-    use BelongsToCompany, HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, HasOwner, SoftDeletes;
 
     protected function casts(): array
     {

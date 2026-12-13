@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
+use App\Services\PaymentDueService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class MoneyController extends Controller
      * to Booking::amountRemaining() / BookingItem::amountPayable() (see
      * DashboardTest's consistency assertions and MoneyTest).
      */
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request, PaymentDueService $paymentsDue): View
     {
         $this->authorize('viewAny', Booking::class);
 
@@ -40,25 +41,19 @@ class MoneyController extends Controller
 
         $companyId = $user->company_id;
 
-        // Only Confirmed bookings are "active/relevant" for money-owed
-        // purposes — the same rule the Dashboard already established for
-        // bookingsNeedingAttention/supplierPaymentsNeedingAttention, so
-        // this page can never disagree with the Dashboard about which
-        // bookings count.
+        // Confirmed and completed bookings count, cancelled ones do not:
+        // the same rule as Booking::scopeBillable(), which the Dashboard
+        // uses, so the two pages can never disagree.
         //
-        // totalSellPrice() sums every item on the booking regardless of
-        // item status (Booking::totalSellPrice() applies no status
-        // filter), so the sell-price subquery here mirrors that exactly.
-        // totalPaid() sums only non-voided CustomerPayments, mirrored by
-        // the "voided_at is null" condition below.
+        // Balances come from Booking::balanceDueSql(), the SQL twin of
+        // Booking::amountRemaining(): cancelled services and voided
+        // payments never count. Overpaid bookings are left out so they
+        // cannot hide what the same customer owes on another booking.
         $bookingBalances = DB::table('bookings')
             ->where('bookings.company_id', $companyId)
-            ->where('bookings.status', BookingStatus::Confirmed->value)
-            ->select('bookings.customer_id', DB::raw(
-                '(select coalesce(sum(bi.sell_price), 0) from booking_items bi where bi.booking_id = bookings.id)'
-                .' - (select coalesce(sum(cp.amount), 0) from customer_payments cp where cp.booking_id = bookings.id and cp.voided_at is null)'
-                .' as remaining'
-            ));
+            ->where('bookings.status', '!=', BookingStatus::Cancelled->value)
+            ->where(Booking::balanceDueExpression(), '>', 0)
+            ->select('bookings.customer_id', DB::raw(Booking::balanceDueSql().' as remaining'));
 
         $customerRows = DB::query()->fromSub($bookingBalances, 'b')
             ->join('customers', 'customers.id', '=', 'b.customer_id')
@@ -78,7 +73,7 @@ class MoneyController extends Controller
         $itemBalances = DB::table('booking_items')
             ->join('bookings', 'bookings.id', '=', 'booking_items.booking_id')
             ->where('bookings.company_id', $companyId)
-            ->where('bookings.status', BookingStatus::Confirmed->value)
+            ->where('bookings.status', '!=', BookingStatus::Cancelled->value)
             ->where('booking_items.status', '!=', BookingItemStatus::Cancelled->value)
             ->whereNotNull('booking_items.cost')
             ->select('booking_items.supplier_id', DB::raw(
@@ -127,7 +122,10 @@ class MoneyController extends Controller
             ->whereBetween('customer_payments.paid_at', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
             ->sum('customer_payments.amount');
 
+        $due = $paymentsDue->summary();
+
         return view('money', compact(
+            'due',
             'customerBalances', 'supplierBalances',
             'customerTotal', 'supplierTotal',
             'customerSort', 'supplierSort',

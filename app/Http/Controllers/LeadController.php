@@ -5,10 +5,14 @@ namespace App\Http\Controllers;
 use App\Enums\LeadStatus;
 use App\Http\Requests\Lead\StoreLeadRequest;
 use App\Http\Requests\Lead\UpdateLeadRequest;
+use App\Models\FollowUp;
 use App\Models\Lead;
+use App\Services\FormSuggestionService;
 use App\Services\LeadConversionService;
+use App\Services\OwnershipService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Spatie\Activitylog\Models\Activity;
 
@@ -18,51 +22,96 @@ class LeadController extends Controller
     {
         $this->authorize('viewAny', Lead::class);
 
+        $open = [LeadStatus::New, LeadStatus::Contacted, LeadStatus::Qualified, LeadStatus::QuotationSent];
+
+        // One definition per contact state, shared by the filter and by the
+        // count shown beside it so the two can never disagree.
+        $contactStates = [
+            'overdue' => fn ($query) => $query->whereHas('followUps', fn ($q) => $q->overdue()),
+            // Once a lead has an enquiry, the next step is planned there.
+            'none' => fn ($query) => $query->whereIn('status', $open)->doesntHave('enquiries')->whereDoesntHave('followUps', fn ($q) => $q->pending()),
+        ];
+
         $leads = Lead::query()
+            ->with(['owner', 'followUps' => fn ($q) => $q->pending()->orderBy('due_at')->limit(1)])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhere('destination', 'like', "%{$search}%");
+                    $query->whereLike('name', "%{$search}%")
+                        ->orWhereLike('phone', "%{$search}%")
+                        ->orWhereLike('destination', "%{$search}%");
                 });
             })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+            ->ownedBy($request->string('owner')->value())
+            ->tap($contactStates[$request->string('follow_up')->value()] ?? fn () => null)
             ->latest()
             ->paginate(20)
             ->withQueryString();
 
+        $statusCounts = Lead::query()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        // Everyone owed a call by the end of today, longest wait first.
+        $toContact = FollowUp::query()
+            ->pending()
+            ->whereHasMorph('followupable', [Lead::class])
+            ->where('due_at', '<=', now()->endOfDay());
+
         return view('leads.index', [
             'leads' => $leads,
             'statuses' => LeadStatus::cases(),
+            'statusCounts' => $statusCounts,
+            'totalLeads' => $statusCounts->sum(),
+            'openLeads' => collect($open)->sum(fn (LeadStatus $status) => $statusCounts[$status->value] ?? 0),
+            'overdueCount' => Lead::query()->tap($contactStates['overdue'])->count(),
+            'unplannedCount' => Lead::query()->tap($contactStates['none'])->count(),
+            'toContact' => (clone $toContact)->with('followupable')->orderBy('due_at')->limit(5)->get(),
+            'toContactTotal' => $toContact->count(),
         ]);
     }
 
-    public function create(): View
+    public function create(FormSuggestionService $suggestions, OwnershipService $ownership): View
     {
         $this->authorize('create', Lead::class);
 
-        return view('leads.create');
+        return view('leads.create', ['destinations' => $suggestions->destinations(), 'staff' => $ownership->staff()]);
     }
 
     public function store(StoreLeadRequest $request): RedirectResponse
     {
-        $lead = Lead::create($request->validated());
+        $lead = DB::transaction(function () use ($request) {
+            $lead = Lead::create($request->safe()->except('follow_up_on'));
+            $request->scheduleFirstFollowUp($lead, 'First call');
+
+            return $lead;
+        });
+
+        if ($request->query('then') === 'another') {
+            // Leads arrive in batches from one place, so keep the source.
+            return redirect()
+                ->route('leads.create', ['source' => $lead->source->value])
+                ->with('status', "Lead \"{$lead->name}\" created. Ready for the next one.");
+        }
 
         return redirect()
             ->route('leads.show', $lead)
             ->with('status', "Lead \"{$lead->name}\" created.");
     }
 
-    public function show(Lead $lead): View
+    public function show(Lead $lead, FormSuggestionService $suggestions): View
     {
         $this->authorize('view', $lead);
 
-        $lead->load('customer', 'enquiries');
+        $lead->load('customer', 'enquiries', 'owner');
         $followUps = $lead->followUps()->pending()->orderBy('due_at')->get();
         $activities = Activity::forSubject($lead)->with('causer')->latest()->limit(20)->get();
 
-        return view('leads.show', compact('lead', 'followUps', 'activities'));
+        $sameNumber = $lead->isConverted() ? collect() : $suggestions->customersWithPhone($lead->phone);
+
+        return view('leads.show', compact('lead', 'followUps', 'activities', 'sameNumber'));
     }
 
     public function edit(Lead $lead): View
@@ -88,14 +137,20 @@ class LeadController extends Controller
             ->with('status', 'Lead updated.');
     }
 
-    public function convert(Lead $lead, LeadConversionService $conversion): RedirectResponse
+    public function convert(Request $request, Lead $lead, LeadConversionService $conversion, FormSuggestionService $suggestions): RedirectResponse
     {
         $this->authorize('convert', $lead);
 
-        $customer = $conversion->convert($lead);
+        // The same number is the same person unless staff say otherwise.
+        $matches = $request->boolean('new_customer') ? collect() : $suggestions->customersWithPhone($lead->phone);
+        $existing = $matches->firstWhere('id', $request->integer('customer_id')) ?? $matches->first();
+
+        $customer = $conversion->convert($lead, $existing);
 
         return redirect()
             ->route('customers.show', $customer)
-            ->with('status', "Lead converted to customer \"{$customer->name}\".");
+            ->with('status', $existing
+                ? "Lead added to existing customer \"{$customer->name}\". No duplicate was created."
+                : "Lead converted to customer \"{$customer->name}\".");
     }
 }

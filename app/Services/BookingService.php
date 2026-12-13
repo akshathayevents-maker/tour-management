@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  */
 class BookingService
 {
-    public function __construct(private BookingChecklistService $checklist) {}
+    public function __construct(private BookingChecklistService $checklist, private SalesStageService $sales) {}
 
     public function createFromQuotationVersion(QuotationVersion $version): Booking
     {
@@ -42,6 +42,7 @@ class BookingService
             }
 
             $this->checklist->seedDefaults($booking);
+            $this->sales->bookingChanged($trip);
 
             return $booking;
         });
@@ -56,6 +57,7 @@ class BookingService
             ]);
 
             $this->checklist->seedDefaults($booking);
+            $this->sales->bookingChanged($trip);
 
             return $booking;
         });

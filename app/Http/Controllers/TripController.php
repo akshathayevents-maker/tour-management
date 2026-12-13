@@ -9,8 +9,11 @@ use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
 use App\Models\Trip;
+use App\Services\FormSuggestionService;
+use App\Services\SalesStageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Spatie\Activitylog\Models\Activity;
 
@@ -20,25 +23,37 @@ class TripController extends Controller
     {
         $this->authorize('viewAny', Trip::class);
 
+        $today = now()->toDateString();
+
+        // Shared by each count and by the filter that count links to.
+        $readiness = [
+            'missing_itinerary' => fn ($query) => $query->where('status', TripStatus::Ready)->doesntHave('itinerary'),
+            'departing_soon' => fn ($query) => $query
+                ->whereIn('status', [TripStatus::Planning, TripStatus::Ready])
+                ->whereDate('start_date', '>=', $today)
+                ->whereDate('start_date', '<=', now()->addDays(7)->toDateString()),
+        ];
+
         $trips = Trip::query()
-            ->with(['customer', 'itinerary'])
+            ->with(['customer', 'owner', 'itinerary', 'quotation.versions', 'bookings'])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
-                    $query->where('destination', 'like', "%{$search}%")
+                    $query->whereLike('destination', "%{$search}%")
                         ->orWhereHas('customer', fn ($q) => $q
-                            ->where('name', 'like', "%{$search}%")
-                            ->orWhere('phone', 'like', "%{$search}%"));
+                            ->whereLike('name', "%{$search}%")
+                            ->orWhereLike('phone', "%{$search}%"));
                 });
             })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
-            ->when($request->filled('readiness'), function ($query) use ($request) {
-                match ($request->string('readiness')->value()) {
-                    'missing_itinerary' => $query->where('status', TripStatus::Ready)->doesntHave('itinerary'),
-                    default => null,
-                };
-            })
-            ->latest()
+            ->ownedBy($request->string('owner')->value())
+            ->tap($readiness[$request->string('readiness')->value()] ?? fn () => null)
+            // Next to leave first, then trips without dates, then finished
+            // and cancelled ones with the most recent on top.
+            ->orderByRaw("case when status in ('completed', 'cancelled') or coalesce(end_date, start_date) < ? then 2 when start_date is null then 1 else 0 end", [$today])
+            ->orderByRaw("case when status not in ('completed', 'cancelled') and coalesce(end_date, start_date) >= ? then start_date end", [$today])
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
@@ -50,37 +65,31 @@ class TripController extends Controller
 
         $activeTrips = Trip::query()->whereIn('status', [TripStatus::Planning, TripStatus::Ready])->count();
 
-        $departingSoonCount = Trip::query()
-            ->where('status', '!=', TripStatus::Cancelled)
-            ->whereBetween('start_date', [now()->toDateString(), now()->addDays(7)->toDateString()])
-            ->count();
+        $departingSoonCount = Trip::query()->tap($readiness['departing_soon'])->count();
 
         // "Ready to travel" but no itinerary built yet — a real operational
         // gap (not fabricated), since Itinerary is a genuine hasOne on Trip.
-        $missingItineraryCount = Trip::query()->where('status', TripStatus::Ready)->doesntHave('itinerary')->count();
+        $missingItineraryCount = Trip::query()->tap($readiness['missing_itinerary'])->count();
 
-        $tripFollowUpQuery = fn () => FollowUp::query()->where('followupable_type', Trip::class);
-        $overdueFollowUpCount = $tripFollowUpQuery()->overdue()->count();
+        // Cancelled trips need no more calls, and deleted ones cannot be opened.
+        $overdueFollowUps = fn () => FollowUp::query()
+            ->overdue()
+            ->whereHasMorph('followupable', [Trip::class], fn ($q) => $q->where('status', '!=', TripStatus::Cancelled));
+        $overdueFollowUpCount = $overdueFollowUps()->count();
 
-        // Needs attention — bounded candidate rows, sorted by urgency in
-        // PHP (same house style as DashboardController/EnquiryController):
-        // trips departing soon without an itinerary first, then overdue
-        // follow-ups. Never shows cancelled/completed trips as urgent.
-        $departingSoonTrips = Trip::query()
-            ->where('status', TripStatus::Ready)
-            ->whereBetween('start_date', [now()->toDateString(), now()->addDays(7)->toDateString()])
-            ->doesntHave('itinerary')
+        // Needs attention: the same two conditions the counts above measure,
+        // so the panel can never claim "on track" while the total says
+        // otherwise. Missing itineraries first, nearest departure on top.
+        $attentionItems = Trip::query()
+            ->tap($readiness['missing_itinerary'])
             ->with('customer')
+            ->orderByRaw('case when start_date is null then 2 when start_date < ? then 1 else 0 end', [$today])
             ->orderBy('start_date')
             ->limit(8)
-            ->get();
-
-        $overdueFollowUps = $tripFollowUpQuery()->overdue()->with('followupable.customer')->orderBy('due_at')->limit(8)->get()
-            ->filter(fn (FollowUp $f) => $f->followupable !== null && $f->followupable->status !== TripStatus::Cancelled)
-            ->values();
-
-        $attentionItems = $departingSoonTrips->map(fn (Trip $t) => ['type' => 'missing_itinerary', 'trip' => $t])
-            ->concat($overdueFollowUps->map(fn (FollowUp $f) => ['type' => 'overdue_follow_up', 'followUp' => $f, 'trip' => $f->followupable]))
+            ->get()
+            ->map(fn (Trip $t) => ['type' => 'missing_itinerary', 'trip' => $t])
+            ->concat($overdueFollowUps()->with('followupable.customer')->orderBy('due_at')->limit(8)->get()
+                ->map(fn (FollowUp $f) => ['type' => 'overdue_follow_up', 'followUp' => $f, 'trip' => $f->followupable]))
             ->take(8)
             ->values();
         $attentionTotal = $missingItineraryCount + $overdueFollowUpCount;
@@ -101,7 +110,7 @@ class TripController extends Controller
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, FormSuggestionService $suggestions): View
     {
         $this->authorize('create', Trip::class);
 
@@ -115,12 +124,25 @@ class TripController extends Controller
             $customer = Customer::findOrFail($request->integer('customer_id'));
         }
 
-        return view('trips.create', compact('customer', 'enquiry'));
+        return view('trips.create', [
+            'enquiry' => $enquiry,
+            'customer' => $enquiry ? $customer : $suggestions->chosenCustomer($request, $customer),
+            'customers' => $suggestions->customers(),
+            'destinations' => $suggestions->destinations(),
+        ]);
     }
 
-    public function store(StoreTripRequest $request): RedirectResponse
+    public function store(StoreTripRequest $request, SalesStageService $sales): RedirectResponse
     {
-        $trip = Trip::create($request->validated());
+        $trip = DB::transaction(function () use ($request, $sales) {
+            $trip = Trip::create([
+                ...$request->safe()->except(['new_customer_name', 'new_customer_phone']),
+                'customer_id' => $request->resolveCustomerId(),
+            ]);
+            $sales->tripPlanned($trip);
+
+            return $trip;
+        });
 
         activity()->performedOn($trip)->causedBy(request()->user())->log("Trip to \"{$trip->destination}\" created.");
 
@@ -134,7 +156,7 @@ class TripController extends Controller
         $this->authorize('view', $trip);
 
         $trip->load([
-            'customer', 'enquiry',
+            'customer', 'enquiry', 'owner', 'travellers',
             'itinerary.days.items',
             'quotation.versions.lineItems',
             'bookings.items', 'bookings.checklistItems',

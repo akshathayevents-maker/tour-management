@@ -6,6 +6,7 @@ use App\Enums\QuotationVersionStatus;
 use App\Models\Quotation;
 use App\Models\QuotationVersion;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -15,6 +16,8 @@ use InvalidArgumentException;
  */
 class QuotationVersionService
 {
+    public function __construct(private SalesStageService $sales) {}
+
     /**
      * The very first version for a brand-new quotation.
      */
@@ -77,10 +80,41 @@ class QuotationVersionService
             throw new InvalidArgumentException('Add at least one line item before sending.');
         }
 
-        $version->update([
-            'status' => QuotationVersionStatus::Sent,
-            'sent_at' => now(),
-        ]);
+        DB::transaction(function () use ($version) {
+            $version->update([
+                'status' => QuotationVersionStatus::Sent,
+                'sent_at' => now(),
+            ]);
+
+            $this->sales->quotationSent($version->quotation->trip);
+        });
+    }
+
+    /**
+     * The key of the customer's link, created on first use. Sharing a draft
+     * sends it: what the customer can open must no longer change.
+     */
+    public function share(QuotationVersion $version): string
+    {
+        if (! in_array($version->status, [QuotationVersionStatus::Draft, QuotationVersionStatus::Sent, QuotationVersionStatus::Accepted], true)) {
+            throw new InvalidArgumentException('This version is no longer on offer. Share the latest one instead.');
+        }
+
+        if ($version->status !== QuotationVersionStatus::Accepted && $version->valid_until?->copy()->endOfDay()->isPast()) {
+            throw new InvalidArgumentException('The valid-until date has passed. '.($version->isEditable() ? 'Change it before sharing.' : 'Create a revision with a new date.'));
+        }
+
+        return DB::transaction(function () use ($version) {
+            if ($version->isEditable()) {
+                $this->send($version);
+            }
+
+            if (! $version->share_token) {
+                $version->forceFill(['share_token' => Str::random(40)])->save();
+            }
+
+            return $version->share_token;
+        });
     }
 
     /**

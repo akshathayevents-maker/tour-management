@@ -22,7 +22,7 @@
                 <div class="flex flex-wrap items-end justify-between gap-4">
                     <div>
                         <h1 class="text-[26px] sm:text-[28px] font-semibold tracking-tight" style="color: #172342;">Money</h1>
-                        <p class="mt-1.5 text-sm" style="color: #718096;">Who owes you, and who you owe, across active bookings.</p>
+                        <p class="mt-1.5 text-sm" style="color: #718096;">Who owes you, and who you owe, across confirmed and completed bookings.</p>
                     </div>
                     <div class="text-right">
                         <p class="text-[11px] font-medium uppercase tracking-wide" style="color: #94A3B8;">Net position</p>
@@ -57,6 +57,8 @@
                 </div>
             </div>
         </div>
+
+        @include('money._due')
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {{-- Customers who owe --}}

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\BookingItemStatus;
 use App\Enums\InvoiceStatus;
 use App\Models\Booking;
 use App\Models\Invoice;
@@ -18,7 +19,10 @@ class InvoiceService
 {
     public function createForBooking(Booking $booking, ?float $taxRate = null): Invoice
     {
-        $items = $booking->items()->whereNotNull('sell_price')->get();
+        $items = $booking->items()
+            ->whereNotNull('sell_price')
+            ->where('status', '!=', BookingItemStatus::Cancelled)
+            ->get();
 
         if ($items->isEmpty()) {
             throw new InvalidArgumentException('This booking has no priced services to invoice.');

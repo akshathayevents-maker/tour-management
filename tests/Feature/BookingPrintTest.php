@@ -213,7 +213,7 @@ class BookingPrintTest extends TestCase
         $this->assertSame(13000.0, $expected);
     }
 
-    public function test_cancelled_items_still_appear_matching_booking_page_behavior(): void
+    public function test_cancelled_items_still_appear_but_are_not_charged(): void
     {
         $company = Company::factory()->create();
         $user = $this->companyUser($company);
@@ -227,17 +227,20 @@ class BookingPrintTest extends TestCase
             'sell_price' => 3000,
         ]);
 
-        // Booking::totalSellPrice() applies no status filter, so the print
-        // total must still include this cancelled item's price, exactly
-        // matching existing Booking/Money page behavior.
-        $expected = $booking->fresh()->load('items')->totalSellPrice();
+        BookingItem::factory()->create([
+            'company_id' => $company->id,
+            'booking_id' => $booking->id,
+            'status' => BookingItemStatus::Confirmed,
+            'sell_price' => 4500,
+        ]);
 
-        $response = $this->actingAs($user)->get(route('bookings.print', $booking));
+        $this->assertSame(4500.0, $booking->fresh()->totalSellPrice());
 
-        $response->assertOk()
+        $this->actingAs($user)->get(route('bookings.print', $booking))
+            ->assertOk()
             ->assertSee('Cancelled Excursion')
-            ->assertSee(number_format($expected, 2));
-        $this->assertSame(3000.0, $expected);
+            ->assertSee('4,500.00')
+            ->assertDontSee('7,500.00');
     }
 
     // ---- Tenant isolation -------------------------------------------

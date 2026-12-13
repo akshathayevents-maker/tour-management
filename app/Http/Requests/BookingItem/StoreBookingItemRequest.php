@@ -29,6 +29,7 @@ class StoreBookingItemRequest extends FormRequest
             'end_at' => ['nullable', 'date', 'after_or_equal:start_at'],
             'confirmation_number' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'voucher_note' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

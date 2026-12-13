@@ -8,8 +8,12 @@ use App\Http\Requests\Enquiry\UpdateEnquiryRequest;
 use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
+use App\Models\Supplier;
+use App\Services\FormSuggestionService;
+use App\Services\SalesStageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Spatie\Activitylog\Models\Activity;
 
@@ -19,25 +23,34 @@ class EnquiryController extends Controller
     {
         $this->authorize('viewAny', Enquiry::class);
 
+        // Shared by the "travelling within 7 days" tile and the filter it links to.
+        $travelsSoon = fn ($query) => $query
+            ->whereIn('status', [EnquiryStatus::New, EnquiryStatus::Planning])
+            ->whereDate('start_date', '>=', now()->toDateString())
+            ->whereDate('start_date', '<=', now()->addDays(7)->toDateString());
+
         $enquiries = Enquiry::query()
-            ->with(['customer', 'followUps' => fn ($q) => $q->pending()->orderBy('due_at')->limit(1)])
+            ->with(['customer', 'owner', 'followUps' => fn ($q) => $q->pending()->orderBy('due_at')->limit(1)])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
-                    $query->where('destination', 'like', "%{$search}%")
+                    $query->whereLike('destination', "%{$search}%")
                         ->orWhereHas('customer', fn ($q) => $q
-                            ->where('name', 'like', "%{$search}%")
-                            ->orWhere('phone', 'like', "%{$search}%"));
+                            ->whereLike('name', "%{$search}%")
+                            ->orWhereLike('phone', "%{$search}%"));
                 });
             })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+            ->ownedBy($request->string('owner')->value())
             ->when($request->filled('follow_up'), function ($query) use ($request) {
                 match ($request->string('follow_up')->value()) {
                     'overdue' => $query->whereHas('followUps', fn ($q) => $q->overdue()),
-                    'none' => $query->doesntHave('followUps'),
+                    'none' => $query->whereIn('status', [EnquiryStatus::New, EnquiryStatus::Planning])
+                        ->whereDoesntHave('followUps', fn ($q) => $q->pending()),
                     default => null,
                 };
             })
+            ->when($request->string('travel')->value() === 'soon', $travelsSoon)
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -64,14 +77,11 @@ class EnquiryController extends Controller
         // pending + due_at < now()) — without the extra ->where() below
         // that item would be double-counted and shown twice. "Already
         // overdue" wins the classification.
-        $enquiryFollowUpQuery = fn () => FollowUp::query()->where('followupable_type', Enquiry::class);
+        $enquiryFollowUpQuery = fn () => FollowUp::query()->whereHasMorph('followupable', [Enquiry::class]);
         $overdueFollowUpCount = $enquiryFollowUpQuery()->overdue()->count();
         $dueTodayFollowUpCount = $enquiryFollowUpQuery()->dueToday()->where('due_at', '>=', now())->count();
 
-        $upcomingTravelCount = Enquiry::query()
-            ->whereIn('status', [EnquiryStatus::New, EnquiryStatus::Planning])
-            ->whereBetween('start_date', [now()->toDateString(), now()->addDays(7)->toDateString()])
-            ->count();
+        $upcomingTravelCount = Enquiry::query()->tap($travelsSoon)->count();
 
         // Needs-attention: bounded candidate rows (not every overdue/due-
         // today follow-up in the table), eager-loaded once, then sorted by
@@ -99,13 +109,17 @@ class EnquiryController extends Controller
             'overdueFollowUpCount' => $overdueFollowUpCount,
             'dueTodayFollowUpCount' => $dueTodayFollowUpCount,
             'upcomingTravelCount' => $upcomingTravelCount,
+            'unplannedCount' => Enquiry::query()
+                ->whereIn('status', [EnquiryStatus::New, EnquiryStatus::Planning])
+                ->whereDoesntHave('followUps', fn ($q) => $q->pending())
+                ->count(),
             'attentionItems' => $attentionItems,
             'attentionTotal' => $attentionTotal,
             'attentionShown' => $attentionShown,
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, FormSuggestionService $suggestions): View
     {
         $this->authorize('create', Enquiry::class);
 
@@ -114,12 +128,25 @@ class EnquiryController extends Controller
             ? Customer::findOrFail($request->integer('customer_id'))
             : null;
 
-        return view('enquiries.create', compact('customer'));
+        return view('enquiries.create', [
+            'customer' => $suggestions->chosenCustomer($request, $customer),
+            'customers' => $suggestions->customers(),
+            'destinations' => $suggestions->destinations(),
+        ]);
     }
 
-    public function store(StoreEnquiryRequest $request): RedirectResponse
+    public function store(StoreEnquiryRequest $request, SalesStageService $sales): RedirectResponse
     {
-        $enquiry = Enquiry::create($request->validated());
+        $enquiry = DB::transaction(function () use ($request, $sales) {
+            $enquiry = Enquiry::create([
+                ...$request->safe()->except(['new_customer_name', 'new_customer_phone', 'follow_up_on']),
+                'customer_id' => $request->resolveCustomerId(),
+            ]);
+            $sales->adoptEnquiry($enquiry);
+            $request->scheduleFirstFollowUp($enquiry, 'Follow up on enquiry');
+
+            return $enquiry;
+        });
 
         activity()->performedOn($enquiry)->causedBy(request()->user())
             ->log("Enquiry for \"{$enquiry->destination}\" created.");
@@ -133,7 +160,7 @@ class EnquiryController extends Controller
     {
         $this->authorize('view', $enquiry);
 
-        $enquiry->load('customer', 'lead', 'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments');
+        $enquiry->load('customer', 'owner', 'lead', 'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments');
         $followUps = $enquiry->followUps()->pending()->orderBy('due_at')->get();
         $activities = Activity::forSubject($enquiry)->with('causer')->latest()->limit(20)->get();
 
@@ -141,7 +168,15 @@ class EnquiryController extends Controller
         $latestVersion = $quotation?->latestVersion();
         $booking = $enquiry->trip?->activeBooking();
 
-        return view('enquiries.show', compact('enquiry', 'followUps', 'activities', 'quotation', 'latestVersion', 'booking'));
+        // The call sheet for this trip: suppliers in that place, on those dates.
+        $supplierCheck = $enquiry->status->isOpen() && $enquiry->start_date ? route('suppliers.index', array_filter([
+            'location' => Supplier::query()->whereNotNull('operating_location')->distinct()->pluck('operating_location')
+                ->first(fn (string $place) => mb_strtolower(trim($place)) === mb_strtolower(trim($enquiry->destination))),
+            'available_from' => $enquiry->start_date->toDateString(),
+            'available_to' => $enquiry->end_date?->toDateString(),
+        ])) : null;
+
+        return view('enquiries.show', compact('enquiry', 'followUps', 'activities', 'quotation', 'latestVersion', 'booking', 'supplierCheck'));
     }
 
     public function edit(Enquiry $enquiry): View
@@ -151,19 +186,50 @@ class EnquiryController extends Controller
         return view('enquiries.edit', compact('enquiry'));
     }
 
-    public function update(UpdateEnquiryRequest $request, Enquiry $enquiry): RedirectResponse
+    public function update(UpdateEnquiryRequest $request, Enquiry $enquiry, SalesStageService $sales): RedirectResponse
     {
-        $originalStatus = $enquiry->status;
-
-        $enquiry->update($request->validated());
-
-        if ($enquiry->status !== $originalStatus) {
-            activity()->performedOn($enquiry)->causedBy(request()->user())
-                ->log("Enquiry status changed from {$originalStatus->label()} to {$enquiry->status->label()}.");
-        }
+        $this->saveWithStatus($enquiry, $request->validated(), $sales);
 
         return redirect()
             ->route('enquiries.show', $enquiry)
             ->with('status', 'Enquiry updated.');
+    }
+
+    public function markLost(Request $request, Enquiry $enquiry, SalesStageService $sales): RedirectResponse
+    {
+        $this->authorize('update', $enquiry);
+
+        abort_unless($enquiry->status->isOpen(), 422, 'Only an open enquiry can be marked lost.');
+
+        $validated = $request->validate(['lost_reason' => ['required', 'string', 'max:2000']]);
+
+        $this->saveWithStatus($enquiry, ['status' => EnquiryStatus::Lost->value, ...$validated], $sales);
+
+        return redirect()->route('enquiries.show', $enquiry)->with('status', 'Enquiry marked lost.');
+    }
+
+    /** Saves the enquiry, logs a status change, and lets its lead follow. */
+    private function saveWithStatus(Enquiry $enquiry, array $attributes, SalesStageService $sales): void
+    {
+        $original = $enquiry->status;
+
+        // A reason only describes an enquiry that did not go ahead.
+        if (! in_array($attributes['status'], [EnquiryStatus::Lost->value, EnquiryStatus::Cancelled->value], true)) {
+            $attributes['lost_reason'] = null;
+        }
+
+        DB::transaction(function () use ($enquiry, $attributes, $original, $sales) {
+            $enquiry->update($attributes);
+
+            if ($enquiry->status === $original) {
+                return;
+            }
+
+            activity()->performedOn($enquiry)->causedBy(request()->user())
+                ->log("Enquiry status changed from {$original->label()} to {$enquiry->status->label()}."
+                    .($enquiry->lost_reason ? " Reason: {$enquiry->lost_reason}" : ''));
+
+            $sales->enquiryStatusChanged($enquiry);
+        });
     }
 }

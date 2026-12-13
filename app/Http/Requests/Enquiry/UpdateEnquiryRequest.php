@@ -18,6 +18,8 @@ class UpdateEnquiryRequest extends FormRequest
         return [
             'destination' => ['required', 'string', 'max:255'],
             'status' => ['required', new Enum(EnquiryStatus::class)],
+            'lost_reason' => ['nullable', 'string', 'max:2000', 'required_if:status,'.EnquiryStatus::Lost->value],
+            'travel_month' => ['nullable', 'date'],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'adults' => ['nullable', 'integer', 'min:0', 'max:50'],
@@ -28,5 +30,10 @@ class UpdateEnquiryRequest extends FormRequest
             'meal_plan' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['lost_reason.required_if' => 'Say why this enquiry was lost.'];
     }
 }
