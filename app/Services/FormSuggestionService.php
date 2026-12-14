@@ -22,8 +22,11 @@ class FormSuggestionService
 {
     private const PICKER_LIMIT = 8;
 
-    /** Digits only, so "+91 98450-12345" and "9845012345" compare equal. */
-    private const PHONE_DIGITS = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')";
+    /** SQL for a phone column, digits only, so "+91 98450-12345" and "9845012345" compare equal. */
+    public static function digitsOf(string $column): string
+    {
+        return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({$column}, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '')";
+    }
 
     /** Destinations this company sells, most used first. */
     public function destinations(): Collection
@@ -207,11 +210,11 @@ class FormSuggestionService
 
         $query->where(fn (Builder $query) => $query
             ->whereLike('name', "%{$search}%")
-            ->when(strlen($digits) >= 3, fn (Builder $query) => $query->orWhereRaw(self::PHONE_DIGITS.' LIKE ?', ["%{$digits}%"])));
+            ->when(strlen($digits) >= 3, fn (Builder $query) => $query->orWhereRaw(self::digitsOf('phone').' LIKE ?', ["%{$digits}%"])));
     }
 
     private function byDigits(Builder $query, string $digits): Builder
     {
-        return $query->whereRaw(self::PHONE_DIGITS.' LIKE ?', ["%{$digits}"]);
+        return $query->whereRaw(self::digitsOf('phone').' LIKE ?', ["%{$digits}"]);
     }
 }

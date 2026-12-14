@@ -3,6 +3,7 @@ import './payments.js';
 import './suppliers.js';
 import './templates.js';
 import './builder.js';
+import './search.js';
 
 // Global duplicate-submission guard: disables submit controls while a form
 // request is in flight, and restores them on back/forward-cache restore.

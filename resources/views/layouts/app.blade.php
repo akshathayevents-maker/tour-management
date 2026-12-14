@@ -51,10 +51,17 @@
                 <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" /></svg>
             </button>
             <span class="text-[15px] font-semibold" style="color: var(--shell-text);">{{ config('app.name') }}</span>
+            <div class="flex items-center">
+                @hasanyrole('company_admin|company_user')
+                    <a href="{{ route('search') }}" class="app-theme-toggle" aria-label="Search">
+                        <svg class="h-[18px] w-[18px]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.45 4.39l3.08 3.08a.75.75 0 11-1.06 1.06l-3.08-3.08A7 7 0 012 9z" clip-rule="evenodd" /></svg>
+                    </a>
+                @endhasanyrole
             <button type="button" class="app-theme-toggle" aria-label="Toggle theme" data-theme-toggle>
                 <svg class="h-[18px] w-[18px] theme-icon-light" viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 2zM10 15a.75.75 0 01.75.75v1.5a.75.75 0 01-1.5 0v-1.5A.75.75 0 0110 15zM10 7a3 3 0 100 6 3 3 0 000-6zM15.657 5.404a.75.75 0 10-1.06-1.06l-1.061 1.06a.75.75 0 001.06 1.06l1.06-1.06zM6.464 14.596a.75.75 0 10-1.06-1.06l-1.06 1.06a.75.75 0 101.06 1.06l1.06-1.06zM18 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 0118 10zM5 10a.75.75 0 01-.75.75h-1.5a.75.75 0 010-1.5h1.5A.75.75 0 015 10zM15.657 14.596l-1.06-1.06a.75.75 0 10-1.061 1.06l1.06 1.06a.75.75 0 001.06-1.06zM6.464 5.404L5.404 4.343a.75.75 0 10-1.06 1.06l1.06 1.061a.75.75 0 001.06-1.06z" /></svg>
                 <svg class="h-[18px] w-[18px] theme-icon-dark" style="display: none;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.455 2.004a.75.75 0 01.26.77 7 7 0 009.958 7.967.75.75 0 011.067.853A8.5 8.5 0 116.647 1.921a.75.75 0 01.808.083z" clip-rule="evenodd" /></svg>
             </button>
+            </div>
         </div>
 
         {{-- Desktop sidebar --}}
@@ -99,7 +106,11 @@
             <header class="hidden lg:flex app-topbar h-14 items-center gap-3 px-4 sm:px-6 shrink-0 sticky top-0 z-20">
                 <h1 class="text-[15px] font-semibold app-topbar-title shrink-0">@yield('title', 'Dashboard')</h1>
 
-                <div class="flex-1"></div>
+                <div class="flex-1 flex justify-center min-w-0">
+                    @hasanyrole('company_admin|company_user')
+                        <x-search-box id="top-search" :value="request()->routeIs('search') && is_string(request('q')) ? request('q') : ''" />
+                    @endhasanyrole
+                </div>
 
                 <div class="flex items-center gap-2 sm:gap-3">
                     <button type="button" class="app-theme-toggle" aria-label="Toggle theme" data-theme-toggle>

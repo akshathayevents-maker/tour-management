@@ -28,6 +28,7 @@ use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\QuotationLineItemController;
 use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\QuotationVersionController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SupplierAvailabilityController;
 use App\Http\Controllers\SupplierCalendarController;
 use App\Http\Controllers\SupplierController;
@@ -96,6 +97,8 @@ Route::middleware('auth')->group(function () {
     // Business data: company staff only. Super admin has no company and
     // has no reason to touch operational records.
     Route::middleware('role:company_admin|company_user')->group(function () {
+        Route::get('search', SearchController::class)->name('search');
+
         // Before the resources, so "lookup" is never read as a record id.
         Route::get('customers/lookup', [FormLookupController::class, 'customers'])->name('customers.lookup');
         Route::get('trips/lookup', [FormLookupController::class, 'trips'])->name('trips.lookup');

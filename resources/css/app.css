@@ -1852,6 +1852,35 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
         border-bottom: 1px solid var(--shell-border);
     }
     .app-topbar-title { color: var(--shell-text); }
+
+    /* ---------- Search everything ---------- */
+    .find { --find-soft: color-mix(in srgb, var(--shell-text) 72%, var(--shell-surface)); position: relative; width: 100%; max-width: 30rem; }
+    .find-icon { position: absolute; top: 50%; left: 0.8rem; width: 1.1rem; height: 1.1rem; transform: translateY(-50%); color: var(--find-soft); pointer-events: none; }
+    .find input { width: 100%; height: 2.4rem; padding: 0 2.4rem; border: 1px solid color-mix(in srgb, var(--shell-text) 32%, var(--shell-surface)); border-radius: 10px; background: var(--shell-surface); color: var(--shell-text); font-size: 14px; }
+    .find input::placeholder { color: var(--find-soft); opacity: 1; }
+    .find input:focus { outline: 2px solid #d98262; outline-offset: 1px; }
+    .find-key { position: absolute; top: 50%; right: 0.7rem; padding: 0 0.4rem; transform: translateY(-50%); border: 1px solid var(--shell-border); border-radius: 5px; font-size: 12px; color: var(--find-soft); pointer-events: none; }
+    .find:focus-within .find-key, .find input:not(:placeholder-shown) ~ .find-key { display: none; }
+    .find-box { position: absolute; top: calc(100% + 0.45rem); right: 0; left: 0; z-index: 30; max-height: min(34rem, calc(100vh - 5rem)); overflow-y: auto; border: 1px solid color-mix(in srgb, var(--shell-text) 25%, var(--shell-surface)); border-radius: 12px; background: var(--shell-surface); box-shadow: 0 14px 34px rgba(15, 23, 42, .22); }
+    .find-group { --find-soft: color-mix(in srgb, var(--shell-text) 72%, var(--shell-surface)); }
+    .find-group h3 { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 1rem; background: var(--shell-surface-2); font-size: 13px; font-weight: 700; color: var(--shell-text); }
+    .find-group h3 span { font-weight: 500; color: var(--find-soft); }
+    .find-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem; padding: 0.5rem 1rem; color: var(--shell-text); }
+    .find-group li + li { border-top: 1px solid var(--shell-border); }
+    .find-row:hover, .find-row:focus-visible { background: color-mix(in srgb, #d98262 14%, var(--shell-surface)); outline: none; }
+    .find-row:focus-visible { box-shadow: inset 3px 0 0 #d98262; }
+    .find-text { min-width: 0; overflow-wrap: anywhere; }
+    .find-text b { display: block; font-size: 14.5px; font-weight: 600; }
+    .find-text small { display: block; font-size: 13px; color: var(--find-soft); }
+    .find-none { padding: 0.9rem 1rem; font-size: 13.5px; color: color-mix(in srgb, var(--shell-text) 80%, var(--shell-surface)); }
+    .find-all { display: block; padding: 0.8rem 1rem; border-top: 1px solid var(--shell-border); font-size: 13.5px; font-weight: 700; text-align: center; color: var(--shell-text); }
+    .find-all:hover, .find-all:focus-visible { background: var(--shell-surface-2); outline: none; text-decoration: underline; }
+    .find-page .find-row { padding-inline: 1.25rem; }
+    .find-page :is(.find-group h3, .find-none) { padding-inline: 1.25rem; }
+    .find-page-box { margin-bottom: 1rem; }
+    .find-page-box .find { max-width: none; }
+    .find-page-box input { height: 3rem; font-size: 16px; }
+    .find-page-box .find-key { display: none; }
     .app-theme-toggle {
         display: flex;
         align-items: center;
