@@ -3,7 +3,7 @@
 
     $groups['Workspace'] = [
         ['route' => 'dashboard', 'match' => ['dashboard'], 'label' => 'Dashboard', 'icon' => 'home'],
-        ['route' => 'supplier-calendar', 'match' => ['supplier-calendar'], 'label' => 'Calendar', 'icon' => 'calendar'],
+        ['route' => 'supplier-calendar', 'match' => ['supplier-calendar', 'supplier-calendar.day'], 'label' => 'Calendar', 'icon' => 'calendar'],
     ];
 
     if (auth()->user()->hasAnyRole(['company_admin', 'company_user'])) {

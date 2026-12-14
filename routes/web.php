@@ -32,6 +32,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SupplierAvailabilityController;
 use App\Http\Controllers\SupplierCalendarController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SupplierCalendarDayController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\TravellerController;
@@ -161,6 +162,8 @@ Route::middleware('auth')->group(function () {
         Route::get('quotation-versions/{quotationVersion}', [QuotationVersionController::class, 'show'])->name('quotation-versions.show');
         Route::get('quotation-versions/{quotationVersion}/print', [QuotationVersionController::class, 'print'])->name('quotation-versions.print');
         Route::patch('quotation-versions/{quotationVersion}', [QuotationVersionController::class, 'update'])->name('quotation-versions.update');
+        Route::get('calendar/{date}', SupplierCalendarDayController::class)
+            ->where('date', '\d{4}-\d{2}-\d{2}')->name('supplier-calendar.day');
         Route::post('quotation-versions/{quotationVersion}/share', [QuotationShareController::class, 'store'])->name('quotation-versions.share');
         Route::delete('quotation-versions/{quotationVersion}/share', [QuotationShareController::class, 'destroy'])->name('quotation-versions.unshare');
         Route::post('quotation-versions/{quotationVersion}/send', [QuotationVersionController::class, 'send'])->name('quotation-versions.send');

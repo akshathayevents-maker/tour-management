@@ -53,15 +53,24 @@ class BookingItem extends Model
 
     /**
      * Live services taking place on any day between two dates, both included.
-     * Without an end date a service lasts the one day it starts on.
+     * Cancelling a booking leaves its services as they were, so check both.
      */
     public function scopeOnDates(Builder $query, Carbon $start, Carbon $end): Builder
+    {
+        return $query->betweenDates($start, $end)
+            ->whereHas('booking', fn ($booking) => $booking->where('status', '!=', BookingStatus::Cancelled));
+    }
+
+    /**
+     * Same dates, cancelled bookings included. Without an end date a service
+     * lasts the one day it starts on.
+     */
+    public function scopeBetweenDates(Builder $query, Carbon $start, Carbon $end): Builder
     {
         $from = $start->copy()->startOfDay();
 
         return $query
             ->whereIn('status', BookingItemStatus::activeForConflicts())
-            ->whereHas('booking', fn ($booking) => $booking->where('status', '!=', BookingStatus::Cancelled))
             ->where('start_at', '<=', $end->copy()->endOfDay())
             ->where(fn ($dates) => $dates
                 ->where('end_at', '>=', $from)

@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
+use App\Enums\QuotationLineCategory;
 use App\Enums\SupplierAvailabilityType;
+use App\Enums\SupplierType;
 use App\Models\BookingItem;
-use App\Models\Customer;
 use App\Models\Supplier;
 use App\Models\SupplierAvailability;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class SupplierCalendarController extends Controller
@@ -19,7 +22,7 @@ class SupplierCalendarController extends Controller
         BookingItemStatus::Pending, BookingItemStatus::Requested, BookingItemStatus::Held,
     ];
 
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request): View|RedirectResponse
     {
         $this->authorize('viewAny', Supplier::class);
 
@@ -27,15 +30,17 @@ class SupplierCalendarController extends Controller
         $view = in_array($view, ['month', 'week', 'day', 'agenda'], true) ? $view : 'month';
 
         $anchor = $request->filled('date') ? Carbon::parse($request->string('date')) : now();
+        $keep = SupplierCalendarDayController::kept($request);
+
+        // One day has its own page; older links to the day view still work.
+        if ($view === 'day') {
+            return redirect()->route('supplier-calendar.day', ['date' => $anchor->toDateString(), ...$keep]);
+        }
 
         [$rangeStart, $rangeEnd, $gridStart, $gridEnd] = match ($view) {
             'week' => [
                 $anchor->copy()->startOfWeek(), $anchor->copy()->endOfWeek(),
                 $anchor->copy()->startOfWeek(), $anchor->copy()->endOfWeek(),
-            ],
-            'day' => [
-                $anchor->copy()->startOfDay(), $anchor->copy()->endOfDay(),
-                $anchor->copy()->startOfDay(), $anchor->copy()->endOfDay(),
             ],
             'agenda' => [
                 $anchor->copy()->startOfDay(), $anchor->copy()->addDays(30)->endOfDay(),
@@ -56,26 +61,47 @@ class SupplierCalendarController extends Controller
             : ['confirmed', 'pending', 'unavailable'];
 
         $suppliers = Supplier::query()->where('is_active', true)->orderBy('name')->get();
-        $customers = Customer::query()->orderBy('name')->limit(200)->get();
+
+        $search = is_string($request->input('q')) ? trim($request->input('q')) : '';
+        $supplierMatches = fn ($q) => $q->where(fn ($s) => $s->whereLike('name', "%{$search}%")->orWhereLike('operating_location', "%{$search}%"));
 
         $filters = fn ($q) => $q
             ->when($request->filled('supplier_id'), fn ($qq) => $qq->where('supplier_id', $request->input('supplier_id')))
             ->when($request->filled('category'), fn ($qq) => $qq->where('category', $request->input('category')))
-            ->when($request->filled('customer_id'), fn ($qq) => $qq->whereHas('booking', fn ($b) => $b->where('customer_id', $request->input('customer_id'))))
             ->when($request->filled('booking_status'), fn ($qq) => $qq->whereHas('booking', fn ($b) => $b->where('status', $request->input('booking_status'))))
-            ->when($request->filled('destination'), fn ($qq) => $qq->whereHas('booking.trip', fn ($t) => $t->where('destination', 'like', '%'.$request->string('destination').'%')));
+            ->when($search !== '', fn ($qq) => $qq->where(fn ($any) => $any
+                ->whereHas('booking.customer', fn ($c) => $c->where(fn ($n) => $n->whereLike('name', "%{$search}%")->orWhereLike('phone', "%{$search}%")))
+                ->orWhereHas('booking.trip', fn ($t) => $t->whereLike('destination', "%{$search}%"))
+                ->orWhereHas('supplier', $supplierMatches)));
 
         // Booking items in the visible grid are always loaded (for the
         // KPI strip), regardless of which event-type toggles are on —
         // unchecking one only hides those cards, it shouldn't make the
         // period's own numbers lie.
-        $itemsInGrid = $filters(BookingItem::query()
-            ->whereIn('status', BookingItemStatus::activeForConflicts())
-            ->whereNotNull('start_at')
-            ->where('start_at', '<=', $gridEnd)
-            ->where(fn ($q) => $q->where('end_at', '>=', $gridStart)->orWhereNull('end_at')))
+        // Cancelled bookings only show when someone filters for them.
+        $wantsCancelled = $request->input('booking_status') === BookingStatus::Cancelled->value;
+        $itemsInGrid = $filters($wantsCancelled
+            ? BookingItem::query()->betweenDates($gridStart, $gridEnd)
+            : BookingItem::query()->onDates($gridStart, $gridEnd))
             ->with(['supplier', 'booking.customer', 'booking.trip'])
             ->get();
+
+        // The same filters for supplier notes. A guide's work is sold as an
+        // activity; food, packages and "other" can come from any supplier. A
+        // search that finds a booking also finds its supplier's notes: whoever
+        // looks up that trip must see that the hotel has sold out.
+        $supplierTypes = match ($request->input('category')) {
+            'hotel' => [SupplierType::Hotel],
+            'transport' => [SupplierType::Transport],
+            'activity' => [SupplierType::Activity, SupplierType::Guide],
+            default => null,
+        };
+        $noteFilters = fn ($q) => $q
+            ->when($request->filled('supplier_id'), fn ($qq) => $qq->where('supplier_id', $request->input('supplier_id')))
+            ->when($supplierTypes, fn ($qq) => $qq->whereHas('supplier', fn ($s) => $s->whereIn('type', $supplierTypes)))
+            ->when($search !== '', fn ($qq) => $qq->where(fn ($any) => $any
+                ->whereHas('supplier', $supplierMatches)
+                ->orWhereIn('supplier_id', $itemsInGrid->pluck('supplier_id')->filter()->unique())));
 
         $events = collect();
 
@@ -86,28 +112,7 @@ class SupplierCalendarController extends Controller
                 || (! $isPending && $item->status === BookingItemStatus::Confirmed && in_array('confirmed', $show, true));
         });
 
-        foreach ($visibleItems as $item) {
-            $start = $item->start_at->copy();
-            $end = $item->end_at ?? $item->start_at;
-            $isPending = in_array($item->status, self::PENDING_STATUSES, true);
-
-            $events->push([
-                'id' => 'booking-'.$item->id,
-                'type' => 'booking',
-                'family' => $isPending ? 'pending' : 'confirmed',
-                'start' => $start->copy()->startOfDay(),
-                'end' => $end->copy()->startOfDay(),
-                'title' => $item->booking->customer->name,
-                'subtitle' => ($item->supplier?->name ?? $item->description).' · '.$item->booking->trip->destination,
-                'time_label' => $start->format('d M').($end->isSameDay($start) ? '' : ' – '.$end->format('d M')),
-                'amount' => (float) $item->sell_price,
-                'status' => $item->status->value,
-                'status_label' => $item->status->label(),
-                'booking_status' => $item->booking->status->value,
-                'booking_status_label' => $item->booking->status->label(),
-                'url' => route('bookings.show', $item->booking),
-            ]);
-        }
+        $visibleItems->each(fn ($item) => $events->push($this->bookingEvent($item)));
 
         if (in_array('unavailable', $show, true) || in_array('available', $show, true)) {
             $types = array_values(array_filter([
@@ -119,7 +124,7 @@ class SupplierCalendarController extends Controller
                 ->whereIn('type', $types)
                 ->where('starts_on', '<=', $gridEnd->toDateString())
                 ->where('ends_on', '>=', $gridStart->toDateString())
-                ->when($request->filled('supplier_id'), fn ($q) => $q->where('supplier_id', $request->input('supplier_id')))
+                ->tap($noteFilters)
                 ->with('supplier')
                 ->get();
 
@@ -138,7 +143,8 @@ class SupplierCalendarController extends Controller
                     'status_label' => $a->type->label(),
                     'booking_status' => null,
                     'booking_status_label' => null,
-                    'url' => route('suppliers.show', $a->supplier),
+                    'supplier_id' => $a->supplier_id,
+                    'url' => route('suppliers.show', $a->supplier).'#not-available',
                 ]);
             }
         }
@@ -147,14 +153,21 @@ class SupplierCalendarController extends Controller
         // visible grid) so a multi-day booking or a declared-unavailable
         // range actually renders on every day it covers, not just its
         // first day.
+        //
+        // Not-available notes come first: they matter most to whoever is
+        // about to book, so busy days must not push them out of view.
+        $held = $this->bookingsHeld($events->where('type', 'unavailable')->pluck('supplier_id')->unique(), $gridStart, $gridEnd);
         $eventsByDate = collect();
-        foreach ($events as $event) {
-            $cursor = $event['start']->copy()->max($gridStart);
+        foreach ($events->sortBy(fn ($event) => $event['type'] === 'unavailable' ? 0 : 1) as $event) {
+            // max() can hand back $gridStart itself, so copy before moving it.
+            $cursor = $event['start']->max($gridStart)->copy();
             $last = $event['end']->copy()->min($gridEnd);
 
             while ($cursor->lte($last)) {
                 $key = $cursor->toDateString();
-                $eventsByDate->put($key, $eventsByDate->get($key, collect())->push($event));
+                $eventsByDate->put($key, $eventsByDate->get($key, collect())->push(
+                    $event['type'] === 'unavailable' ? [...$event, 'held' => $held[$event['supplier_id']][$key] ?? null] : $event
+                ));
                 $cursor->addDay();
             }
         }
@@ -167,61 +180,125 @@ class SupplierCalendarController extends Controller
         }
 
         // KPI strip — always unbounded-accurate aggregates scoped to the
-        // visible grid + filters, never a derivative of the show-filtered
-        // $events used for rendering cards.
+        // period named above it + filters, never a derivative of the
+        // show-filtered $events used for rendering cards. A month's grid also
+        // shows days of the months around it; those do not count.
+        $counted = $itemsInGrid->filter(fn ($i) => $i->booking->status !== BookingStatus::Cancelled
+            && $i->start_at->lte($rangeEnd)
+            && ($i->end_at ?? $i->start_at)->gte($rangeStart));
         $activeSupplierCount = Supplier::where('is_active', true)->count();
-        $suppliersWithBookingInGrid = $itemsInGrid->pluck('supplier_id')->filter()->unique()->count();
-        $blockingCountInGrid = SupplierAvailability::query()
-            ->where('type', SupplierAvailabilityType::Unavailable)
-            ->where('starts_on', '<=', $gridEnd->toDateString())
-            ->where('ends_on', '>=', $gridStart->toDateString())
-            ->when($request->filled('supplier_id'), fn ($q) => $q->where('supplier_id', $request->input('supplier_id')))
+        $suppliersWithBooking = $counted->pluck('supplier_id')->filter()->unique()->count();
+        $blockingCount = SupplierAvailability::query()
+            ->notAvailable($rangeStart, $rangeEnd)
+            ->tap($noteFilters)
             ->count();
-        $upcomingCount = $itemsInGrid->filter(fn ($i) => $i->start_at->isAfter(now()) || $i->start_at->isToday())->count();
+        $upcomingCount = $counted->filter(fn ($i) => $i->start_at->isAfter(now()) || $i->start_at->isToday())->count();
 
-        $todaysItems = $itemsInGrid->filter(fn ($i) => now()->between($i->start_at->copy()->startOfDay(), ($i->end_at ?? $i->start_at)->copy()->endOfDay()));
+        // Today's work and blockings are always surfaced, whichever month is
+        // open and whatever the filters and show[] toggles say — an operator checking
+        // "today" should never be told it is clear when it is not.
+        $todaysItems = BookingItem::query()->onDates(today(), today())
+            ->with(['supplier', 'booking.customer', 'booking.trip'])
+            ->orderBy('start_at')
+            ->get();
 
-        // Today's blockings are always surfaced regardless of the show[]
-        // toggles — an operator checking "today" should never have a
-        // supplier unavailability hidden just because they turned off
-        // that event family for the grid.
         $todaysBlockings = SupplierAvailability::query()
             ->where('type', SupplierAvailabilityType::Unavailable)
             ->where('starts_on', '<=', today()->toDateString())
             ->where('ends_on', '>=', today()->toDateString())
-            ->when($request->filled('supplier_id'), fn ($q) => $q->where('supplier_id', $request->input('supplier_id')))
             ->with('supplier')
             ->get();
 
         $kpis = [
-            'confirmed' => $itemsInGrid->filter(fn ($i) => $i->status === BookingItemStatus::Confirmed)->count(),
-            'pending' => $itemsInGrid->filter(fn ($i) => in_array($i->status, self::PENDING_STATUSES, true))->count(),
+            // Bookings, not services: one booking can have several.
+            'confirmed' => $counted->where('status', BookingItemStatus::Confirmed)->unique('booking_id')->count(),
+            'pending' => $counted->filter(fn ($i) => in_array($i->status, self::PENDING_STATUSES, true))->count(),
             'upcoming' => $upcomingCount,
-            'revenue' => $itemsInGrid->sum('sell_price'),
-            'utilization' => $activeSupplierCount > 0 ? round(($suppliersWithBookingInGrid / $activeSupplierCount) * 100) : 0,
-            'blockings' => $blockingCountInGrid,
+            'revenue' => $counted->sum('sell_price'),
+            'utilization' => $activeSupplierCount > 0 ? round(($suppliersWithBooking / $activeSupplierCount) * 100) : 0,
+            'blockings' => $blockingCount,
             'active_suppliers' => $activeSupplierCount,
-            'today_count' => $todaysItems->count(),
+            'today_count' => $todaysItems->unique('booking_id')->count(),
             'today_revenue' => $todaysItems->sum('sell_price'),
         ];
 
         return view('supplier_calendar.index', [
             'view' => $view,
             'anchor' => $anchor,
+            'keep' => $keep,
             'rangeStart' => $rangeStart,
             'rangeEnd' => $rangeEnd,
             'days' => $days,
             'eventsByDate' => $eventsByDate,
             'events' => $events->sortBy(fn ($e) => $e['start']->toDateString())->values(),
             'resultCount' => $events->count(),
-            'todaysEvents' => $eventsByDate->get(now()->toDateString(), collect()),
+            'todaysEvents' => $todaysItems->map(fn ($item) => $this->bookingEvent($item)),
             'todaysBlockings' => $todaysBlockings,
             'suppliers' => $suppliers,
-            'customers' => $customers,
-            'categories' => \App\Enums\QuotationLineCategory::cases(),
+            'filtered' => $search !== '' || $request->anyFilled(['supplier_id', 'category', 'booking_status']),
+            'categories' => QuotationLineCategory::cases(),
             'bookingStatuses' => BookingStatus::cases(),
             'show' => $show,
             'kpis' => $kpis,
         ]);
+    }
+
+    private function bookingEvent(BookingItem $item): array
+    {
+        $start = $item->start_at;
+        $end = $item->end_at ?? $start;
+
+        return [
+            'id' => 'booking-'.$item->id,
+            'type' => 'booking',
+            'family' => in_array($item->status, self::PENDING_STATUSES, true) ? 'pending' : 'confirmed',
+            'start' => $start->copy()->startOfDay(),
+            'end' => $end->copy()->startOfDay(),
+            'title' => $item->booking->customer->name,
+            'subtitle' => ($item->supplier?->name ?? $item->description).' · '.$item->booking->trip->destination,
+            'time_label' => $start->format('d M').($end->isSameDay($start) ? '' : ' – '.$end->format('d M')),
+            'amount' => (float) $item->sell_price,
+            'status' => $item->status->value,
+            'status_label' => $item->status->label(),
+            'booking_status' => $item->booking->status->value,
+            'booking_status_label' => $item->booking->status->label(),
+            'url' => route('bookings.show', $item->booking),
+        ];
+    }
+
+    /**
+     * Our own bookings with suppliers that are marked not available, per day.
+     * "Sold out" only stops new bookings, so the calendar says what we already
+     * have there. Ignores the page's filters: a customer filter must not make
+     * the other bookings look gone.
+     *
+     * @param  Collection<int, int>  $supplierIds
+     * @return array<int, array<string, array{total: int, unconfirmed: int}>> by supplier id, then date
+     */
+    private function bookingsHeld(Collection $supplierIds, Carbon $from, Carbon $to): array
+    {
+        if ($supplierIds->isEmpty()) {
+            return [];
+        }
+
+        $confirmed = [];
+        $items = BookingItem::query()->onDates($from, $to)->whereIn('supplier_id', $supplierIds)
+            ->get(['booking_id', 'supplier_id', 'start_at', 'end_at', 'status']);
+
+        foreach ($items as $item) {
+            $day = $item->start_at->copy()->startOfDay()->max($from)->copy();
+            $last = ($item->end_at ?? $item->start_at)->copy()->min($to);
+
+            for (; $day->lte($last); $day->addDay()) {
+                $slot = &$confirmed[$item->supplier_id][$day->toDateString()][$item->booking_id];
+                $slot = ($slot ?? true) && $item->status === BookingItemStatus::Confirmed;
+                unset($slot);
+            }
+        }
+
+        return array_map(fn ($days) => array_map(fn ($bookings) => [
+            'total' => count($bookings),
+            'unconfirmed' => count(array_filter($bookings, fn ($isConfirmed) => ! $isConfirmed)),
+        ], $days), $confirmed);
     }
 }
