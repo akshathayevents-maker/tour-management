@@ -14,7 +14,7 @@
         </label>
         <p class="fm-note">Numbers without a country code use +{{ config('services.whatsapp.dial_code') }}.</p>
         <label class="bk-label">Message
-            <textarea name="message" rows="4" required maxlength="1000" class="bk-input share-message">{{ old('message', $message) }}</textarea>
+            <textarea name="message" rows="6" required maxlength="1000" class="bk-input share-message">{{ old('message', $message) }}</textarea>
         </label>
         <p class="fm-note">The {{ $what }} link is added below your message.</p>
         <button type="submit" class="bk-btn is-main share-send" @disabled($disabled)>{{ $button }}</button>

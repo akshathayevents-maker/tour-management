@@ -31,6 +31,7 @@ class TripController extends Controller
         // Shared by each count and by the filter that count links to.
         $readiness = [
             'missing_itinerary' => fn ($query) => $query->where('status', TripStatus::Ready)->doesntHave('itinerary'),
+            'customer_answered' => fn ($query) => $query->whereHas('quotation.versions', fn ($versions) => $versions->waitingForTeam()),
             'departing_soon' => fn ($query) => $query
                 ->whereIn('status', [TripStatus::Planning, TripStatus::Ready])
                 ->whereDate('start_date', '>=', $today)
@@ -106,6 +107,7 @@ class TripController extends Controller
             'activeTrips' => $activeTrips,
             'departingSoonCount' => $departingSoonCount,
             'missingItineraryCount' => $missingItineraryCount,
+            'answeredCount' => Trip::query()->tap($readiness['customer_answered'])->count(),
             'overdueFollowUpCount' => $overdueFollowUpCount,
             'attentionItems' => $attentionItems,
             'attentionTotal' => $attentionTotal,

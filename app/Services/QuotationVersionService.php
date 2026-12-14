@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Enums\QuotationVersionStatus;
 use App\Models\Quotation;
 use App\Models\QuotationVersion;
+use App\Models\Scopes\CompanyScope;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -143,7 +145,9 @@ class QuotationVersionService
             // InvoiceService uses for its numbering race: closes the gap
             // where two concurrent accept() calls could otherwise both
             // observe "no accepted version yet" under READ COMMITTED.
-            $previousAccepted = QuotationVersion::query()
+            // Not limited to the reader's company: a customer's link also
+            // opens for someone signed in to another one.
+            $previousAccepted = QuotationVersion::withoutGlobalScope(CompanyScope::class)
                 ->where('quotation_id', $version->quotation_id)
                 ->where('status', QuotationVersionStatus::Accepted)
                 ->lockForUpdate()
@@ -157,6 +161,68 @@ class QuotationVersionService
 
             return $previousAccepted;
         });
+    }
+
+    /**
+     * The customer accepts on their own link. False when it is no longer open
+     * to them, e.g. it expired or staff decided it while they were reading.
+     */
+    public function acceptByCustomer(QuotationVersion $version): bool
+    {
+        return $this->answerByCustomer($version, function (QuotationVersion $version) {
+            $previous = $this->accept($version);
+            $version->forceFill(['customer_accepted_at' => now()])->save();
+
+            $this->logCustomer($version, "Quotation V{$version->version_number} accepted online.");
+
+            if ($previous) {
+                $previous->setRelation('quotation', $version->quotation);
+                $this->logCustomer($previous, "Quotation V{$previous->version_number} superseded by V{$version->version_number}.");
+            }
+        });
+    }
+
+    /** Asking again replaces the earlier text; the activity keeps every one. */
+    public function changeAskedByCustomer(QuotationVersion $version, string $text): bool
+    {
+        return $this->answerByCustomer($version, function (QuotationVersion $version) use ($text) {
+            $version->forceFill(['change_request' => $text, 'change_requested_at' => now()])->save();
+
+            $this->logCustomer($version, "Change to quotation V{$version->version_number} asked for online: {$text}");
+        });
+    }
+
+    private function answerByCustomer(QuotationVersion $version, Closure $answer): bool
+    {
+        return DB::transaction(function () use ($version, $answer) {
+            // Every version of the quotation, so an answer and a new offer or
+            // a second tap cannot cross.
+            $versions = QuotationVersion::withoutGlobalScope(CompanyScope::class)
+                ->where('quotation_id', $version->quotation_id)
+                ->orderByDesc('version_number')
+                ->lockForUpdate()
+                ->get();
+
+            $fresh = $versions->find($version->id);
+            $fresh->setRelation('quotation', $version->quotation->setRelation('versions', $versions));
+
+            if (! $fresh->isOpenForAnswer()) {
+                return false;
+            }
+
+            $answer($fresh);
+
+            return true;
+        });
+    }
+
+    /** Named as the customer, even when someone is signed in on this device. */
+    private function logCustomer(QuotationVersion $version, string $event): void
+    {
+        $trip = $version->quotation->trip;
+
+        activity()->performedOn($version)->causedBy($trip->customer)->log($event);
+        activity()->performedOn($trip)->causedBy($trip->customer)->log($event);
     }
 
     public function reject(QuotationVersion $version): void

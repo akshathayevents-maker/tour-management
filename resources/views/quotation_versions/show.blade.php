@@ -26,6 +26,9 @@
     $valid = $quotationVersion->valid_until;
     $daysLeft = $valid ? (int) today()->diffInDays($valid->copy()->startOfDay(), false) : null;
     $followUpPanel = ['subjectType' => 'trip', 'subjectId' => $trip->id, 'hideSubject' => true, 'placeholder' => 'e.g. Call them for an answer'];
+    // A new draft is written to answer what they asked about the version before it.
+    $asked = $isDraft ? $versions->first(fn ($v) => ! $v->isEditable()) : $quotationVersion;
+    $asked = $asked?->change_request && (! $isDraft || $asked->isChangeWanted()) ? $asked : null;
     $stillOpen = $isDraft || $quotationVersion->status === Stage::Sent;
 @endphp
 
@@ -74,6 +77,16 @@
     <x-dash.journey :journey="$journey">
         @if ($waiting)
             <div class="journey-answers">
+                @if ($quotationVersion->isChangeWanted())
+                    @if ($journey['next']['post'])
+                        <form method="POST" action="{{ $journey['next']['url'] }}">
+                            @csrf
+                            <button type="submit" class="bk-btn is-main">{{ $journey['next']['label'] }}</button>
+                        </form>
+                    @else
+                        <a href="{{ $journey['next']['url'] }}" class="bk-btn is-main">{{ $journey['next']['label'] }}</a>
+                    @endif
+                @endif
                 <form method="POST" action="{{ route('quotation-versions.accept', $quotationVersion) }}"
                       onsubmit="return confirm(@js("Mark {$name} as accepted?".($accepted ? " It replaces V{$accepted->version_number}, which they accepted before." : '')));">
                     @csrf
@@ -87,6 +100,14 @@
             </div>
         @endif
     </x-dash.journey>
+
+    @if ($asked)
+        <section class="dash-panel is-action asked" aria-labelledby="asked-title">
+            <x-dash.panel-head id="asked-title" icon="action" :title="'Change asked for'.($isDraft ? ' on V'.$asked->version_number : '')"
+                :sub="'Sent by the customer on '.$asked->change_requested_at->format('j M Y')" />
+            <div class="fm-body"><p class="asked-words">{{ $asked->change_request }}</p></div>
+        </section>
+    @endif
 
     <dl class="cust-stats">
         <div class="{{ $over > 0 ? 'hue-red' : 'hue-green' }}">

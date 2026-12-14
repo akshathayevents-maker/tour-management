@@ -117,7 +117,7 @@ class TripJourneyService
 
             return match (true) {
                 $booking === null && $trip->bookings->isNotEmpty() => $this->say('The booking was cancelled', 'If they still want to go, book again with these prices.', 'Book again', route('quotation-versions.booking.store', $version), true),
-                $booking === null => $this->say('They said yes', 'Turn this quotation into a booking. The items are copied over.', 'Create booking', route('quotation-versions.booking.store', $version), true),
+                $booking === null => $this->say('They said yes', ($version->customer_accepted_at ? 'Accepted online on '.$version->customer_accepted_at->format('j M Y').'. ' : '').'Turn this quotation into a booking. The items are copied over.', 'Create booking', route('quotation-versions.booking.store', $version), true),
                 $booking->accepted_quotation_version_id === $version->id => $this->say('Booked', "Booking #{$booking->id} was made from this quotation.", 'Open booking', route('bookings.show', $booking)),
                 default => $this->say('This trip is already booked', "Booking #{$booking->id} was not made from {$name}. Check that its services and prices still match.", 'Open booking', route('bookings.show', $booking)),
             };
@@ -125,6 +125,7 @@ class TripJourneyService
 
         return match (true) {
             $version->isExpired() => $this->say("{$name} has expired", 'It can no longer be accepted. Ask if they are still interested, then send a new version.', ...$revise),
+            $version->isChangeWanted() => $this->say('They asked for a change', 'Read what they want below, then send a new version.', ...$revise),
             $version->status === QuotationVersionStatus::Sent => $this->say('Waiting for their answer', ($version->sent_at ? 'Sent '.$version->sent_at->format('j M Y').'. ' : '').'Call them, then record what they said.'),
             default => $this->say("They said no to {$name}", 'Change the plan or the price and send a new version.', ...$revise),
         };
@@ -238,6 +239,7 @@ class TripJourneyService
                 route('quotation-versions.booking.store', $trip->quotation->acceptedVersion()), true),
             $version->status === QuotationVersionStatus::Draft => $say("Send quotation {$name}", $version->lineItems->isEmpty() ? 'It has no prices yet.' : 'It is ready to check and send.', 'Open quotation', $url),
             $version->isExpired() => $say("Quotation {$name} has expired", 'Ask if they are still interested, then make a new version.', 'Open quotation', $url),
+            $version->isChangeWanted() => $say('They asked for a change', "Read what they want on quotation {$name}, then send a new version.", 'Open quotation', $url),
             $version->status === QuotationVersionStatus::Sent => $say('Waiting for their answer', "Quotation {$name} was sent".($version->sent_at ? ' on '.$version->sent_at->format('j M Y') : '').'. Call them, then mark it accepted or rejected.', 'Open quotation', $url),
             default => $say("They said no to {$name}", 'Change the plan or price and send a new version.', 'Open quotation', $url),
         };

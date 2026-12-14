@@ -2,7 +2,7 @@
      date it bites. Counts and amounts are true totals; rows are capped per
      category. Filter pills are enhanced in app.js and harmless without it. --}}
 @php
-    $tags = ['collect' => 'Collect', 'pay' => 'Pay', 'confirm' => 'Confirm', 'follow' => 'Follow up', 'prepare' => 'Prepare'];
+    $tags = ['answer' => 'Answer', 'collect' => 'Collect', 'pay' => 'Pay', 'confirm' => 'Confirm', 'follow' => 'Follow up', 'prepare' => 'Prepare'];
     $open = collect($actionDesk['categories'])->filter(fn ($c) => $c['count'] > 0);
     $clear = collect($actionDesk['categories'])->filter(fn ($c) => $c['count'] === 0);
 @endphp

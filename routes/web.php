@@ -41,9 +41,15 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
 
-// Customer's read-only quotation. No login: the long random token is the key.
+// Customer's quotation. No login: the long random token is the key.
 Route::get('q/{token}', [QuotationShareController::class, 'show'])
     ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('quotations.public');
+
+// Their answer. Counted apart from page views, which share one limit per address.
+Route::middleware('throttle:10,1,quotation-answer')->where(['token' => '[A-Za-z0-9]{40}'])->group(function () {
+    Route::post('q/{token}/accept', [QuotationShareController::class, 'accept'])->name('quotations.public.accept');
+    Route::post('q/{token}/change', [QuotationShareController::class, 'askForChange'])->name('quotations.public.change');
+});
 
 // Customer's service vouchers, on the same terms.
 Route::get('v/{token}', [VoucherController::class, 'show'])

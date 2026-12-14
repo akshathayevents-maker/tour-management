@@ -50,7 +50,9 @@
                     <x-status-badge :color="$version->isExpired() ? 'red' : $version->status->badgeColor()" :label="$version->isExpired() ? 'Expired' : $version->status->label()" />
                     <b class="bk-amount">{{ number_format($version->totalSellPrice(), 2) }}</b>
                     <span class="price-note">{{ $version->sent_at ? 'Sent '.$version->sent_at->format('j M Y') : 'Made '.$version->created_at->format('j M Y').', not sent' }}</span>
-                    @if ($version->valid_until && $version->status === \App\Enums\QuotationVersionStatus::Sent)
+                    @if ($version->isChangeWanted())
+                        <span class="price-due is-open">Change asked for</span>
+                    @elseif ($version->valid_until && $version->status === \App\Enums\QuotationVersionStatus::Sent)
                         <span class="price-due {{ $version->isExpired() ? 'is-open' : '' }}">Valid until {{ $version->valid_until->format('j M') }}</span>
                     @endif
                 </a>

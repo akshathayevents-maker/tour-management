@@ -16,6 +16,7 @@ use App\Models\Trip;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Read model behind the dashboard's action desk, departures board and
@@ -40,6 +41,8 @@ class DashboardOperationsService
         $billable = fn (Builder $q) => $q->billable()->ownedBy($ownerId);
         $mine = $ownerId ? ['owner' => $ownerId] : [];
 
+        $answers = QuotationVersion::query()->waitingForTeam()
+            ->whereHas('quotation.trip', fn (Builder $q) => $q->ownedBy($ownerId));
         $balances = Booking::query()->tap($billable)->withBalanceDue();
         $payables = BookingItem::query()->withPayableDue()
             ->whereHas('booking', $billable);
@@ -53,6 +56,24 @@ class DashboardOperationsService
                 ->doesntHave('itinerary'));
 
         $categories = [
+            'answer' => [
+                'label' => 'Customer answers',
+                'clear' => 'No customer answers waiting',
+                'count' => (clone $answers)->count(),
+                'amount' => null,
+                'more' => ['answer', route('trips.index', ['readiness' => 'customer_answered', ...$mine])],
+                'rows' => $answers->with(['lineItems', 'quotation.trip.customer'])
+                    ->orderByRaw('coalesce(customer_accepted_at, change_requested_at)')
+                    ->limit(self::ROWS_PER_CATEGORY)->get()->map(fn (QuotationVersion $v) => [
+                        'title' => ($v->quotation->trip->customer?->name ?? 'Customer').($v->isChangeWanted() ? ' wants a change' : ' accepted, create the booking'),
+                        'context' => $v->quotation->trip->destination.' · '.($v->isChangeWanted() ? Str::limit(Str::squish($v->change_request), 90) : "Quotation V{$v->version_number}"),
+                        'amount' => $v->totalSellPrice(),
+                        'at' => $v->customer_accepted_at ?? $v->change_requested_at,
+                        'basis' => 'Answered',
+                        'past' => 'Answered',
+                        'url' => route('quotation-versions.show', $v),
+                    ]),
+            ],
             'collect' => [
                 'label' => 'Customer balances',
                 'clear' => 'Nothing to collect',

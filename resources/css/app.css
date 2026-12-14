@@ -509,6 +509,7 @@
         color: color-mix(in srgb, var(--tag) 85%, var(--dash-text));
         background: color-mix(in srgb, var(--tag) 14%, var(--dash-surface));
     }
+    .desk-tag.is-answer { --tag: #b03a6b; }
     .desk-tag.is-collect { --tag: #0f7a59; }
     .desk-tag.is-pay { --tag: #b8482c; }
     .desk-tag.is-confirm { --tag: #2f5fb3; }
@@ -1220,6 +1221,7 @@
     .lead-ask { padding: 0.4rem 1.25rem; font-size: 14px; color: var(--dash-text); }
     .lead-ask li { padding: 0.55rem 0; }
     .lead-ask li + li { border-top: 1px solid var(--dash-border); }
+    .asked-words { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.6; color: var(--dash-text); }
     .journey-answers { display: flex; flex-wrap: wrap; gap: 0.6rem; }
     .dash .dash-known { margin-bottom: 1rem; }
     /* Quotation items: what is included and what it costs. */
@@ -1446,9 +1448,22 @@
     .qp-foot p { flex-basis: 100%; font-size: 13.5px; color: #5d687c; }
     .qp-btn { display: inline-flex; flex: 1 1 12rem; align-items: center; justify-content: center; min-height: 3rem; padding: 0 1rem; border: 1px solid #172342; border-radius: 10px; font-weight: 700; cursor: pointer; }
     .qp-btn.is-main { border-color: #0f7a59; background: #0f7a59; color: #fff; }
+    .qp .qp-answer { display: grid; gap: 0.7rem; margin-top: 0.75rem; scroll-margin-top: 1rem; }
+    .qp-choice > summary { list-style: none; width: 100%; }
+    .qp-choice > summary::-webkit-details-marker { display: none; }
+    .qp-choice[open] > summary { border-color: #cfc8b8; background: #f6f3ec; color: #172342; }
+    .qp-choice form { display: grid; gap: 0.7rem; margin-top: 0.6rem; padding: 1rem; border: 1px solid #cfc8b8; border-radius: 10px; line-height: 1.5; }
+    .qp-choice form > * { min-width: 0; overflow-wrap: anywhere; }
+    .qp-choice label { font-weight: 600; }
+    .qp-choice textarea { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid #8a93a3; border-radius: 8px; background: #fff; color: #172342; font-size: 16px; line-height: 1.5; }
+    .qp-choice textarea:focus-visible { outline: 3px solid #d98262; outline-offset: 1px; }
+    .qp-error { color: #a52c16; font-weight: 600; }
+    .qp-asked { padding: 0.8rem 1rem; border-radius: 10px; background: #e6edf9; color: #1d3a70; line-height: 1.5; }
+    .qp-words { margin-top: 0.35rem; font-weight: 400; white-space: pre-line; overflow-wrap: anywhere; }
+    .qp-hint { font-size: 14px; color: #5d687c; }
     .qp-btn:focus-visible { outline: 3px solid #d98262; outline-offset: 2px; }
     @media (min-width: 640px) { .qp-page { margin: 2rem auto; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(23, 35, 66, .15); } }
-    @media print { .qp { background: #fff; } .vc-page { font-size: 13px; } .qp-page { margin: 0; max-width: none; box-shadow: none; border-radius: 0; } .qp-btn { display: none; } .qp-head { background: none; color: #172342; border-bottom: 2px solid #172342; } .qp-company { color: #172342; } .qp-items li { break-inside: avoid; } }
+    @media print { .qp { background: #fff; } .vc-page { font-size: 13px; } .qp-page { margin: 0; max-width: none; box-shadow: none; border-radius: 0; } .qp-btn, .qp-answer { display: none !important; } .qp-head { background: none; color: #172342; border-bottom: 2px solid #172342; } .qp-company { color: #172342; } .qp-items li { break-inside: avoid; } }
 
     /* ---------- New and edit pages (leads, customers, enquiries, trips, bookings,
        suppliers) ----------

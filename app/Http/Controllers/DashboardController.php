@@ -9,9 +9,9 @@ use App\Models\FollowUp;
 use App\Models\Lead;
 use App\Models\User;
 use App\Services\DashboardOperationsService;
+use App\Support\CompanyActivity;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Spatie\Activitylog\Models\Activity;
 
 class DashboardController extends Controller
 {
@@ -89,14 +89,7 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        // Real activity-log feed scoped by causer (every log() call in this
-        // app is causedBy() the acting user, and users belong to one
-        // company) — avoids a per-subject-type join across the polymorphic
-        // `subject` relation since activity_log itself has no company_id.
-        $companyUserIds = User::query()->where('company_id', $user->company_id)->pluck('id');
-        $recentActivityQuery = Activity::query()
-            ->where('causer_type', User::class)
-            ->whereIn('causer_id', $companyUserIds);
+        $recentActivityQuery = CompanyActivity::query($user->company_id);
         $totalActivityCount = (clone $recentActivityQuery)->count();
         $recentActivity = $recentActivityQuery->with('causer')->latest()->limit(8)->get();
         $activityByDay = $operations->activityByDay($recentActivity);

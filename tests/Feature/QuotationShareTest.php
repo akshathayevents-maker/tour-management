@@ -124,7 +124,7 @@ class QuotationShareTest extends TestCase
         auth()->logout();
 
         $this->publicPage($version)->assertOk()
-            ->assertSee(['Blue Sail Travels', 'Munnar', 'Meera', 'Lake resort', '12,500.00', 'Reply on WhatsApp'])
+            ->assertSee(['Blue Sail Travels', 'Munnar', 'Meera', 'Lake resort', '12,500.00', 'Ask a question on WhatsApp'])
             ->assertDontSee(['8,321', '8321', '9845012345', 'meera.private@example.test'])
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertHeader('Referrer-Policy', 'no-referrer');

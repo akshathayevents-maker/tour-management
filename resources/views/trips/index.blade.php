@@ -88,6 +88,7 @@
                 <label class="bk-label">Show
                     <select name="readiness" class="bk-input" onchange="this.form.submit()">
                         <option value="">Every trip</option>
+                        <option value="customer_answered" @selected(request('readiness') === 'customer_answered')>Customer answered ({{ $answeredCount }})</option>
                         <option value="departing_soon" @selected(request('readiness') === 'departing_soon')>Leaving in 7 days ({{ $departingSoonCount }})</option>
                         <option value="missing_itinerary" @selected(request('readiness') === 'missing_itinerary')>No itinerary ({{ $missingItineraryCount }})</option>
                     </select>

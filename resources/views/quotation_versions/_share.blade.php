@@ -7,6 +7,9 @@
     $link = $quotationVersion->share_token ? route('quotations.public', $quotationVersion->share_token) : null;
     $message = "Hello {$trip->customer->name}, here is your quotation for {$trip->destination} from {$quotationVersion->quotation->company->name}."
         .($quotationVersion->valid_until ? " It is valid until {$quotationVersion->valid_until->format('j M Y')}." : '');
+    if ($quotationVersion->status !== Stage::Accepted) {
+        $message .= ' Open the link to accept it or ask for a change.';
+    }
     $hasItems = $quotationVersion->lineItems->isNotEmpty();
 @endphp
 

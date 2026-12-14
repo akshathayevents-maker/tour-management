@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
+use App\Support\CompanyActivity;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Spatie\Activitylog\Models\Activity;
 
 class ActivityLogController extends Controller
 {
@@ -13,11 +12,7 @@ class ActivityLogController extends Controller
     {
         $user = $request->user();
 
-        $companyUserIds = User::query()->where('company_id', $user->company_id)->pluck('id');
-
-        $activity = Activity::query()
-            ->where('causer_type', User::class)
-            ->whereIn('causer_id', $companyUserIds)
+        $activity = CompanyActivity::query($user->company_id)
             ->with('causer')
             ->latest()
             ->paginate(30);
