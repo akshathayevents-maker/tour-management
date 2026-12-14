@@ -189,7 +189,7 @@ class BookingController extends Controller
         $this->authorize('view', $booking);
 
         $booking->load([
-            'customer', 'trip.travellers', 'owner',
+            'customer', 'trip.travellers', 'trip.itinerary.days.items', 'owner',
             'acceptedQuotationVersion.lineItems',
             'items.supplier', 'items.supplierPayments',
             'checklistItems.doneBy',

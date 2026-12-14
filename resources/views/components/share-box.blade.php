@@ -2,6 +2,8 @@
      Leave `action` out when there is nothing to send but a link still exists. --}}
 @props(['action' => null, 'customer', 'message', 'button' => 'Open WhatsApp', 'disabled' => false, 'what', 'link' => null, 'unshare'])
 @php
+    // Two of these can be on one page: only the one that failed gets its text back.
+    $typed = fn (string $field, ?string $default) => old('share_what') === $what ? old($field, $default) : $default;
     $host = request()->getHost();
     $isLocal = in_array($host, ['localhost', '127.0.0.1', '::1'], true) || str_ends_with($host, '.test');
 @endphp
@@ -9,12 +11,13 @@
 @if ($action)
     <form method="POST" action="{{ $action }}" target="_blank" data-no-busy data-share-form class="share-form">
         @csrf
+        <input type="hidden" name="share_what" value="{{ $what }}">
         <label class="bk-label">Customer's WhatsApp number
-            <input name="phone" type="tel" inputmode="tel" required maxlength="30" value="{{ old('phone', $customer->whatsapp ?: $customer->phone) }}" class="bk-input">
+            <input name="phone" type="tel" inputmode="tel" required maxlength="30" value="{{ $typed('phone', $customer->whatsapp ?: $customer->phone) }}" class="bk-input">
         </label>
         <p class="fm-note">Numbers without a country code use +{{ config('services.whatsapp.dial_code') }}.</p>
         <label class="bk-label">Message
-            <textarea name="message" rows="6" required maxlength="1000" class="bk-input share-message">{{ old('message', $message) }}</textarea>
+            <textarea name="message" rows="6" required maxlength="1000" class="bk-input share-message">{{ $typed('message', $message) }}</textarea>
         </label>
         <p class="fm-note">The {{ $what }} link is added below your message.</p>
         <button type="submit" class="bk-btn is-main share-send" @disabled($disabled)>{{ $button }}</button>

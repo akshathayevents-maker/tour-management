@@ -1397,6 +1397,34 @@
     .trav-names { display: grid; gap: 0.6rem; justify-items: start; }
     .trav-names .bk-label { width: 100%; }
     .bk .trav-names textarea { height: auto; padding-block: 0.6rem; line-height: 1.45; }
+    .tp-links { display: flex; flex-wrap: wrap; gap: 0.6rem; padding: 1rem 1.5rem 0; }
+    .tp-links a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid #172342; border-radius: 10px; font-weight: 700; }
+    .tp-links a:focus-visible { outline: 3px solid #d98262; outline-offset: 2px; }
+    .qp .tp-part { scroll-margin-top: 1rem; padding-top: 1.75rem; }
+    .tp-day { padding: 0.9rem 0; border-bottom: 1px solid #e7e2d6; break-inside: avoid; }
+    .tp-day h3 { font-weight: 700; }
+    .tp-day h3 span { font-weight: 400; color: #5d687c; }
+    .tp-text { margin-top: 0.25rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+    .tp-day li { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 0.75rem; margin-top: 0.55rem; line-height: 1.45; }
+    .tp-day li time { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tp-day li > div { grid-column: 2; overflow-wrap: anywhere; }
+    .tp-day.is-timeless li { grid-template-columns: minmax(0, 1fr); }
+    .tp-day.is-timeless li > div { grid-column: 1; }
+    .tp-small { font-size: 13.5px; color: #5d687c; white-space: pre-line; }
+    .qp .tp-vouchers { padding-right: 0; padding-left: 0; }
+    .tp-vouchers > :is(h2, .tp-small, .tp-wait) { margin-inline: 1.5rem; }
+    .tp-wait { margin-top: 1rem; padding: 0.8rem 1rem; border-radius: 10px; background: #fdf3dc; color: #5c430c; line-height: 1.5; }
+    .tp-wait b { display: block; }
+    .tp-sums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.8rem; }
+    .tp-sums > div { padding: 0.8rem 0.9rem; border: 1px solid #cfc8b8; border-radius: 10px; }
+    .tp-sums dt { font-size: 13px; color: #5d687c; }
+    .tp-sums dd { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .tp-sums .is-due { border-color: #c98a1b; background: #fdf3dc; }
+    .tp-sums .is-ok { border-color: #0f7a59; background: #def2ea; }
+    .qp h3.tp-sub { margin-top: 1.1rem; font-weight: 700; }
+    .qp-items .is-late { color: #a52c16; }
+    @media (max-width: 480px) { .tp-sums { grid-template-columns: minmax(0, 1fr); } .tp-sums > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; } }
+    @media print { .tp-links { display: none; } .tp-part h2, .tp-sub, .tp-vouchers > .tp-small { break-after: avoid; } }
     .voucher-checks { margin-bottom: 1rem; padding: 0.7rem 0.9rem; border-radius: 8px; background: color-mix(in srgb, #d9a441 20%, var(--dash-surface)); font-size: 13px; line-height: 1.55; color: var(--dash-text); }
     .voucher-checks p { font-weight: 700; }
     .voucher-checks ul { padding-left: 1.1rem; list-style: disc; }

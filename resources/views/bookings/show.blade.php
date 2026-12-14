@@ -388,6 +388,7 @@
                     </form>
                 </section>
 
+                @include('trip_page._panel')
                 @include('vouchers._panel')
 
                 {{-- ============ Invoices ============ --}}

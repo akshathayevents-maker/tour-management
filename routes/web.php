@@ -37,6 +37,7 @@ use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\TravellerController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\TripCopyController;
+use App\Http\Controllers\TripPageController;
 use App\Http\Controllers\VoucherController;
 use App\Services\OwnershipService;
 use Illuminate\Support\Facades\Route;
@@ -52,6 +53,10 @@ Route::middleware('throttle:10,1,quotation-answer')->where(['token' => '[A-Za-z0
     Route::post('q/{token}/accept', [QuotationShareController::class, 'accept'])->name('quotations.public.accept');
     Route::post('q/{token}/change', [QuotationShareController::class, 'askForChange'])->name('quotations.public.change');
 });
+
+// Customer's page for a booked trip, on the same terms.
+Route::get('t/{token}', [TripPageController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('trip-page.public');
 
 // Customer's service vouchers, on the same terms.
 Route::get('v/{token}', [VoucherController::class, 'show'])
@@ -185,6 +190,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('booking-checklist-items/{bookingChecklistItem}/complete', [BookingChecklistItemController::class, 'complete'])->name('booking-checklist-items.complete');
 
         Route::get('bookings/{booking}/vouchers', [VoucherController::class, 'print'])->name('vouchers.print');
+        Route::get('bookings/{booking}/trip-page', [TripPageController::class, 'preview'])->name('trip-page.preview');
+        Route::post('bookings/{booking}/trip-page/share', [TripPageController::class, 'store'])->name('trip-page.share');
+        Route::delete('bookings/{booking}/trip-page/share', [TripPageController::class, 'destroy'])->name('trip-page.unshare');
         Route::post('bookings/{booking}/vouchers/share', [VoucherController::class, 'store'])->name('vouchers.share');
         Route::delete('bookings/{booking}/vouchers/share', [VoucherController::class, 'destroy'])->name('vouchers.unshare');
 
