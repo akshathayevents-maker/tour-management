@@ -1499,6 +1499,12 @@
     .fm-error { margin-top: 0.35rem; font-size: 13px; font-weight: 600; color: var(--dash-late); }
     .fm-sub { font-size: 13px; color: var(--dash-muted); }
     .fm-note { margin-top: 0.45rem; font-size: 13px; color: var(--dash-muted); }
+    .copy-part { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--dash-border); }
+    .copy-list { max-height: 14rem; margin-top: 0.6rem; padding: 0 0.9rem; overflow-y: auto; border: 1px solid var(--dash-border); border-radius: 10px; font-size: 13.5px; }
+    .copy-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; }
+    .copy-list li + li { border-top: 1px solid var(--dash-border); }
+    .copy-list span { min-width: 0; overflow-wrap: anywhere; }
+    .copy-list b { flex-shrink: 0; font-variant-numeric: tabular-nums; }
     .fm-dates .fm-note { font-weight: 600; color: var(--dash-text); }
     .fm-warn { margin-top: 0.5rem; padding: 0.55rem 0.8rem; border-radius: 8px; font-size: 13px; line-height: 1.6; color: var(--dash-text); background: color-mix(in srgb, #d9a441 20%, var(--dash-surface)); }
     .fm-warn a { font-weight: 600; text-decoration: underline; }

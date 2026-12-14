@@ -87,6 +87,7 @@
             @if ($days->isNotEmpty()) <a href="{{ route('trips.itinerary.print', $trip) }}" target="_blank" class="bk-hero-btn">Print day plan</a> @endif
             @if ($supplierCheck) <a href="{{ $supplierCheck }}" class="bk-hero-btn">Check suppliers</a> @endif
             @if ($whatsApp) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn">WhatsApp</a> @endif
+            <a href="{{ route('trips.copy.create', $trip) }}" class="bk-hero-btn">Copy this trip</a>
             <a href="{{ route('trips.edit', $trip) }}" class="bk-hero-btn">Edit trip</a>
         </div>
         @if ($trip->enquiry?->notes) <p class="cust-note"><b>They asked</b> {{ $trip->enquiry->notes }}</p> @endif

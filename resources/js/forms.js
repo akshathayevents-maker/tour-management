@@ -82,7 +82,7 @@ function setUpForm(form) {
         const end = box.querySelector('[name="end_date"]');
         const note = box.querySelector('[data-fm-dates-note]');
         const chips = [...box.querySelectorAll('[data-fm-nights]')];
-        let nights = start.value && end.value ? nightsBetween(start.value, end.value) : null;
+        let nights = start.value && end.value ? nightsBetween(start.value, end.value) : Number(box.dataset.nights) || null;
 
         const describe = () => {
             const ready = start.value && end.value;

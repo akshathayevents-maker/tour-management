@@ -35,6 +35,7 @@ use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\TravellerController;
 use App\Http\Controllers\TripController;
+use App\Http\Controllers\TripCopyController;
 use App\Http\Controllers\VoucherController;
 use App\Services\OwnershipService;
 use Illuminate\Support\Facades\Route;
@@ -110,6 +111,8 @@ Route::middleware('auth')->group(function () {
             ->whereIn('type', array_keys(OwnershipService::TYPES))->whereNumber('id')->name('owners.update');
 
         Route::resource('trips', TripController::class)->except(['destroy']);
+        Route::get('trips/{trip}/copy', [TripCopyController::class, 'create'])->name('trips.copy.create');
+        Route::post('trips/{trip}/copy', [TripCopyController::class, 'store'])->name('trips.copy.store');
         Route::post('trips/{trip}/travellers', [TravellerController::class, 'store'])->name('travellers.store');
         Route::post('trips/{trip}/travellers/copy', [TravellerController::class, 'copy'])->name('travellers.copy');
         Route::patch('travellers/{traveller}', [TravellerController::class, 'update'])->name('travellers.update');
