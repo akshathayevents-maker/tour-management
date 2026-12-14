@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Receipt · {{ $customerPayment->booking->trip->destination }} · {{ config('app.name') }}</title>
+    <title>Receipt · {{ $customerPayment->booking->trip->destination }} · {{ $customerPayment->booking->company->name }}</title>
     @vite(['resources/css/app.css'])
     <style>
         @media print {

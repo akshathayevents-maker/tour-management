@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Itinerary · {{ $trip->destination }} · {{ config('app.name') }}</title>
+    <title>Itinerary · {{ $trip->destination }} · {{ $trip->company->name }}</title>
     @vite(['resources/css/app.css'])
     <style>
         @media print {

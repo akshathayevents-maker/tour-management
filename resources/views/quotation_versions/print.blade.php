@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Quotation V{{ $quotationVersion->version_number }} · {{ config('app.name') }}</title>
+    <title>Quotation V{{ $quotationVersion->version_number }} · {{ $quotationVersion->company->name }}</title>
     @vite(['resources/css/app.css'])
     <style>
         @media print {

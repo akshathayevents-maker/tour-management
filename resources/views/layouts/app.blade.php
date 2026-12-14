@@ -1,9 +1,11 @@
+{{-- Every company sees its own name; the platform's super admin has no company. --}}
+@php $brand = auth()->user()->company->name ?? 'Super Admin'; @endphp
 <!DOCTYPE html>
 <html lang="en" class="h-full bg-canvas">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Dashboard') · {{ config('app.name') }}</title>
+    <title>@yield('title', 'Dashboard') · {{ $brand }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script>
         // Read theme + sidebar-collapse preference before first paint, so
@@ -24,8 +26,8 @@
         <div class="app-mobile-backdrop lg:hidden" data-mobile-nav-backdrop></div>
         <aside class="app-mobile-drawer lg:hidden flex flex-col" data-mobile-nav-drawer>
             <div class="app-brand">
-                <span class="app-brand-mark">{{ Str::substr(config('app.name'), 0, 1) }}</span>
-                <span class="app-brand-word">{{ config('app.name') }}</span>
+                <span class="app-brand-mark">{{ Str::upper(Str::substr($brand, 0, 1)) }}</span>
+                <span class="app-brand-word truncate" title="{{ $brand }}">{{ $brand }}</span>
             </div>
             <nav class="flex-1 overflow-y-auto px-0 py-4" data-mobile-nav-links>
                 @include('layouts.partials.nav-links')
@@ -34,7 +36,7 @@
                 <x-avatar :name="auth()->user()->name" class="ring-2 ring-white/10" />
                 <div class="app-sidebar-footer-text">
                     <p class="app-sidebar-footer-name">{{ auth()->user()->name }}</p>
-                    <p class="app-sidebar-footer-company">{{ auth()->user()->company->name ?? 'Super Admin' }}</p>
+                    <p class="app-sidebar-footer-company">{{ $brand }}</p>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -50,7 +52,7 @@
             <button type="button" class="app-sidebar-toggle" style="color: var(--shell-text-2);" aria-label="Open navigation" data-mobile-nav-open>
                 <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" /></svg>
             </button>
-            <span class="text-[15px] font-semibold" style="color: var(--shell-text);">{{ config('app.name') }}</span>
+            <span class="min-w-0 truncate px-2 text-[15px] font-semibold" style="color: var(--shell-text);">{{ $brand }}</span>
             <div class="flex items-center">
                 @hasanyrole('company_admin|company_user')
                     <a href="{{ route('search') }}" class="app-theme-toggle" aria-label="Search">
@@ -67,8 +69,8 @@
         {{-- Desktop sidebar --}}
         <aside class="hidden lg:flex lg:flex-col lg:flex-shrink-0 app-sidebar">
             <div class="app-brand">
-                <span class="app-brand-mark">{{ Str::substr(config('app.name'), 0, 1) }}</span>
-                <span class="app-brand-word">{{ config('app.name') }}</span>
+                <span class="app-brand-mark">{{ Str::upper(Str::substr($brand, 0, 1)) }}</span>
+                <span class="app-brand-word truncate" title="{{ $brand }}">{{ $brand }}</span>
             </div>
 
             <nav class="flex-1 overflow-y-auto py-4">
@@ -87,7 +89,7 @@
                         <x-avatar :name="auth()->user()->name" class="ring-2 ring-white/10" />
                         <div class="app-sidebar-footer-text">
                             <p class="app-sidebar-footer-name">{{ auth()->user()->name }}</p>
-                            <p class="app-sidebar-footer-company">{{ auth()->user()->company->name ?? 'Super Admin' }}</p>
+                            <p class="app-sidebar-footer-company">{{ $brand }}</p>
                         </div>
                         <svg class="h-4 w-4 shrink-0 app-nav-label" style="color: #6E7A9E;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                     </summary>
@@ -142,7 +144,7 @@
                         <div class="absolute right-0 mt-2 w-44 bg-white rounded-lg shadow-lg border border-slate-200 py-1.5 text-sm z-20">
                             <div class="px-3.5 py-2 border-b border-slate-100">
                                 <p class="text-sm font-medium text-slate-700 truncate">{{ auth()->user()->name }}</p>
-                                <p class="text-xs text-slate-400 truncate">{{ auth()->user()->company->name ?? 'Super Admin' }}</p>
+                                <p class="text-xs text-slate-400 truncate">{{ $brand }}</p>
                             </div>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
