@@ -36,6 +36,31 @@
 
     @if (! $locked && ! $cancelled)
         <div class="bk-item-actions">
+            @if ($item->supplier)
+                @php
+                    $isConfirmedItem = $item->status === \App\Enums\BookingItemStatus::Confirmed;
+                    $retry = (int) old('asked_item') === $item->id;
+                @endphp
+                <details class="bk-fold" name="item-{{ $item->id }}" @if ($retry) open @endif>
+                    <summary class="bk-btn is-small {{ $item->status === \App\Enums\BookingItemStatus::Pending ? 'is-main' : '' }}">{{ $isConfirmedItem ? 'Recheck on WhatsApp' : 'Ask on WhatsApp' }}</summary>
+                    <form method="POST" action="{{ route('booking-items.ask-supplier', $item) }}" target="_blank" data-no-busy data-share-form class="ask-form">
+                        @csrf
+                        <input type="hidden" name="asked_item" value="{{ $item->id }}">
+                        <label class="bk-label">WhatsApp number of {{ $item->supplier->name }}
+                            <input name="supplier_phone" type="tel" inputmode="tel" required maxlength="30" value="{{ $retry ? old('supplier_phone') : ($item->supplier->whatsapp ?: $item->supplier->phone) }}" class="bk-input">
+                        </label>
+                        @if ($retry && $errors->has('supplier_phone')) <p class="fm-error">{{ $errors->first('supplier_phone') }}</p> @endif
+                        <label class="bk-label">Message
+                            <textarea name="supplier_message" rows="17" required maxlength="1500" class="bk-input share-message">{{ $retry ? old('supplier_message') : \App\Support\WhatsApp::supplierMessage($item, $booking) }}</textarea>
+                        </label>
+                        @unless ($item->start_at) <p class="fm-warn">This service has no date yet. Add it with Edit, or type it in the message.</p> @endunless
+                        <div class="bk-form-end">
+                            <button type="submit" class="bk-btn is-main">Open WhatsApp</button>
+                            <p class="fm-note">You press send there. Numbers without a country code use +{{ config('services.whatsapp.dial_code') }}.{{ $item->status === \App\Enums\BookingItemStatus::Pending ? ' The service is marked Requested.' : '' }}</p>
+                        </div>
+                    </form>
+                </details>
+            @endif
             <details class="bk-fold" name="item-{{ $item->id }}">
                 <summary class="bk-btn is-small">Edit</summary>
                 <form method="POST" action="{{ route('booking-items.update', $item) }}" class="bk-form"

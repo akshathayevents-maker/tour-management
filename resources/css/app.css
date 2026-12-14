@@ -1017,6 +1017,18 @@
         .tpl-day > .bk-text-btn { min-height: 2.75rem; margin-left: 0; }
         .tpl-add { width: 100%; min-height: 2.75rem; }
     }
+    .bld-head { display: flex; align-items: center; gap: 0.75rem; }
+    .bld-head b { flex: 1; font-size: 14px; color: var(--dash-text); }
+    .bld-fields { display: grid; grid-template-columns: minmax(0, 1.3fr) 6.5rem minmax(0, 1.6fr); align-items: start; gap: 0.8rem; margin-top: 0.5rem; }
+    .fm .bld-stop .bk-input { margin-top: 0.35rem; }
+    .bld-old { margin-bottom: 0.5rem; font-size: 14px; line-height: 1.6; color: var(--dash-text); }
+    @media (max-width: 767px) {
+        .bld-fields { grid-template-columns: minmax(0, 1fr) 6rem; }
+        .bld-fields > :last-child { grid-column: 1 / -1; }
+        .bld-head .bk-text-btn { min-height: 2.75rem; }
+    }
+    .ask-form { display: grid; gap: 0.8rem; max-width: 36rem; margin-top: 0.9rem; }
+    .ask-form .fm-warn, .ask-form .fm-note, .ask-form .fm-error { margin-top: 0; }
     .tpl-rest { padding: 0.35rem 0 0; font-size: 12.5px; color: var(--dash-muted); }
 
     /* Supplier availability: one bar, four labelled shares. */

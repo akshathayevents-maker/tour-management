@@ -2,7 +2,10 @@
 
 namespace App\Support;
 
+use App\Enums\BookingItemStatus;
+use App\Enums\QuotationLineCategory;
 use App\Models\Booking;
+use App\Models\BookingItem;
 
 /**
  * Builds wa.me links, which open a ready-typed chat in the staff member's
@@ -47,9 +50,46 @@ class WhatsApp
         );
     }
 
+    /**
+     * The question staff would otherwise type to a supplier. Prices and the
+     * customer's contact details stay out of it; the guest's name is only
+     * given once the service is confirmed.
+     */
+    public static function supplierMessage(BookingItem $item, Booking $booking): string
+    {
+        $confirmed = $item->status === BookingItemStatus::Confirmed;
+        $trip = $booking->trip;
+        $start = $item->start_at;
+        $end = $item->end_at && $start && ! $item->end_at->isSameDay($start) ? $item->end_at : null;
+        $nights = $end && $item->category === QuotationLineCategory::Hotel ? (int) $start->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()) : 0;
+        $guest = $confirmed ? ($trip->travellers->firstWhere('is_lead', true)?->name ?? $booking->customer?->name) : null;
+
+        $facts = array_filter([
+            'Service' => $item->description,
+            'Place' => $trip->destination,
+            $end ? 'Dates' : 'Date' => $start
+                ? $start->format('D j M Y').($end ? ' to '.$end->format('D j M Y') : '').($nights ? " ({$nights} ".($nights === 1 ? 'night' : 'nights').')' : '')
+                : null,
+            'Guests' => $trip->travellers_count ?: ($trip->travellers->count() ?: null),
+            'Guest name' => $guest,
+            'Your confirmation number' => $confirmed ? $item->confirmation_number : null,
+            'Our reference' => "Booking #{$booking->id}",
+        ]);
+
+        return implode("\n\n", [
+            "Hello {$item->supplier->name},",
+            $confirmed ? 'Please check that everything is ready for this booking:' : 'Is this available?',
+            implode("\n", array_map(fn ($label, $value) => "{$label}: {$value}", array_keys($facts), $facts)),
+            $confirmed ? 'Please reply to confirm.' : 'Please reply with your rate and, if you can hold it, a confirmation number.',
+            "Thank you,\n{$booking->company->name}",
+        ]);
+    }
+
     public static function link(?string $phone, string $message): ?string
     {
         $number = self::number($phone);
+        // Browsers send line breaks from a text box as two characters.
+        $message = str_replace("\r\n", "\n", $message);
 
         return $number ? "https://wa.me/{$number}?text=".rawurlencode($message) : null;
     }

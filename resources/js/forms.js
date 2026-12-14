@@ -371,6 +371,11 @@ function setUpForm(form) {
         travellers_count: people,
         plan_days: () => plural(form.querySelectorAll('[data-tpl-day]').length, 'day'),
         plan_items: () => String([...form.querySelectorAll('[data-tpl-title]')].filter((input) => input.value.trim()).length || ''),
+        build_stops: () => [...form.querySelectorAll('[data-bld-place]')].map((input) => input.value.trim()).filter(Boolean).join(', '),
+        build_days: () => {
+            const total = [...form.querySelectorAll('[data-bld-days]')].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+            return total && plural(total, 'day');
+        },
         budget: () => valueOf('budget') && money(valueOf('budget')),
         follow_up_on: () => valueOf('follow_up_on') && dayLabel(valueOf('follow_up_on')),
     };
@@ -435,7 +440,7 @@ function setUpForm(form) {
         const bad = new Map();
         [...form.elements].forEach((el) => {
             if (el.name && el.willValidate && !el.checkValidity() && !bad.has(el.name)) {
-                bad.set(el.name, { el, message: el.validity.valueMissing ? (el.type === 'radio' ? 'Pick one.' : 'Please fill this in.') : el.validationMessage });
+                bad.set(el.name, { el, message: el.validity.valueMissing ? (el.type === 'checkbox' ? 'Tick this box first.' : el.type === 'radio' ? 'Pick one.' : 'Please fill this in.') : el.validationMessage });
             }
         });
         form.querySelectorAll('[data-fm-picker]').forEach((picker) => {

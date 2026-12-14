@@ -166,6 +166,7 @@ Route::middleware('auth')->group(function () {
 
         Route::post('bookings/{booking}/items', [BookingItemController::class, 'store'])->name('booking-items.store');
         Route::patch('booking-items/{bookingItem}', [BookingItemController::class, 'update'])->name('booking-items.update');
+        Route::post('booking-items/{bookingItem}/ask-supplier', [BookingItemController::class, 'askSupplier'])->name('booking-items.ask-supplier');
         Route::patch('booking-items/{bookingItem}/status', [BookingItemController::class, 'updateStatus'])->name('booking-items.status');
 
         Route::post('bookings/{booking}/checklist-items', [BookingChecklistItemController::class, 'store'])->name('booking-checklist-items.store');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BookingItemStatus;
+use App\Http\Requests\BookingItem\AskSupplierRequest;
 use App\Http\Requests\BookingItem\StoreBookingItemRequest;
 use App\Http\Requests\BookingItem\UpdateBookingItemRequest;
 use App\Http\Requests\BookingItem\UpdateBookingItemStatusRequest;
@@ -11,6 +12,7 @@ use App\Models\BookingItem;
 use App\Models\Supplier;
 use App\Models\SupplierAvailability;
 use App\Services\SupplierAvailabilityService;
+use App\Support\WhatsApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -107,6 +109,27 @@ class BookingItemController extends Controller
         }
 
         return $response;
+    }
+
+    /** Opens WhatsApp with the question typed in. A pending service becomes requested. */
+    public function askSupplier(AskSupplierRequest $request, BookingItem $bookingItem): RedirectResponse
+    {
+        if ($bookingItem->booking->isOperationallyLocked()) {
+            abort(422, 'This booking is '.$bookingItem->booking->status->label().' — suppliers can no longer be asked.');
+        }
+
+        if ($bookingItem->status === BookingItemStatus::Cancelled || ! $bookingItem->supplier) {
+            abort(422, 'Choose a supplier for this service first.');
+        }
+
+        if ($bookingItem->status === BookingItemStatus::Pending) {
+            $bookingItem->update(['status' => BookingItemStatus::Requested]);
+        }
+
+        activity()->performedOn($bookingItem->booking)->causedBy($request->user())
+            ->log("{$bookingItem->supplier->name} messaged on WhatsApp about \"{$bookingItem->description}\".");
+
+        return redirect()->away(WhatsApp::link($request->validated('supplier_phone'), $request->validated('supplier_message')));
     }
 
     public function updateStatus(UpdateBookingItemStatusRequest $request, BookingItem $bookingItem): RedirectResponse

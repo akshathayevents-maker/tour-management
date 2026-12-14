@@ -43,8 +43,8 @@
                 @endforeach
             </div>
             <button type="button" class="bk-btn tpl-add" data-tpl-add-day>+ Add day</button>
-            <template data-tpl-day-blank>@include('itinerary_templates._form_day', ['d' => 0, 'day' => ['items' => [[]]], 'number' => 1])</template>
-            <template data-tpl-item-blank>@include('itinerary_templates._form_item', ['d' => 0, 'i' => 0, 'item' => []])</template>
+            <template data-tpl-day-blank>@include('itinerary_templates._form_day', ['d' => 999, 'day' => ['items' => [[]]], 'number' => 1])</template>
+            <template data-tpl-item-blank>@include('itinerary_templates._form_item', ['d' => 999, 'i' => 0, 'item' => []])</template>
         </x-fm.panel>
     </div>
 </x-fm.form>

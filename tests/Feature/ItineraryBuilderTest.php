@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Company;
 use App\Models\Itinerary;
+use App\Models\ItineraryItem;
 use App\Models\ItineraryTemplate;
 use App\Models\Trip;
 use App\Models\User;
@@ -98,7 +99,7 @@ class ItineraryBuilderTest extends TestCase
         // Genuinely separate records in a different table, not references
         // to the template's own items — compare model class, not raw ids
         // (which can coincidentally collide across two independent tables).
-        $this->assertInstanceOf(\App\Models\ItineraryItem::class, $generatedDay->items->first());
+        $this->assertInstanceOf(ItineraryItem::class, $generatedDay->items->first());
         $this->assertSame(
             $template->days->first()->items->pluck('title')->all(),
             $generatedDay->items->pluck('title')->all()
@@ -286,6 +287,21 @@ class ItineraryBuilderTest extends TestCase
         $this->actingAs($user)->post(route('trips.itinerary-builder.store', $foreignTrip), [
             'segments' => [['destination' => 'Ooty', 'days' => 1]],
         ])->assertNotFound();
+    }
+
+    public function test_builder_starts_from_the_trip_and_keeps_typing_after_a_failed_save(): void
+    {
+        $company = Company::factory()->create();
+        $trip = Trip::factory()->create(['company_id' => $company->id, 'destination' => 'Nilgiris', 'start_date' => '2027-02-01', 'end_date' => '2027-02-05']);
+        $page = route('trips.itinerary-builder.create', $trip);
+        $this->actingAs($this->companyUser($company));
+
+        $this->get($page)->assertOk()->assertSee('data-trip-days="5"', false)
+            ->assertSee('name="segments[0][days]" value="5"', false)->assertDontSee('This replaces the current itinerary');
+
+        $this->followingRedirects()->from($page)->post(route('trips.itinerary-builder.store', $trip), [
+            'segments' => [['destination' => 'Ooty', 'days' => 2], ['destination' => 'Coonoor', 'days' => 99]],
+        ])->assertOk()->assertSee(['value="Ooty"', 'value="Coonoor"', 'value="99"'], false);
     }
 
     public function test_full_workflow_through_the_real_controller_generates_and_redirects(): void
