@@ -50,12 +50,12 @@
         <div class="bk-grid is-even">
             @include('money._balances', [
                 'id' => 'customers', 'title' => 'Customers who owe you', 'icon' => 'payments', 'tone' => 'is-opportunities',
-                'rows' => $customerBalances, 'amount' => 'outstanding', 'uses' => 'booking', 'route' => 'customers.show',
+                'rows' => $customerBalances, 'amount' => 'outstanding', 'uses' => 'booking', 'route' => 'customers.show', 'model' => \App\Models\Customer::class,
                 'sort' => $customerSort, 'key' => 'customer', 'none' => 'All customer payments are up to date.',
             ])
             @include('money._balances', [
                 'id' => 'suppliers', 'title' => 'Suppliers you owe', 'icon' => 'suppliers', 'tone' => 'is-action',
-                'rows' => $supplierBalances, 'amount' => 'payable', 'uses' => 'service', 'route' => 'suppliers.show',
+                'rows' => $supplierBalances, 'amount' => 'payable', 'uses' => 'service', 'route' => 'suppliers.show', 'model' => \App\Models\Supplier::class,
                 'sort' => $supplierSort, 'key' => 'supplier', 'none' => 'Every supplier with a cost is fully paid.',
                 'foot' => $withoutSupplier > 0 ? number_format($withoutSupplier, 0).' more is for services that have no supplier chosen yet. It is not in the totals on this page.' : null,
             ])

@@ -8,9 +8,11 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\BookingChecklistItemController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingItemController;
+use App\Http\Controllers\CompanySettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPaymentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EnquiryBookingController;
 use App\Http\Controllers\EnquiryController;
 use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\FormLookupController;
@@ -31,8 +33,8 @@ use App\Http\Controllers\QuotationVersionController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SupplierAvailabilityController;
 use App\Http\Controllers\SupplierCalendarController;
-use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierCalendarDayController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\TravellerController;
@@ -47,7 +49,7 @@ Route::get('/', fn () => redirect()->route('login'));
 
 // Customer's quotation. No login: the long random token is the key.
 Route::get('q/{token}', [QuotationShareController::class, 'show'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('quotations.public');
+    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1,shared-page')->name('quotations.public');
 
 // Their answer. Counted apart from page views, which share one limit per address.
 Route::middleware('throttle:10,1,quotation-answer')->where(['token' => '[A-Za-z0-9]{40}'])->group(function () {
@@ -57,20 +59,20 @@ Route::middleware('throttle:10,1,quotation-answer')->where(['token' => '[A-Za-z0
 
 // Customer's page for a booked trip, on the same terms.
 Route::get('t/{token}', [TripPageController::class, 'show'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('trip-page.public');
+    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1,shared-page')->name('trip-page.public');
 
 // Customer's service vouchers, on the same terms.
 Route::get('v/{token}', [VoucherController::class, 'show'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('vouchers.public');
+    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1,shared-page')->name('vouchers.public');
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:10,1,login');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('reset-password', [NewPasswordController::class, 'store'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:10,1,new-password')
         ->name('password.update');
 });
 
@@ -100,6 +102,12 @@ Route::middleware('auth')->group(function () {
         Route::post('users/{user}/hand-over', [UserController::class, 'storeHandOver'])->name('users.hand-over.store');
     });
 
+    // A company's own contact details and standard terms.
+    Route::middleware('role:company_admin')->group(function () {
+        Route::get('company-settings', [CompanySettingsController::class, 'edit'])->name('company-settings.edit');
+        Route::put('company-settings', [CompanySettingsController::class, 'update'])->name('company-settings.update');
+    });
+
     // Business data: company staff only. Super admin has no company and
     // has no reason to touch operational records.
     Route::middleware('role:company_admin|company_user')->group(function () {
@@ -108,6 +116,7 @@ Route::middleware('auth')->group(function () {
         // Before the resources, so "lookup" is never read as a record id.
         Route::get('customers/lookup', [FormLookupController::class, 'customers'])->name('customers.lookup');
         Route::get('trips/lookup', [FormLookupController::class, 'trips'])->name('trips.lookup');
+        Route::get('hotels/lookup', [FormLookupController::class, 'hotels'])->name('hotels.lookup');
         Route::get('duplicates', [FormLookupController::class, 'duplicates'])->name('duplicates.lookup');
 
         Route::resource('customers', CustomerController::class)->except(['destroy']);
@@ -115,9 +124,11 @@ Route::middleware('auth')->group(function () {
         Route::post('leads/{lead}/convert', [LeadController::class, 'convert'])->name('leads.convert');
         Route::resource('enquiries', EnquiryController::class)->except(['destroy']);
         Route::patch('enquiries/{enquiry}/lost', [EnquiryController::class, 'markLost'])->name('enquiries.lost');
+        Route::get('enquiries/{enquiry}/book', [EnquiryBookingController::class, 'create'])->name('enquiries.book');
+        Route::post('enquiries/{enquiry}/book', [EnquiryBookingController::class, 'store'])->name('enquiries.book.store');
 
-        Route::patch('owners/{type}/{id}', [OwnerController::class, 'update'])
-            ->whereIn('type', array_keys(OwnershipService::TYPES))->whereNumber('id')->name('owners.update');
+        Route::patch('owners/{type}/{key}', [OwnerController::class, 'update'])
+            ->whereIn('type', array_keys(OwnershipService::TYPES))->name('owners.update');
 
         Route::resource('trips', TripController::class)->except(['destroy']);
         Route::get('trips/{trip}/copy', [TripCopyController::class, 'create'])->name('trips.copy.create');
@@ -155,6 +166,8 @@ Route::middleware('auth')->group(function () {
         Route::post('suppliers/{supplier}/availabilities', [SupplierAvailabilityController::class, 'store'])->name('supplier-availabilities.store');
         Route::delete('supplier-availabilities/{supplierAvailability}', [SupplierAvailabilityController::class, 'destroy'])->name('supplier-availabilities.destroy');
         Route::get('calendar', SupplierCalendarController::class)->name('supplier-calendar');
+        Route::get('calendar/{date}', SupplierCalendarDayController::class)
+            ->where('date', '\d{4}-\d{2}-\d{2}')->name('supplier-calendar.day');
         Route::get('bookings/{booking}/supplier-suggestions', SupplierSuggestionController::class)->name('bookings.supplier-suggestions');
 
         Route::post('trips/{trip}/quotation', [QuotationController::class, 'store'])->name('trips.quotation.store');
@@ -162,8 +175,6 @@ Route::middleware('auth')->group(function () {
         Route::get('quotation-versions/{quotationVersion}', [QuotationVersionController::class, 'show'])->name('quotation-versions.show');
         Route::get('quotation-versions/{quotationVersion}/print', [QuotationVersionController::class, 'print'])->name('quotation-versions.print');
         Route::patch('quotation-versions/{quotationVersion}', [QuotationVersionController::class, 'update'])->name('quotation-versions.update');
-        Route::get('calendar/{date}', SupplierCalendarDayController::class)
-            ->where('date', '\d{4}-\d{2}-\d{2}')->name('supplier-calendar.day');
         Route::post('quotation-versions/{quotationVersion}/share', [QuotationShareController::class, 'store'])->name('quotation-versions.share');
         Route::delete('quotation-versions/{quotationVersion}/share', [QuotationShareController::class, 'destroy'])->name('quotation-versions.unshare');
         Route::post('quotation-versions/{quotationVersion}/send', [QuotationVersionController::class, 'send'])->name('quotation-versions.send');
@@ -187,10 +198,12 @@ Route::middleware('auth')->group(function () {
         Route::post('bookings/{booking}/items', [BookingItemController::class, 'store'])->name('booking-items.store');
         Route::patch('booking-items/{bookingItem}', [BookingItemController::class, 'update'])->name('booking-items.update');
         Route::post('booking-items/{bookingItem}/ask-supplier', [BookingItemController::class, 'askSupplier'])->name('booking-items.ask-supplier');
+        Route::patch('booking-items/{bookingItem}/hotel', [BookingItemController::class, 'changeHotel'])->name('booking-items.hotel');
         Route::patch('booking-items/{bookingItem}/status', [BookingItemController::class, 'updateStatus'])->name('booking-items.status');
 
         Route::post('bookings/{booking}/checklist-items', [BookingChecklistItemController::class, 'store'])->name('booking-checklist-items.store');
         Route::patch('booking-checklist-items/{bookingChecklistItem}/complete', [BookingChecklistItemController::class, 'complete'])->name('booking-checklist-items.complete');
+        Route::delete('booking-checklist-items/{bookingChecklistItem}', [BookingChecklistItemController::class, 'destroy'])->name('booking-checklist-items.destroy');
 
         Route::get('bookings/{booking}/vouchers', [VoucherController::class, 'print'])->name('vouchers.print');
         Route::get('bookings/{booking}/trip-page', [TripPageController::class, 'preview'])->name('trip-page.preview');

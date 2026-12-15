@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Booking #{{ $booking->id }} · {{ $booking->company->name }}</title>
-    @vite(['resources/css/app.css'])
+    <title>Booking #{{ $booking->number }} · {{ $booking->company->name }}</title>
+    @vite(['resources/css/app.css', 'resources/js/print.js'])
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -32,23 +32,16 @@
 <body class="text-slate-900">
     <div class="no-print sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between">
         <a href="{{ route('bookings.show', $booking) }}" class="text-sm text-slate-500 hover:text-slate-900">&larr; Back to booking</a>
-        <button type="button" onclick="window.print()" class="rounded-md bg-brand-700 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-800">Print</button>
+        <button type="button" data-print class="rounded-md bg-brand-700 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-800">Print</button>
     </div>
 
     <div class="print-page px-10 py-10 sm:px-14 sm:py-12">
         {{-- Business header --}}
         <div class="flex items-start justify-between border-b border-slate-200 pb-6 mb-6">
-            <div>
-                <p class="text-lg font-semibold tracking-tight text-slate-900">{{ $booking->company->name }}</p>
-                @if ($booking->company->email || $booking->company->phone)
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        {{ collect([$booking->company->email, $booking->company->phone])->filter()->join(' · ') }}
-                    </p>
-                @endif
-            </div>
+            <x-print-company :company="$booking->company" />
             <div class="text-right">
                 <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Booking confirmation</p>
-                <p class="text-lg font-semibold text-slate-900">Booking #{{ $booking->id }}</p>
+                <p class="text-lg font-semibold text-slate-900">Booking #{{ $booking->number }}</p>
                 <p class="text-xs text-slate-500 mt-0.5">Issued {{ $booking->created_at->format('d M Y') }}</p>
             </div>
         </div>

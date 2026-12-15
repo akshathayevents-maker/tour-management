@@ -44,7 +44,7 @@
                         $due = $booking->amountRemaining();
                     @endphp
                     <a href="{{ route('bookings.show', $booking) }}" class="work-row has-kind">
-                        <span class="work-ref">#{{ $booking->id }}</span>
+                        <span class="work-ref">#{{ $booking->number }}</span>
                         <span class="desk-main">
                             <span class="desk-title">{{ $booking->customer->name }}</span>
                             <span class="desk-context">{{ $booking->trip->destination }}{{ $booking->trip->start_date ? ' · '.$booking->trip->start_date->format('j M Y') : '' }}</span>

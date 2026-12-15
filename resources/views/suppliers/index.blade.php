@@ -75,7 +75,7 @@
         @if ($totalSuppliers > 0)
             <x-ix.tools :action="route('suppliers.index')" placeholder="Supplier name or phone" :keep="['type']" :filters="['location', 'available_from', 'available_to']">
                 <label class="bk-label">Location
-                    <select name="location" class="bk-input" onchange="this.form.submit()">
+                    <select name="location" class="bk-input" data-auto-submit>
                         <option value="">All locations</option>
                         @foreach ($locations as $location)
                             <option value="{{ $location }}" @selected(request('location') === $location)>{{ $location }}</option>
@@ -129,7 +129,7 @@
                     <div class="ix-cell" data-label="Next job with you">
                         @if ($next)
                             <span class="desk-relative">{{ $next->start_at->format('j M Y') }}</span>
-                            <span class="desk-context">Booking #{{ $next->booking_id }}</span>
+                            <span class="desk-context">Booking #{{ $next->booking->number }}</span>
                         @else
                             <span class="desk-context">None planned</span>
                         @endif

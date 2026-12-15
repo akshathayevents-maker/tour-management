@@ -171,7 +171,7 @@ class BookingWorkspaceTest extends TestCase
         // also legitimately matches via the phone LIKE clause if another
         // customer's factory-random phone happens to contain those digits;
         // that's correct fuzzy-search behaviour, not a bug to assert against.
-        $this->actingAs($user)->get(route('bookings.index', ['q' => (string) $bookingA->id]))
+        $this->actingAs($user)->get(route('bookings.index', ['q' => (string) $bookingA->number]))
             ->assertSee('Target Traveller');
     }
 

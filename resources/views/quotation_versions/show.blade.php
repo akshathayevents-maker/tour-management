@@ -88,12 +88,12 @@
                     @endif
                 @endif
                 <form method="POST" action="{{ route('quotation-versions.accept', $quotationVersion) }}"
-                      onsubmit="return confirm(@js("Mark {$name} as accepted?".($accepted ? " It replaces V{$accepted->version_number}, which they accepted before." : '')));">
+                      data-confirm="{{ "Mark {$name} as accepted?".($accepted ? " It replaces V{$accepted->version_number}, which they accepted before." : '') }}">
                     @csrf
                     <button type="submit" class="bk-btn is-done">They said yes</button>
                 </form>
                 <form method="POST" action="{{ route('quotation-versions.reject', $quotationVersion) }}"
-                      onsubmit="return confirm(@js("Mark {$name} as rejected? This cannot be undone."));">
+                      data-confirm="{{ "Mark {$name} as rejected? This cannot be undone." }}">
                     @csrf
                     <button type="submit" class="bk-btn is-danger">They said no</button>
                 </form>
@@ -159,7 +159,7 @@
                                         <button type="submit" form="remove-line-{{ $item->id }}" class="bk-text-btn is-danger">Remove</button>
                                     </div>
                                 </form>
-                                <form method="POST" id="remove-line-{{ $item->id }}" action="{{ route('quotation-line-items.destroy', $item) }}" onsubmit="return confirm('Remove this item?');">
+                                <form method="POST" id="remove-line-{{ $item->id }}" action="{{ route('quotation-line-items.destroy', $item) }}" data-confirm="Remove this item?">
                                     @csrf @method('DELETE')
                                 </form>
                             </details>
@@ -204,6 +204,7 @@
         </div>
 
         <div class="bk-col">
+            @if ($trip->enquiry) <x-enquiry-wishes :enquiry="$trip->enquiry" /> @endif
             @include('quotation_versions._share')
             @include('trips._price', ['viewing' => $quotationVersion->id])
             @if ($isDraft) @include('follow_ups._panel', $followUpPanel) @endif

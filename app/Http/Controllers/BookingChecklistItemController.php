@@ -42,4 +42,24 @@ class BookingChecklistItemController extends Controller
             ->route('bookings.show', $booking)
             ->with('status', 'Checklist item completed.');
     }
+
+    /** Not every trip needs every reminder: a hotel-only booking has no pickup. */
+    public function destroy(BookingChecklistItem $bookingChecklistItem): RedirectResponse
+    {
+        $booking = $bookingChecklistItem->booking;
+        $this->authorize('update', $booking);
+
+        if ($booking->isOperationallyLocked()) {
+            abort(422, 'This booking is '.$booking->status->label().' — its checklist can no longer be changed.');
+        }
+
+        $bookingChecklistItem->delete();
+
+        activity()->performedOn($booking)->causedBy(request()->user())
+            ->log("Checklist item \"{$bookingChecklistItem->label}\" removed.");
+
+        return redirect()
+            ->route('bookings.show', $booking)
+            ->with('status', "\"{$bookingChecklistItem->label}\" removed from the checklist.");
+    }
 }

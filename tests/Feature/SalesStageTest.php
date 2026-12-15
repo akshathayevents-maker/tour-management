@@ -179,7 +179,7 @@ class SalesStageTest extends TestCase
         $this->get(route('enquiries.show', $enquiry))->assertSee('February 2027, dates not fixed');
         $this->get(route('enquiries.index'))->assertOk()->assertSee('February 2027');
         $this->get(route('enquiries.edit', $enquiry))->assertOk();
-        $this->get(route('trips.create', ['enquiry_id' => $enquiry->id]))->assertSee('the exact dates are still open');
+        $this->get(route('trips.create', ['enquiry_id' => $enquiry->getRouteKey()]))->assertSee('the exact dates are still open');
     }
 
     public function test_losing_an_enquiry_needs_a_reason_and_closes_its_lead(): void

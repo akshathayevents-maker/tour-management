@@ -48,7 +48,7 @@
     </div>
     <div class="cust-foot">
         @foreach ($trip->bookings as $booking)
-        <a href="{{ route('bookings.show', $booking) }}" class="bk-btn is-small">Booking #{{ $booking->id }}{{ $booking->isBillable() ? '' : ', cancelled' }}</a>
+        <a href="{{ route('bookings.show', $booking) }}" class="bk-btn is-small">Booking #{{ $booking->number }}{{ $booking->isBillable() ? '' : ', cancelled' }}</a>
         @endforeach
         @if ($trip->bookings->isEmpty() && $stage !== 'dropped') <span class="ix-tag hue-amber">Not booked yet</span> @endif
     @if ($hasMore)

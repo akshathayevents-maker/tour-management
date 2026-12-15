@@ -21,13 +21,14 @@ class QuotationVersionService
     public function __construct(private SalesStageService $sales) {}
 
     /**
-     * The very first version for a brand-new quotation.
+     * The very first version for a brand-new quotation, with the company's standard terms.
      */
     public function createFirstVersion(Quotation $quotation): QuotationVersion
     {
         return $quotation->versions()->create([
             'version_number' => 1,
             'status' => QuotationVersionStatus::Draft,
+            'terms' => $quotation->company->quotation_terms,
         ]);
     }
 

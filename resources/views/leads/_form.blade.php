@@ -19,7 +19,7 @@
             <div class="fm-grid">
                 <x-fm.field name="name" label="Name" required :value="$lead?->name" :autofocus="! $lead" autocomplete="off" autocapitalize="words" maxlength="255" enterkeyhint="next" placeholder="Full name" />
                 <x-fm.field name="phone" label="Phone" type="tel" inputmode="tel" required :value="$lead?->phone" autocomplete="off" maxlength="30" placeholder="Number they called from"
-                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'lead', 'except' => $lead?->id]) }}" />
+                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'lead', 'except' => $lead?->getRouteKey()]) }}" />
                 <x-fm.choices name="source" label="How did they find you?" required :value="$lead?->source->value ?? request('source')"
                     :options="collect(App\Enums\LeadSource::cases())->mapWithKeys(fn ($source) => [$source->value => $source->label()])" />
             </div>

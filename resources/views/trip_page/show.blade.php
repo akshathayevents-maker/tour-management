@@ -31,7 +31,7 @@
         ! $trip->end_date || $trip->end_date->isSameDay($trip->start_date) => $trip->start_date->format('j M Y'),
         default => $trip->start_date->format('j M').' to '.$trip->end_date->format('j M Y'),
     };
-    $help = $back ? null : WhatsApp::link($company->phone, "Hello {$company->name}, about my {$trip->destination} trip (booking #{$booking->id}): ");
+    $help = $back ? null : WhatsApp::link($company->phone, "Hello {$company->name}, about my {$trip->destination} trip (booking #{$booking->number}): ");
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -42,7 +42,7 @@
     <title>{{ $trip->destination }} trip with {{ $company->name }}</title>
     <meta property="og:title" content="Your {{ $trip->destination }} trip">
     <meta property="og:description" content="From {{ $company->name }}">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/print.js'])
 </head>
 <body class="qp">
     <main class="qp-page vc-page">
@@ -154,8 +154,8 @@
 
         <footer class="qp-foot">
             @if ($help) <a href="{{ $help }}" class="qp-btn is-main">Ask on WhatsApp</a> @endif
-            @if (! $cancelled && $parts->isNotEmpty()) <button type="button" class="qp-btn" onclick="window.print()">Print or save as PDF</button> @endif
-            <p>Questions? Contact {{ $company->name }}@if ($company->phone || $company->email): {{ collect([$company->phone, $company->email])->filter()->join(' or ') }}@endif.</p>
+            @if (! $cancelled && $parts->isNotEmpty()) <button type="button" class="qp-btn" data-print>Print or save as PDF</button> @endif
+            <x-public-contact :company="$company" />
         </footer>
     </main>
 </body>

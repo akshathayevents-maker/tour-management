@@ -4,8 +4,11 @@ namespace App\Providers;
 
 use Carbon\CarbonInterval;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->secure();
+
         // Links are only ever sent by an admin (invite or "Send new link"),
         // so the framework's "we received a reset request" would be wrong.
         ResetPassword::toMailUsing(function ($user, string $token) {
@@ -40,5 +45,27 @@ class AppServiceProvider extends ServiceProvider
                 ->line('This link works for '.CarbonInterval::minutes($expire)->cascade()->forHumans().' and can be used once. Ask your admin for a new one if it stops working.')
                 ->line('If you did not expect this email, you can ignore it. Nothing changes.');
         });
+    }
+
+    private function secure(): void
+    {
+        Password::defaults(fn () => Password::min(10)->letters()->numbers());
+
+        if ($proxies = config('app.trusted_proxies')) {
+            TrustProxies::at($proxies === '*' ? '*' : array_map(trim(...), explode(',', $proxies)));
+        }
+
+        if ($this->app->isProduction()) {
+            // Error details show settings and data of every company.
+            config(['app.debug' => false]);
+
+            // Links in emails always carry our own address, whatever a visitor's request claims.
+            URL::forceRootUrl(config('app.url'));
+
+            if (str_starts_with(config('app.url'), 'https://')) {
+                URL::forceScheme('https');
+                config(['session.secure' => true]);
+            }
+        }
     }
 }

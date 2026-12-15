@@ -13,6 +13,7 @@ use App\Models\FollowUp;
 use App\Models\Lead;
 use App\Models\QuotationVersion;
 use App\Models\Trip;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -39,7 +40,7 @@ class DashboardOperationsService
     {
         $confirmed = fn (Builder $q) => $q->where('status', BookingStatus::Confirmed)->ownedBy($ownerId);
         $billable = fn (Builder $q) => $q->billable()->ownedBy($ownerId);
-        $mine = $ownerId ? ['owner' => $ownerId] : [];
+        $mine = $ownerId ? ['owner' => User::keyFor($ownerId)] : [];
 
         $answers = QuotationVersion::query()->waitingForTeam()
             ->whereHas('quotation.trip', fn (Builder $q) => $q->ownedBy($ownerId));

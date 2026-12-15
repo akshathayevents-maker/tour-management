@@ -800,6 +800,8 @@
     .bk-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin-top: 0.9rem; }
     .bk-form .is-wide { grid-column: 1 / -1; }
     .bk-form .is-span { grid-column: span 2; }
+    .bk-tick { display: flex; align-items: center; gap: 0.6rem; min-height: 2.5rem; font-size: 14px; color: var(--dash-text); }
+    .bk-tick input { flex-shrink: 0; width: 1.1rem; height: 1.1rem; }
     .bk-form-end { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.9rem; }
     .bk-inline { display: flex; align-items: flex-end; gap: 0.6rem; margin-top: 0.6rem; }
     .bk-inline .bk-label { flex: 1; }
@@ -1473,6 +1475,7 @@
     .qp-total b { font-size: 24px; }
     .qp-text p { margin-top: 0.3rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
     .qp-foot { display: flex; flex-wrap: wrap; gap: 0.7rem; padding: 1.5rem; }
+    .qp-foot .qp-address { margin-top: -0.4rem; white-space: pre-line; overflow-wrap: anywhere; }
     .qp-foot p { flex-basis: 100%; font-size: 13.5px; color: #5d687c; }
     .qp-btn { display: inline-flex; flex: 1 1 12rem; align-items: center; justify-content: center; min-height: 3rem; padding: 0 1rem; border: 1px solid #172342; border-radius: 10px; font-weight: 700; cursor: pointer; }
     .qp-btn.is-main { border-color: #0f7a59; background: #0f7a59; color: #fff; }
@@ -1558,6 +1561,15 @@
     .fm-options li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.1rem; padding: 0.5rem 0.9rem; cursor: pointer; }
     .fm-options li + li { border-top: 1px solid var(--dash-border); }
     .fm-options li:hover, .fm-options li[aria-selected='true'] { background: color-mix(in srgb, var(--tone) 13%, var(--dash-surface)); }
+    .fm-hotels label { display: flex; align-items: center; gap: 0.8rem; min-height: 3.1rem; padding: 0.5rem 0.9rem; cursor: pointer; }
+    .fm-hotels label + label { border-top: 1px solid var(--dash-border); }
+    .fm-hotels label:hover, .fm-hotels label:has(:checked) { background: color-mix(in srgb, var(--tone) 13%, var(--dash-surface)); }
+    .fm-hotels input { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent-color: var(--tone); }
+    .fm-hotels .fm-option-text { flex: 1 1 8rem; }
+    .fm-hotel-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; min-width: 0; }
+    .fm-hotels .ix-tag { white-space: normal; }
+    .fm-hotels-find { display: flex; align-items: center; gap: 0.5rem 1rem; margin-top: 0.4rem; }
+    .fm-hotels-find .bk-text-btn { flex-shrink: 0; }
     .fm-option-text { min-width: 0; }
     .fm-option-text b { display: block; font-size: 14.5px; font-weight: 600; color: var(--dash-text); overflow-wrap: anywhere; }
     .fm-option-text small { display: block; font-size: 13px; color: var(--dash-muted); }
@@ -1764,7 +1776,6 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
     }
     [data-sidebar-collapsed='true'] .app-sidebar { width: 76px; }
 
-    .app-brand {
     /* Calendar box: the date's link covers the whole box. */
     .cal-cell { position: relative; min-width: 0; }
     .cal-cell:has(.cal-cell-link):hover { background: #f6f1e6; }
@@ -1853,6 +1864,7 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
     .cal-no.is-large { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.75rem; padding: 0.55rem 0.75rem; }
     .cal-no.is-large > * { font-size: 13px; white-space: normal; }
 
+    .app-brand {
         display: flex;
         align-items: center;
         gap: 0.75rem;
@@ -2035,4 +2047,37 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
     }
     [data-mobile-nav-open='true'] .app-mobile-drawer { transform: translateX(0); }
     [data-mobile-nav-open='true'] { overflow: hidden; }
+}
+
+/* ============ Booking: what to do next ============ */
+@layer components {
+    .next { margin-bottom: 1.5rem; }
+    .next-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1.5rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--dash-border); }
+    .next-head h3 { font-size: 16px; font-weight: 650; color: var(--dash-text); }
+    .next-head p { margin-top: 0.15rem; font-size: 13px; color: var(--dash-muted); }
+    .next-bar { flex: 0 1 12rem; min-width: 8rem; }
+    .next-list { list-style: none; margin: 0; padding: 0.35rem 0; }
+    .next-step { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 0.85rem; padding: 0.7rem 1.25rem; }
+    .next-step + .next-step { border-top: 1px dashed var(--dash-border); }
+    .next-dot { width: 0.7rem; height: 0.7rem; margin-top: 0.35rem; border-radius: 999px; border: 2px solid var(--dash-muted); }
+    .next-step.is-now { background: color-mix(in srgb, var(--dash-soon) 9%, transparent); }
+    .next-step.is-now .next-dot { border-color: var(--dash-soon); background: var(--dash-soon); }
+    .next-step.is-waiting { opacity: 0.7; }
+    .next-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem; min-width: 0; }
+    .next-text b { font-size: 14px; font-weight: 600; color: var(--dash-text); overflow-wrap: anywhere; }
+    .next-text > span:not(.next-tag) { flex-basis: 100%; font-size: 12.5px; color: var(--dash-muted); }
+    .next-tag { padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--dash-muted); background: color-mix(in srgb, var(--dash-muted) 14%, transparent); }
+    .next-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+    .next-done { padding: 0.6rem 1.25rem 0.9rem; border-top: 1px solid var(--dash-border); font-size: 13px; color: var(--dash-muted); }
+    .next-done summary { cursor: pointer; font-weight: 600; }
+    .next-done ul { margin: 0.4rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
+    .next-done li { color: var(--dash-ok); overflow-wrap: anywhere; }
+    @media (max-width: 640px) {
+        .next-step { grid-template-columns: auto minmax(0, 1fr); }
+        .next-acts { grid-column: 2; justify-content: flex-start; }
+    }
+    .bk-text-btn.is-quiet { color: var(--dash-muted); font-weight: 500; }
+    .bk-check form + form { margin-left: 0.6rem; }
+    .is-pointed { animation: is-pointed 1.6s ease-out; }
+    @keyframes is-pointed { from { box-shadow: 0 0 0 3px var(--dash-soon); border-radius: 8px; } to { box-shadow: 0 0 0 3px transparent; } }
 }

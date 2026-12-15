@@ -31,7 +31,7 @@
                 <button type="submit" form="remove-item-{{ $item->id }}" class="bk-text-btn is-danger">Remove</button>
             </div>
         </form>
-        <form method="POST" id="remove-item-{{ $item->id }}" action="{{ route('itinerary-items.destroy', $item) }}" onsubmit="return confirm('Remove this activity?');">
+        <form method="POST" id="remove-item-{{ $item->id }}" action="{{ route('itinerary-items.destroy', $item) }}" data-confirm="Remove this activity?">
             @csrf @method('DELETE')
         </form>
     </details>

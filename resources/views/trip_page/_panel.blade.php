@@ -10,7 +10,7 @@
         $open > 0 ? "{$open} ".Str::plural('service', $open).' not confirmed yet, shown as still being arranged' : null,
         $unpriced > 0 ? "{$unpriced} ".Str::plural('service', $unpriced).' without a price, so the total is too low' : null,
         $chargedTotal > 0 && $booking->instalments->isEmpty() && $booking->amountRemaining() > 0 ? 'No payment dates set, so only the balance is shown' : null,
-        blank($booking->company->phone) ? 'Your company has no phone number saved, so they cannot call or message you from the page' : null,
+        blank($booking->company->phone) ? 'Your company has no phone number saved, so they cannot call or message you from the page. Your admin can add it in Company settings' : null,
     ])->filter();
     $message = "Hello {$booking->customer->name}, here is your {$trip->destination} trip: day plan, vouchers and payments in one place. Keep this link, it always shows the latest. {$booking->company->name}";
 @endphp

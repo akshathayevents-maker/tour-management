@@ -14,7 +14,7 @@
             <details class="bk-fold">
                 <summary class="bk-text-btn is-danger">Void</summary>
                 <form method="POST" action="{{ route('supplier-payments.void', $payment) }}" class="bk-inline"
-                      onsubmit="return confirm('Void this supplier payment? This cannot be undone — record a new payment to correct it.');">
+                      data-confirm="Void this supplier payment? This cannot be undone — record a new payment to correct it.">
                     @csrf
                     <label class="bk-label">Reason for voiding
                         <input name="reason" required class="bk-input">

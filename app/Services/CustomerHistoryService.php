@@ -168,10 +168,10 @@ class CustomerHistoryService
 
         foreach ($trip->bookings as $booking) {
             $url = route('bookings.show', $booking);
-            $add($booking->created_at, 'Booking', 'blue', "Booked {$place}", "Booking #{$booking->id}", $booking->totalSellPrice() ?: null, $url);
+            $add($booking->created_at, 'Booking', 'blue', "Booked {$place}", "Booking #{$booking->number}", $booking->totalSellPrice() ?: null, $url);
 
             if (! $booking->isBillable()) {
-                $add($booking->cancelled_at, 'Booking', 'red', "Booking for {$place} cancelled", $this->join(["Booking #{$booking->id}", $booking->cancellation_reason]), url: $url);
+                $add($booking->cancelled_at, 'Booking', 'red', "Booking for {$place} cancelled", $this->join(["Booking #{$booking->number}", $booking->cancellation_reason]), url: $url);
             }
 
             foreach ($booking->payments->sortBy('id') as $payment) {

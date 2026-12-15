@@ -15,25 +15,24 @@
             <label for="password" class="block text-sm font-medium mb-1.5" style="color: #374151;">New password</label>
             <div class="relative">
                 <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-[18px] w-[18px]" style="color: #94a3b8;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd" /></svg>
-                <input id="password" name="password" type="password" required autofocus minlength="8" aria-describedby="password-hint" autocomplete="new-password"
+                <input id="password" name="password" type="password" required autofocus minlength="10" aria-describedby="password-hint" autocomplete="new-password"
                        class="block w-full rounded-[10px] shadow-sm text-[15px] py-3 pl-11 pr-3.5 transition-shadow focus:outline-2 focus:outline-offset-1 focus:outline-[#D98262]"
                        style="border: 1.5px solid #e4dccb; background: #fff;">
             </div>
-            <p id="password-hint" class="mt-1.5 text-xs" style="color: #6b7280;">At least 8 characters.</p>
+            <p id="password-hint" class="mt-1.5 text-xs" style="color: #6b7280;">At least 10 characters, with letters and numbers.</p>
         </div>
         <div>
             <label for="password_confirmation" class="block text-sm font-medium mb-1.5" style="color: #374151;">Type it again</label>
             <div class="relative">
                 <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-[18px] w-[18px]" style="color: #94a3b8;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd" /></svg>
-                <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8" autocomplete="new-password"
+                <input id="password_confirmation" name="password_confirmation" type="password" required minlength="10" autocomplete="new-password"
                        class="block w-full rounded-[10px] shadow-sm text-[15px] py-3 pl-11 pr-3.5 transition-shadow focus:outline-2 focus:outline-offset-1 focus:outline-[#D98262]"
                        style="border: 1.5px solid #e4dccb; background: #fff;">
             </div>
         </div>
         <button type="submit"
-                class="w-full rounded-[10px] text-white text-sm font-semibold py-3 active:scale-[0.99] transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                style="background: #D98262; box-shadow: 0 6px 16px -6px rgba(217,130,98,.35);"
-                onmouseover="this.style.background='#B9693F'" onmouseout="this.style.background='#D98262'">
+                class="w-full rounded-[10px] text-white text-sm font-semibold py-3 active:scale-[0.99] transition-all bg-[#D98262] hover:bg-[#B9693F] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style="box-shadow: 0 6px 16px -6px rgba(217,130,98,.35);">
             Save password
         </button>
     </form>

@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\BookingChecklistItem;
 use App\Models\Company;
 use App\Models\Customer;
+use App\Models\Supplier;
 use App\Models\Trip;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -47,10 +48,16 @@ class BookingChecklistTest extends TestCase
         $this->actingAs($user)->post(route('bookings.store'), ['customer_id' => $trip->customer_id, 'trip_id' => $trip->id]);
         $booking = Booking::first();
 
-        $this->assertGreaterThanOrEqual(5, $booking->checklistItems()->count());
-        $this->assertTrue($booking->checklistItems()->where('phase', 'before_trip')->exists());
-        $this->assertTrue($booking->checklistItems()->where('phase', 'during_trip')->exists());
-        $this->assertTrue($booking->checklistItems()->where('phase', 'after_trip')->exists());
+        // Nothing booked yet: no pickup or check-in to remember.
+        $this->assertSame(['Customer feedback requested'], $booking->checklistItems()->pluck('label')->all());
+
+        // A cab brings its pickup, a supplier the balance review.
+        $supplier = Supplier::factory()->create(['company_id' => $company->id]);
+        $booking->items()->create(['description' => 'Cab', 'category' => 'transport', 'supplier_id' => $supplier->id]);
+        $this->assertEqualsCanonicalizing(
+            ['Customer feedback requested', 'Pickup confirmed', 'Supplier balances reviewed'],
+            $booking->checklistItems()->pluck('label')->all(),
+        );
     }
 
     public function test_custom_item_can_be_added_with_only_a_label(): void

@@ -12,6 +12,7 @@
     $next = $journey['next']['label'];
     $canQuote = ! $closed && ! $trip->quotation && $next !== 'Create quotation';
     $canBook = ! $closed && $live->isEmpty() && $next !== 'Create booking';
+    $bookLabel = $trip->bookings->isNotEmpty() ? 'Book again' : ($latest ? 'Book without waiting' : 'Book without a quotation');
     $counts = collect([
         $versions->count() ? $versions->count().' '.Str::plural('quotation version', $versions->count()) : null,
         $trip->bookings->count() ? $trip->bookings->count().' '.Str::plural('booking', $trip->bookings->count()) : null,
@@ -40,7 +41,7 @@
                     <span class="ix-tag hue-blue">Booking</span>
                     <x-status-badge :color="$booking->status->badgeColor()" :label="$booking->status->label()" />
                     <b class="bk-amount">{{ number_format($booking->totalCharged(), 2) }}</b>
-                    <span class="price-note">Booking #{{ $booking->id }}, {{ $booking->created_at->format('j M Y') }}</span>
+                    <span class="price-note">Booking #{{ $booking->number }}, {{ $booking->created_at->format('j M Y') }}</span>
                     <span class="price-due {{ $tone }}">{{ $label }}</span>
                 </a>
             @endforeach
@@ -71,14 +72,16 @@
                     <button type="submit" class="bk-btn is-small">Create quotation</button>
                 </form>
             @endif
-            @if ($canBook)
+            @if ($canBook && ! $accepted && $trip->enquiry)
+                <a href="{{ route('enquiries.book', $trip->enquiry) }}" class="bk-btn is-small">{{ $bookLabel }}</a>
+            @elseif ($canBook)
                 <form method="POST" action="{{ $accepted ? route('quotation-versions.booking.store', $accepted) : route('bookings.store') }}">
                     @csrf
                     @unless ($accepted)
                         <input type="hidden" name="customer_id" value="{{ $trip->customer_id }}">
                         <input type="hidden" name="trip_id" value="{{ $trip->id }}">
                     @endunless
-                    <button type="submit" class="bk-btn is-small">{{ $trip->bookings->isNotEmpty() ? 'Book again' : ($latest ? 'Book without waiting' : 'Book without a quotation') }}</button>
+                    <button type="submit" class="bk-btn is-small">{{ $bookLabel }}</button>
                 </form>
             @endif
         </div>

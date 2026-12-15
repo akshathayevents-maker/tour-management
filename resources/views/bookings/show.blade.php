@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Booking #'.$booking->id)
+@section('title', 'Booking #'.$booking->number)
 
 @section('content')
     @php
@@ -61,7 +61,7 @@
                         @if ($trip->travellers_count) &middot; {{ $trip->travellers_count }} {{ Str::plural('traveller', $trip->travellers_count) }} @endif
                     </p>
                     <p class="bk-hero-meta">
-                        Booking #{{ $booking->id }} &middot; Created {{ $booking->created_at->format('j M Y') }}
+                        Booking #{{ $booking->number }} &middot; Created {{ $booking->created_at->format('j M Y') }}
                         @if ($booking->acceptedQuotationVersion)
                             &middot; <a href="{{ route('quotation-versions.show', $booking->acceptedQuotationVersion) }}">From quotation V{{ $booking->acceptedQuotationVersion->version_number }}</a>
                         @endif
@@ -79,7 +79,7 @@
                     <details class="bk-fold">
                         <summary class="bk-hero-btn is-danger">Cancel booking</summary>
                         <form method="POST" action="{{ route('bookings.cancel', $booking) }}" class="bk-cancel"
-                              onsubmit="return confirm('Cancel this booking? This cannot be undone.');">
+                              data-confirm="Cancel this booking? This cannot be undone.">
                             @csrf
                             <label class="bk-label">Reason (optional)
                                 <input name="cancellation_reason" class="bk-input">
@@ -97,34 +97,10 @@
 
         <x-owner-bar :record="$booking" type="booking" />
 
-        {{-- ============ Readiness at a glance ============ --}}
-        <section class="bk-ready" aria-label="Trip readiness">
-            @foreach ($booking->readinessRows() as $row)
-                @php $unset = $row['label'] === 'Checklist' && $checklistTotal === 0; @endphp
-                <div class="dep-check {{ $unset ? '' : ($row['ok'] ? 'is-ok' : 'is-open') }}">
-                    <span class="dep-label">{{ $row['label'] === 'Other' ? 'Other services' : $row['label'] }}</span>
-                    <span class="dep-value">{{ $unset ? 'None added' : ($row['ok'] ? '✓ ' : '').$row['state'] }}</span>
-                </div>
-            @endforeach
-            @if ($booking->items->isEmpty())
-                <div class="dep-check is-open"><span class="dep-label">Services</span><span class="dep-value">None added</span></div>
-            @endif
-            @php $named = $trip->travellers->count(); @endphp
-            <div class="dep-check {{ $named > 0 && $named >= ($trip->travellers_count ?? 0) ? 'is-ok' : 'is-open' }}">
-                <span class="dep-label">Traveller names</span>
-                <span class="dep-value">{{ $named === 0 ? 'None added' : ($trip->travellers_count > $named ? "{$named} of {$trip->travellers_count} added" : '✓ '.$named.' added') }}</span>
-            </div>
-            <div class="dep-check {{ ! $booking->isBillable() ? '' : ($balance < 0 ? 'is-open' : ($sellTotal <= 0 ? '' : ($balance > 0 ? 'is-open' : 'is-ok'))) }}">
-                <span class="dep-label">Customer balance</span>
-                <span class="dep-value">{{ ! $booking->isBillable() ? 'Nothing due' : ($sellTotal <= 0 && $balance >= 0 ? 'Not priced' : ($balance > 0 ? number_format($balance, 2).' due' : ($balance < 0 ? 'Overpaid by '.number_format(abs($balance), 2) : '✓ Paid in full'))) }}</span>
-            </div>
-            @if ($supplierCost > 0)
-                <div class="dep-check {{ $supplierPayable > 0 ? 'is-open' : 'is-ok' }}">
-                    <span class="dep-label">Supplier balance</span>
-                    <span class="dep-value">{{ $supplierPayable > 0 ? number_format($supplierPayable, 2).' to pay' : '✓ Paid in full' }}</span>
-                </div>
-            @endif
-        </section>
+        {{-- ============ What is left, in order ============ --}}
+        @unless ($locked)
+            @include('bookings._next')
+        @endunless
 
         <div class="bk-grid">
             <div class="bk-col">
@@ -161,7 +137,7 @@
                     @if ($locked)
                         <p class="bk-foot">This booking is {{ strtolower($booking->status->label()) }} — services are read-only.</p>
                     @else
-                        <details class="bk-fold bk-foot" @if ($booking->items->isEmpty()) open @endif>
+                        <details class="bk-fold bk-foot" id="add-service" @if ($booking->items->isEmpty()) open @endif>
                             <summary class="bk-btn">+ Add a service</summary>
                             <form method="POST" action="{{ route('booking-items.store', $booking) }}" class="bk-form"
                                   data-supplier-suggestions data-suggestions-url="{{ route('bookings.supplier-suggestions', $booking) }}">
@@ -207,7 +183,7 @@
                 @include('travellers._panel', ['trip' => $trip])
 
                 {{-- ============ Money in ============ --}}
-                <section class="dash-panel is-money" aria-labelledby="payments-title">
+                <section class="dash-panel is-money" id="payments" aria-labelledby="payments-title">
                     <x-dash.panel-head id="payments-title" icon="payments" title="Customer payments" sub="Money coming in" />
                     @if ($sellTotal > 0 || $paidTotal > 0)
                         <div class="bk-sums">
@@ -239,7 +215,7 @@
                                 <details class="bk-fold">
                                     <summary class="bk-text-btn is-danger">Void</summary>
                                     <form method="POST" action="{{ route('customer-payments.void', $payment) }}" class="bk-inline"
-                                          onsubmit="return confirm('Void this payment? This cannot be undone — record a new payment to correct it.');">
+                                          data-confirm="Void this payment? This cannot be undone — record a new payment to correct it.">
                                         @csrf
                                         <label class="bk-label">Reason for voiding
                                             <input name="reason" required class="bk-input">
@@ -254,7 +230,7 @@
                     @endforelse
 
                     @if ($balance > 0)
-                        <details class="bk-fold bk-foot">
+                        <details class="bk-fold bk-foot" id="record-payment">
                             <summary class="bk-btn is-main">Record payment</summary>
                             <form method="POST" action="{{ route('customer-payments.store', $booking) }}" class="bk-form">
                                 @csrf
@@ -364,11 +340,11 @@
                 {{-- ============ Checklist ============ --}}
                 <section class="dash-panel is-opportunities" aria-labelledby="checklist-title">
                     <x-dash.panel-head id="checklist-title" icon="checklist" title="Checklist"
-                        :sub="$checklistTotal ? $checklistDone.' of '.$checklistTotal.' done' : null" />
+                        :sub="$checklistTotal ? $checklistDone.' of '.$checklistTotal.' done. Remove what does not apply.' : 'Your own reminders for this trip'" />
                     @if ($checklistTotal)
                         <span class="dep-bar bk-check-bar" role="img" aria-label="{{ $paidPct($checklistDone, $checklistTotal) }}% done"><span style="width: {{ $paidPct($checklistDone, $checklistTotal) }}%"></span></span>
                     @else
-                        <p class="dash-none">Nothing on the checklist yet.</p>
+                        <p class="dash-none">Nothing to tick. Add your own reminder below.</p>
                     @endif
                     @foreach (\App\Enums\ChecklistPhase::cases() as $phase)
                         @php $phaseItems = $booking->checklistItems->where('phase', $phase); @endphp

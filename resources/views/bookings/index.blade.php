@@ -59,7 +59,7 @@
                             <span class="desk-tag is-collect">Collect</span>
                             <span class="desk-main">
                                 <span class="desk-title">{{ $booking->customer->name }}, {{ $booking->trip->destination }}</span>
-                                <span class="desk-context">Booking #{{ $booking->id }}, {{ number_format($booking->totalPaid(), 0) }} of {{ number_format($booking->totalCharged(), 0) }} paid</span>
+                                <span class="desk-context">Booking #{{ $booking->number }}, {{ number_format($booking->totalPaid(), 0) }} of {{ number_format($booking->totalCharged(), 0) }} paid</span>
                             </span>
                             <span class="desk-when desk-relative">
                                 @if (! $start) Dates not set
@@ -83,13 +83,13 @@
         @if ($totalBookings > 0)
             <x-ix.tools :action="route('bookings.index')" placeholder="Customer, phone, destination or booking number" :keep="['status']" :filters="['balance', 'services', 'owner']">
                 <label class="bk-label">Payment
-                    <select name="balance" class="bk-input" onchange="this.form.submit()">
+                    <select name="balance" class="bk-input" data-auto-submit>
                         <option value="">Any</option>
                         <option value="outstanding" @selected(request('balance') === 'outstanding')>Still owes ({{ $outstandingBalanceCount }})</option>
                     </select>
                 </label>
                 <label class="bk-label">Services
-                    <select name="services" class="bk-input" onchange="this.form.submit()">
+                    <select name="services" class="bk-input" data-auto-submit>
                         <option value="">Any</option>
                         <option value="waiting" @selected(request('services') === 'waiting')>To confirm ({{ $awaitingSuppliersCount }})</option>
                     </select>
@@ -122,7 +122,7 @@
                 <article class="ix-row">
                     <div class="ix-cell is-first">
                         <a href="{{ route('bookings.show', $booking) }}" class="ix-place ix-link">{{ $booking->trip->destination }}</a>
-                        <span class="desk-context"><span class="work-ref">#{{ $booking->id }}</span> {{ $booking->customer->name }}</span>
+                        <span class="desk-context"><span class="work-ref">#{{ $booking->number }}</span> {{ $booking->customer->name }}</span>
                     </div>
                     <div class="ix-cell" data-label="Travel dates">
                         @if ($start)

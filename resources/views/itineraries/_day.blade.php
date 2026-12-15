@@ -55,7 +55,7 @@
                         <button type="submit" form="remove-day-{{ $day->id }}" class="bk-text-btn is-danger">Remove day</button>
                     </div>
                 </form>
-                <form method="POST" id="remove-day-{{ $day->id }}" action="{{ route('itinerary-days.destroy', $day) }}" onsubmit="return confirm('Remove this day and its activities?');">
+                <form method="POST" id="remove-day-{{ $day->id }}" action="{{ route('itinerary-days.destroy', $day) }}" data-confirm="Remove this day and its activities?">
                     @csrf @method('DELETE')
                 </form>
             </details>

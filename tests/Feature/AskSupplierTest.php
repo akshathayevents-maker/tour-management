@@ -57,7 +57,7 @@ class AskSupplierTest extends TestCase
     {
         $message = WhatsApp::supplierMessage($this->item, $this->booking);
 
-        foreach (['Hello Beach Hotel', 'Sea view rooms', 'Goa', 'Sun 10 Jan 2027 to Wed 13 Jan 2027 (3 nights)', 'Guests: 4', "Booking #{$this->booking->id}", 'Ask Tours'] as $text) {
+        foreach (['Hello Beach Hotel', 'Sea view rooms', 'Goa', 'Sun 10 Jan 2027 to Wed 13 Jan 2027 (3 nights)', 'Guests: 4', "Booking #{$this->booking->number}", 'Ask Tours'] as $text) {
             $this->assertStringContainsString($text, $message);
         }
         foreach (['54321', '54,321', '43210', '43,210', 'Private Person', '9811122233'] as $secret) {

@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\CleanInput;
 use App\Http\Middleware\EnsureCompanyIsActive;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(SecurityHeaders::class);
+        $middleware->prependToGroup('web', CleanInput::class);
+
+        // A new password signs out every other device.
+        $middleware->authenticateSessions();
+
         $middleware->appendToGroup('web', [
             EnsureCompanyIsActive::class,
         ]);

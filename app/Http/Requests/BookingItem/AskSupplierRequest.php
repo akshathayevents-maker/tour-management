@@ -32,6 +32,6 @@ class AskSupplierRequest extends FormRequest
 
     protected function getRedirectUrl(): string
     {
-        return route('bookings.show', $this->route('bookingItem')->booking_id);
+        return route('bookings.show', $this->route('bookingItem')->booking);
     }
 }

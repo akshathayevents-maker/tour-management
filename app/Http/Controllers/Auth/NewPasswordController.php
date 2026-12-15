@@ -53,9 +53,10 @@ class NewPasswordController extends Controller
 
         if ($status !== Password::PASSWORD_RESET) {
             throw ValidationException::withMessages([
-                'email' => [$status === Password::INVALID_TOKEN
-                    ? 'This link has expired or was already used. Ask your admin to send a new one.'
-                    : trans($status)],
+                'email' => [$status === Password::RESET_THROTTLED
+                    ? trans($status)
+                    // Same words when no such user exists, so nobody can test which emails have an account.
+                    : 'This link has expired or was already used. Ask your admin to send a new one.'],
             ]);
         }
 

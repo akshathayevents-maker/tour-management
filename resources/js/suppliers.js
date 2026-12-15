@@ -114,9 +114,11 @@ document.querySelectorAll('[data-supplier-suggestions]').forEach((form) => {
         const chosen = select.selectedOptions[0];
         const keep = chosen?.value ? { id: chosen.value, label: chosen.dataset.name ?? chosen.textContent.trim() } : null;
         suppliers = new Map();
-        select.replaceChildren(new Option('Supplier (optional)', ''));
+        select.replaceChildren(new Option(select.dataset.blank ?? 'Supplier (optional)', ''));
 
         GROUPS.forEach(([key, label]) => {
+            // When changing hotel, the one being replaced is not a choice.
+            groups[key] = groups[key].filter((supplier) => String(supplier.id) !== form.dataset.currentSupplier);
             if (!groups[key].length) return;
             const group = document.createElement('optgroup');
             group.label = label;

@@ -19,6 +19,13 @@
         @endphp
 
         <div class="dash">
+            @if (auth()->user()->isCompanyAdmin() && blank(auth()->user()->company->phone))
+                <x-alert type="warning">
+                    Your company has no phone number saved, so customers get no WhatsApp button on their quotation and trip pages.
+                    <a href="{{ route('company-settings.edit') }}" class="font-semibold underline whitespace-nowrap">Add it in company settings</a>
+                </x-alert>
+            @endif
+
             {{-- ============ SECTION 1 — Welcome & actions ============ --}}
             <div class="dash-hero mb-5">
                 <div class="dash-hero-main">

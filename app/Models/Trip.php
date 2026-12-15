@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\BookingStatus;
 use App\Enums\TripStatus;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasCompanyNumber;
 use App\Models\Concerns\HasOwner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 ])]
 class Trip extends Model
 {
-    use BelongsToCompany, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToCompany, HasCompanyNumber, HasFactory, HasOwner, SoftDeletes;
 
     protected function casts(): array
     {
@@ -74,7 +76,7 @@ class Trip extends Model
      */
     public function activeBooking(): ?Booking
     {
-        return $this->bookings->firstWhere('status', '!=', \App\Enums\BookingStatus::Cancelled)
+        return $this->bookings->firstWhere('status', '!=', BookingStatus::Cancelled)
             ?? $this->bookings->first();
     }
 

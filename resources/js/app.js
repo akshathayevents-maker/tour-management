@@ -1,14 +1,40 @@
 import './forms.js';
+import './hotels.js';
 import './payments.js';
 import './suppliers.js';
 import './templates.js';
 import './builder.js';
 import './search.js';
+import './print.js';
+
+// The pages allow no code inside HTML attributes, so small behaviours are named
+// by a data attribute and live here. The question is asked while the event is
+// still on its way down, before anything else reacts to the form being sent.
+document.addEventListener('submit', (event) => {
+    const question = event.target.dataset?.confirm;
+    if (question && !confirm(question)) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+}, true);
+
+document.addEventListener('change', (event) => {
+    if (event.target.matches('[data-auto-submit]')) event.target.form.submit();
+});
+
+document.addEventListener('focusin', (event) => {
+    if (event.target.matches('[data-select-all]')) event.target.select();
+});
+
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-set-name]');
+    if (button) button.form.elements[button.dataset.setName].value = button.dataset.setValue;
+});
 
 // Global duplicate-submission guard: disables submit controls while a form
 // request is in flight, and restores them on back/forward-cache restore.
 // Skips forms that already had their submission cancelled (e.g. a dismissed
-// confirm() dialog via onsubmit="return confirm(...)") since defaultPrevented
+// data-confirm question) since defaultPrevented
 // is already set by the time this bubble-phase listener runs.
 document.addEventListener('submit', (event) => {
     if (event.defaultPrevented) return;
@@ -136,4 +162,22 @@ document.addEventListener('click', (event) => {
 
     desk.querySelectorAll('[data-desk-filter]').forEach((el) => el.setAttribute('aria-pressed', String(el === button)));
     desk.querySelectorAll('[data-desk-row]').forEach((el) => { el.hidden = key !== '' && el.dataset.deskRow !== key; });
+});
+
+// "Add price", "Choose supplier" and the like: open the folded form they point
+// at, bring it into view and put the cursor in the field to fill in.
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-open-target]');
+    const target = link && document.getElementById(link.hash.slice(1));
+    if (!target) return;
+
+    event.preventDefault();
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    const field = link.dataset.focus && target.querySelector(`[name="${link.dataset.focus}"]`);
+    (field || target.querySelector('summary, input, textarea, select'))?.focus({ preventScroll: true });
+    target.classList.remove('is-pointed');
+    void target.offsetWidth;
+    target.classList.add('is-pointed');
 });

@@ -33,7 +33,7 @@
                 <a href="{{ route('suppliers.index') }}" class="rounded-md px-3 py-2 text-xs font-semibold text-white/90 hover:text-white" style="border: 1px solid rgba(255,255,255,0.18);">
                     Supplier directory
                 </a>
-                <button type="button" onclick="window.print()" class="rounded-md px-3 py-2 text-xs font-semibold text-white/90 hover:text-white" style="border: 1px solid rgba(255,255,255,0.18);">
+                <button type="button" data-print class="rounded-md px-3 py-2 text-xs font-semibold text-white/90 hover:text-white" style="border: 1px solid rgba(255,255,255,0.18);">
                     Print
                 </button>
                 <a href="{{ route('bookings.index') }}" class="rounded-md px-3.5 py-2 text-xs font-semibold" style="background: #D98262; color: #fff;">

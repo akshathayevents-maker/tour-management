@@ -66,7 +66,7 @@ class SupplierCalendarController extends Controller
         $supplierMatches = fn ($q) => $q->where(fn ($s) => $s->whereLike('name', "%{$search}%")->orWhereLike('operating_location', "%{$search}%"));
 
         $filters = fn ($q) => $q
-            ->when($request->filled('supplier_id'), fn ($qq) => $qq->where('supplier_id', $request->input('supplier_id')))
+            ->when($request->filled('supplier_id'), fn ($qq) => $qq->where('supplier_id', Supplier::idFromKey($request->input('supplier_id')) ?? 0))
             ->when($request->filled('category'), fn ($qq) => $qq->where('category', $request->input('category')))
             ->when($request->filled('booking_status'), fn ($qq) => $qq->whereHas('booking', fn ($b) => $b->where('status', $request->input('booking_status'))))
             ->when($search !== '', fn ($qq) => $qq->where(fn ($any) => $any
@@ -97,7 +97,7 @@ class SupplierCalendarController extends Controller
             default => null,
         };
         $noteFilters = fn ($q) => $q
-            ->when($request->filled('supplier_id'), fn ($qq) => $qq->where('supplier_id', $request->input('supplier_id')))
+            ->when($request->filled('supplier_id'), fn ($qq) => $qq->where('supplier_id', Supplier::idFromKey($request->input('supplier_id')) ?? 0))
             ->when($supplierTypes, fn ($qq) => $qq->whereHas('supplier', fn ($s) => $s->whereIn('type', $supplierTypes)))
             ->when($search !== '', fn ($qq) => $qq->where(fn ($any) => $any
                 ->whereHas('supplier', $supplierMatches)

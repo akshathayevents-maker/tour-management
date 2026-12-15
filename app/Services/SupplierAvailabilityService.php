@@ -8,6 +8,7 @@ use App\Models\Supplier;
 use App\Models\SupplierAvailability;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * What the team knows about a supplier on given dates.
@@ -91,6 +92,30 @@ class SupplierAvailabilityService
             && $item->start_at !== null
             && $start->toDateString() >= $item->start_at->toDateString()
             && $end->toDateString() <= ($item->end_at ?? $item->start_at)->toDateString();
+    }
+
+    /**
+     * The "not available" note staff should hear about before using this
+     * supplier on these dates, or null. It never stops a save: they may have
+     * just been told a room is free.
+     */
+    public function noticeFor(?Supplier $supplier, ?Carbon $start, ?Carbon $end, ?BookingItem $item = null): ?SupplierAvailability
+    {
+        if (! $supplier || ! $start || $this->alreadyHeldBy($item, $supplier->id, $start, $end ?? $start)) {
+            return null;
+        }
+
+        return $this->onDates(collect([$supplier]), $start, $end ?? $start)[$supplier->id]['notice'];
+    }
+
+    /** What a service keeps on record when it was taken against such a note. */
+    public function overrideRecord(?SupplierAvailability $notice, ?int $userId): array
+    {
+        return [
+            'conflict_overridden_by' => $notice ? $userId : null,
+            'conflict_overridden_at' => $notice ? now() : null,
+            'conflict_override_reason' => $notice ? Str::limit('Marked not available: '.$notice->summary(), 250) : null,
+        ];
     }
 
     /** Record a "no". Hearing the same thing again refreshes the note instead of adding a copy. */

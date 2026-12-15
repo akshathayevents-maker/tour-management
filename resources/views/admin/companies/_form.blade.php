@@ -20,7 +20,8 @@
             <div class="fm-grid">
                 <x-fm.field name="phone" label="Phone" type="tel" inputmode="tel" :value="$company?->phone" autocomplete="off" maxlength="30" placeholder="With country code" />
                 <x-fm.field name="email" label="Email" type="email" inputmode="email" :value="$company?->email" autocomplete="off" autocapitalize="off" maxlength="255" />
-                <div class="fm-field is-wide"><p class="fm-note">Shown on printed documents. Customers also use the phone number to reply to a shared quotation on WhatsApp.</p></div>
+                <x-fm.field name="address" label="Address" type="textarea" wide :value="$company?->address" autocomplete="off" maxlength="500" />
+                <div class="fm-field is-wide"><p class="fm-note">Shown on printed documents. Customers also use the phone number to reply to a shared quotation on WhatsApp. The company's admin can change these too.</p></div>
             </div>
         </x-fm.panel>
         </x-slot:side>

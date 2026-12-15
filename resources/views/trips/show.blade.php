@@ -25,7 +25,7 @@
 
     // label, value, and whether it is settled (null: not judged)
     $checks = [
-        ['Day plan', $planned === 0 ? 'Not started' : ($planned < $toPlan ? "{$planned} of {$toPlan} days planned" : "{$planned} ".Str::plural('day', $planned).' planned'), $planned > 0 && $planned >= $toPlan],
+        ['Day plan', $planned === 0 ? ($live->isNotEmpty() ? 'Not made, optional' : 'Not started') : ($planned < $toPlan ? "{$planned} of {$toPlan} days planned" : "{$planned} ".Str::plural('day', $planned).' planned'), $planned === 0 && $live->isNotEmpty() ? null : $planned > 0 && $planned >= $toPlan],
         ['Traveller names', $named === 0 ? 'None added' : ($trip->travellers_count > $named ? "{$named} of {$trip->travellers_count} added" : "{$named} added"), $named > 0 && $named >= ($trip->travellers_count ?? 0)],
         ['Quotation', match (true) {
             $version !== null => "V{$version->version_number} ".mb_strtolower($version->isExpired() ? 'Expired' : $version->status->label()),
@@ -78,7 +78,7 @@
                     ])->filter()->join(' · ') }}
                 </p>
                 <p class="bk-hero-meta">
-                    Trip #{{ $trip->id }} &middot; Planned {{ $trip->created_at->format('j M Y') }}
+                    Trip #{{ $trip->number }} &middot; Planned {{ $trip->created_at->format('j M Y') }}
                     @if ($trip->enquiry) &middot; <a href="{{ route('enquiries.show', $trip->enquiry) }}">From their enquiry</a> @endif
                 </p>
             </div>
@@ -112,6 +112,7 @@
             @include('travellers._panel')
         </div>
         <div class="bk-col">
+            @if ($trip->enquiry) <x-enquiry-wishes :enquiry="$trip->enquiry" /> @endif
             @include('trips._price', ['budget' => $trip->enquiry?->budget])
             @include('follow_ups._panel', ['subjectType' => 'trip', 'subjectId' => $trip->id, 'hideSubject' => true])
             <x-dash.activity-log :activities="$activities" :total="$activityTotal" />

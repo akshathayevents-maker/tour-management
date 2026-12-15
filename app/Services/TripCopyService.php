@@ -83,13 +83,15 @@ class TripCopyService
         }
 
         $version = $this->quotations->createFirstVersion($to->quotation()->create());
-        $version->update(['terms' => $this->quotedVersion($from)?->terms]);
+        if ($terms = $this->quotedVersion($from)?->terms) {
+            $version->update(['terms' => $terms]);
+        }
 
         foreach ($services as $order => $service) {
             $version->lineItems()->create([...$service, 'sell_price' => $service['sell_price'] ?? 0, 'sort_order' => $order]);
         }
 
-        activity()->performedOn($version)->causedBy(auth()->user())->log("Quotation V1 created with the prices of trip #{$from->id}.");
+        activity()->performedOn($version)->causedBy(auth()->user())->log("Quotation V1 created with the prices of trip #{$from->number}.");
     }
 
     private function quotedVersion(Trip $trip): ?QuotationVersion

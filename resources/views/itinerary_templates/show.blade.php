@@ -35,7 +35,7 @@
                 </form>
             @endcan
             @can('delete', $template)
-                <form method="POST" action="{{ route('itinerary-templates.destroy', $template) }}" onsubmit="return confirm('Delete this template? Trips already generated from it are not affected.');">
+                <form method="POST" action="{{ route('itinerary-templates.destroy', $template) }}" data-confirm="Delete this template? Trips already generated from it are not affected.">
                     @csrf @method('DELETE')
                     <button type="submit" class="bk-hero-btn is-danger">Delete</button>
                 </form>

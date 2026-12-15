@@ -14,7 +14,7 @@
     <x-fm.form title="Copy trip" :action="route('trips.copy.store', $trip)" :back="route('trips.show', $trip)" back-label="Back to trip" submit="Create the copy"
         :summary="['customer_id' => 'Customer', 'destination' => 'Destination', 'dates' => 'Dates', 'travellers_count' => 'Travellers']">
         <x-slot:intro>
-            Makes a new trip from <strong>{{ $trip->destination }}</strong>, trip #{{ $trip->id }}{{ $trip->customer ? ' for '.$trip->customer->name : '' }}. The old trip stays as it is.
+            Makes a new trip from <strong>{{ $trip->destination }}</strong>, trip #{{ $trip->number }}{{ $trip->customer ? ' for '.$trip->customer->name : '' }}. The old trip stays as it is.
         </x-slot:intro>
 
         <x-fm.cols>

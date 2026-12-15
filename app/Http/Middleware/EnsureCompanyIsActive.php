@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Blocks access for company users whose company (or own account) has been
- * deactivated. Super admins have no company and are never blocked here.
+ * deactivated, and says why. Super admins have no company to check.
  */
 class EnsureCompanyIsActive
 {
@@ -17,16 +17,26 @@ class EnsureCompanyIsActive
     {
         $user = $request->user();
 
-        if ($user && ! $user->isSuperAdmin()) {
-            if (! $user->is_active || ! $user->company || ! $user->company->is_active) {
-                auth()->logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
+        $problem = match (true) {
+            ! $user => null,
+            ! $user->is_active => 'Your account is switched off. Ask your company admin to switch it on again.',
+            $user->isSuperAdmin() => null,
+            ! $user->company?->is_active => 'Your company account is switched off. Please contact support.',
+            default => null,
+        };
 
-                throw new AuthenticationException('Your company account has been deactivated. Please contact support.');
-            }
+        if ($problem === null) {
+            return $next($request);
         }
 
-        return $next($request);
+        auth()->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        if ($request->expectsJson()) {
+            throw new AuthenticationException($problem);
+        }
+
+        return redirect()->route('login')->withErrors(['email' => $problem]);
     }
 }

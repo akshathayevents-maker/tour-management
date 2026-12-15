@@ -115,7 +115,7 @@ class TripController extends Controller
         ]);
     }
 
-    public function create(Request $request, FormSuggestionService $suggestions): View
+    public function create(Request $request, FormSuggestionService $suggestions): View|RedirectResponse
     {
         $this->authorize('create', Trip::class);
 
@@ -123,10 +123,15 @@ class TripController extends Controller
         $enquiry = null;
 
         if ($request->filled('enquiry_id')) {
-            $enquiry = Enquiry::with('customer')->findOrFail($request->integer('enquiry_id'));
+            $enquiry = Enquiry::with('customer')->findOrFail(Enquiry::idFromKey($request->query('enquiry_id')) ?? 0);
             $customer = $enquiry->customer;
+
+            // An old tab or a saved link: the plan was started already.
+            if ($enquiry->trip) {
+                return redirect()->route('trips.show', $enquiry->trip);
+            }
         } elseif ($request->filled('customer_id')) {
-            $customer = Customer::findOrFail($request->integer('customer_id'));
+            $customer = Customer::findByKey($request->query('customer_id'));
         }
 
         return view('trips.create', [
@@ -140,14 +145,27 @@ class TripController extends Controller
     public function store(StoreTripRequest $request, SalesStageService $sales): RedirectResponse
     {
         $trip = DB::transaction(function () use ($request, $sales) {
+            // Two clicks or two people must not plan the same enquiry twice.
+            $enquiry = $request->filled('enquiry_id')
+                ? Enquiry::query()->lockForUpdate()->findOrFail($request->validated('enquiry_id'))
+                : null;
+
+            if ($enquiry?->trip) {
+                return $enquiry->trip;
+            }
+
             $trip = Trip::create([
                 ...$request->safe()->except(['new_customer_name', 'new_customer_phone']),
-                'customer_id' => $request->resolveCustomerId(),
+                'customer_id' => $enquiry->customer_id ?? $request->resolveCustomerId(),
             ]);
             $sales->tripPlanned($trip);
 
             return $trip;
         });
+
+        if (! $trip->wasRecentlyCreated) {
+            return redirect()->route('trips.show', $trip)->with('status', 'This enquiry already had a trip. Here it is.');
+        }
 
         activity()->performedOn($trip)->causedBy(request()->user())->log("Trip to \"{$trip->destination}\" created.");
 
@@ -161,7 +179,7 @@ class TripController extends Controller
         $this->authorize('view', $trip);
 
         $trip->load([
-            'customer', 'enquiry', 'owner', 'travellers',
+            'customer', 'enquiry.hotels', 'owner', 'travellers',
             'itinerary.days.items',
             'quotation.versions.lineItems',
             'bookings.items', 'bookings.payments', 'bookings.invoices',

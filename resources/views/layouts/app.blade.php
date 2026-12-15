@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Dashboard') · {{ $brand }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         // Read theme + sidebar-collapse preference before first paint, so
         // there's no flash of the wrong theme or a sidebar that visibly
         // snaps to its collapsed width after load.

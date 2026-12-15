@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Invoice {{ $invoice->invoice_number }} · {{ $invoice->company->name }}</title>
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/print.js'])
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -34,20 +34,13 @@
 
     <div class="no-print sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between">
         <a href="{{ route('invoices.show', $invoice) }}" class="text-sm text-slate-500 hover:text-slate-900">&larr; Back to invoice</a>
-        <button type="button" onclick="window.print()" class="rounded-md bg-brand-700 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-800">Print</button>
+        <button type="button" data-print class="rounded-md bg-brand-700 text-white text-sm font-semibold px-4 py-2 hover:bg-brand-800">Print</button>
     </div>
 
     <div class="print-page px-10 py-10 sm:px-14 sm:py-12">
         {{-- Business header --}}
         <div class="flex items-start justify-between border-b border-slate-200 pb-6 mb-6">
-            <div>
-                <p class="text-lg font-semibold tracking-tight text-slate-900">{{ $company->name }}</p>
-                @if ($company->email || $company->phone)
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        {{ collect([$company->email, $company->phone])->filter()->join(' · ') }}
-                    </p>
-                @endif
-            </div>
+            <x-print-company :company="$company" />
             <div class="text-right">
                 <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Invoice</p>
                 <p class="text-lg font-semibold text-slate-900">{{ $invoice->invoice_number }}</p>
@@ -74,7 +67,7 @@
             <div>
                 <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5">Reference</p>
                 <dl class="text-xs text-slate-600 space-y-1">
-                    <div class="flex justify-between gap-4"><dt class="text-slate-400">Booking</dt><dd class="font-medium text-slate-900">#{{ $invoice->booking_id }}</dd></div>
+                    <div class="flex justify-between gap-4"><dt class="text-slate-400">Booking</dt><dd class="font-medium text-slate-900">#{{ $invoice->booking->number }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-400">Trip</dt><dd class="font-medium text-slate-900">{{ $invoice->booking->trip->destination }}</dd></div>
                 </dl>
             </div>

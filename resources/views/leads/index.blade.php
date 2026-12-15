@@ -71,7 +71,7 @@
         @if ($totalLeads > 0)
             <x-ix.tools :action="route('leads.index')" placeholder="Name, phone or destination" :keep="['status']" :filters="['follow_up', 'owner']">
                 <label class="bk-label">Follow-up
-                    <select name="follow_up" class="bk-input" onchange="this.form.submit()">
+                    <select name="follow_up" class="bk-input" data-auto-submit>
                         <option value="">Any</option>
                         <option value="overdue" @selected(request('follow_up') === 'overdue')>Late ({{ $overdueCount }})</option>
                         <option value="none" @selected(request('follow_up') === 'none')>None planned ({{ $unplannedCount }})</option>

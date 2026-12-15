@@ -381,8 +381,8 @@ class SupplierPaymentTest extends TestCase
 
         $bookingId = $itemB->booking_id;
 
-        $this->actingAs($userA)->get(route('bookings.show', $bookingId))->assertNotFound();
-        $this->actingAs($userA)->get(route('suppliers.show', $supplierB->id))->assertNotFound();
+        $this->actingAs($userA)->get(route('bookings.show', Booking::keyFor($bookingId)))->assertNotFound();
+        $this->actingAs($userA)->get(route('suppliers.show', $supplierB))->assertNotFound();
     }
 
     public function test_supplier_payment_history_scoped_to_company_on_booking_page(): void

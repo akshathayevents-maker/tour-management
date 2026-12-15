@@ -11,7 +11,7 @@
         <x-fm.panel tone="is-opportunities" icon="services" title="What they provide">
             <div class="fm-grid">
                 <x-fm.field name="name" label="Supplier name" wide required :value="$supplier?->name" :autofocus="! $supplier" autocomplete="off" autocapitalize="words" maxlength="255" enterkeyhint="next" placeholder="Business name"
-                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->id]) }}" data-param="name" />
+                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->getRouteKey()]) }}" data-param="name" />
                 <x-fm.choices name="type" label="Type" :value="$supplier ? $supplier->type?->value : request('type')"
                     :options="collect(App\Enums\SupplierType::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()])->when($supplier, fn ($types) => $types->put('', 'Not set'))" />
                 <x-fm.field name="operating_location" label="Location" wide :value="$supplier ? $supplier->operating_location : request('operating_location')" :list="$locations" autocomplete="off" autocapitalize="words" maxlength="255" placeholder="City or area they work in">
@@ -41,7 +41,7 @@
         <x-fm.panel tone="is-bookings" icon="people" title="How to reach them" optional>
             <div class="fm-grid">
                 <x-fm.field name="phone" label="Phone" :value="$supplier?->phone" type="tel" inputmode="tel" autocomplete="off" maxlength="30"
-                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->id]) }}" />
+                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->getRouteKey()]) }}" />
                 <x-fm.field name="whatsapp" label="WhatsApp" :value="$supplier?->whatsapp" type="tel" inputmode="tel" autocomplete="off" maxlength="30">
                     <label class="fm-same"><input type="checkbox" data-fm-same="phone" data-target="whatsapp"> Same as phone</label>
                 </x-fm.field>

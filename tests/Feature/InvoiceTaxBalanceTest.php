@@ -62,7 +62,7 @@ class InvoiceTaxBalanceTest extends TestCase
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('money'))->assertOk()->viewData('customerTotal'));
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('bookings.index'))->assertOk()->viewData('outstandingBalanceTotal'));
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.index'))->assertOk()->viewData('stats')['outstandingTotal']);
-        $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.show', $this->booking->customer_id))->assertOk()->viewData('outstandingBalance'));
+        $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.show', $this->booking->customer))->assertOk()->viewData('outstandingBalance'));
     }
 
     public function test_invoiced_tax_is_owed_until_it_is_paid(): void
@@ -74,7 +74,7 @@ class InvoiceTaxBalanceTest extends TestCase
 
         $this->pay(10000)->assertSessionHasNoErrors();
         $this->assertOwes(500.0);
-        $this->get(route('trips.show', $this->booking->trip_id))->assertSee('500.00 due')->assertDontSee('Paid in full');
+        $this->get(route('trips.show', $this->booking->trip))->assertSee('500.00 due')->assertDontSee('Paid in full');
 
         $this->pay(500.01)->assertSessionHasErrors('amount');
         $this->pay(500)->assertSessionHasNoErrors();

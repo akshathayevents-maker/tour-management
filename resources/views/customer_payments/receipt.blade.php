@@ -29,7 +29,7 @@
                 </p>
                 <p class="bk-hero-meta">
                     Paid {{ $payment->paid_at->format('j M Y') }}@if ($payment->creator), recorded by {{ $payment->creator->name }}@endif
-                    &middot; <a href="{{ route('bookings.show', $booking) }}">Booking #{{ $booking->id }}</a>
+                    &middot; <a href="{{ route('bookings.show', $booking) }}">Booking #{{ $booking->number }}</a>
                 </p>
             </div>
         </div>

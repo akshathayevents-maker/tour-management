@@ -6,6 +6,7 @@ use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
 use App\Enums\QuotationLineCategory;
 use App\Models\Concerns\BelongsToCompany;
+use App\Services\BookingChecklistService;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,16 @@ use Illuminate\Support\Facades\DB;
 class BookingItem extends Model
 {
     use BelongsToCompany, HasFactory;
+
+    protected static function booted(): void
+    {
+        // A first hotel or cab brings its check-in or pickup reminder.
+        static::saved(function (BookingItem $item) {
+            if ($item->wasRecentlyCreated || $item->wasChanged(['category', 'supplier_id', 'status'])) {
+                app(BookingChecklistService::class)->syncLater($item->booking_id);
+            }
+        });
+    }
 
     protected function casts(): array
     {

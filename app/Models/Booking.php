@@ -6,6 +6,7 @@ use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
 use App\Enums\InvoiceStatus;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasCompanyNumber;
 use App\Models\Concerns\HasOwner;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 ])]
 class Booking extends Model
 {
-    use BelongsToCompany, HasFactory, HasOwner;
+    use BelongsToCompany, HasCompanyNumber, HasFactory, HasOwner;
 
     protected function casts(): array
     {
@@ -84,7 +85,7 @@ class Booking extends Model
 
     public function payments(): HasMany
     {
-        return $this->hasMany(CustomerPayment::class)->orderByDesc('paid_at');
+        return $this->hasMany(CustomerPayment::class)->chaperone()->orderByDesc('paid_at');
     }
 
     public function instalments(): HasMany

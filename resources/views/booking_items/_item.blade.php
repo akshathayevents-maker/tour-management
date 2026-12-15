@@ -28,6 +28,7 @@
                 @if ($item->confirmation_number) &middot; Ref: {{ $item->confirmation_number }} @endif
             </span>
             @if ($item->voucher_note) <span class="desk-context">On voucher: {{ $item->voucher_note }}</span> @endif
+            @if ($item->conflict_overridden_at && ! $cancelled && $item->status !== \App\Enums\BookingItemStatus::Confirmed) <span class="desk-context is-open">{{ $item->conflict_override_reason }}</span> @endif
             @if ($item->notes) <span class="desk-context">{{ $item->notes }}</span> @endif
         </div>
         <b class="bk-amount">{{ $item->sell_price !== null ? number_format($item->sell_price, 2) : 'Not priced' }}</b>
@@ -41,7 +42,7 @@
                     $isConfirmedItem = $item->status === \App\Enums\BookingItemStatus::Confirmed;
                     $retry = (int) old('asked_item') === $item->id;
                 @endphp
-                <details class="bk-fold" name="item-{{ $item->id }}" @if ($retry) open @endif>
+                <details class="bk-fold" name="item-{{ $item->id }}" id="item-{{ $item->id }}-ask" @if ($retry) open @endif>
                     <summary class="bk-btn is-small {{ $item->status === \App\Enums\BookingItemStatus::Pending ? 'is-main' : '' }}">{{ $isConfirmedItem ? 'Recheck on WhatsApp' : 'Ask on WhatsApp' }}</summary>
                     <form method="POST" action="{{ route('booking-items.ask-supplier', $item) }}" target="_blank" data-no-busy data-share-form class="ask-form">
                         @csrf
@@ -61,10 +62,11 @@
                     </form>
                 </details>
             @endif
-            <details class="bk-fold" name="item-{{ $item->id }}">
+            @includeWhen($item->category === \App\Enums\QuotationLineCategory::Hotel, 'booking_items._hotel')
+            <details class="bk-fold" name="item-{{ $item->id }}" id="item-{{ $item->id }}-edit">
                 <summary class="bk-btn is-small">Edit</summary>
                 <form method="POST" action="{{ route('booking-items.update', $item) }}" class="bk-form"
-                      data-supplier-suggestions data-suggestions-url="{{ route('bookings.supplier-suggestions', $item->booking_id) }}"
+                      data-supplier-suggestions data-suggestions-url="{{ route('bookings.supplier-suggestions', \App\Models\Booking::keyFor($item->booking_id)) }}"
                       data-exclude-item-id="{{ $item->id }}">
                     @csrf
                     @method('PATCH')
@@ -142,7 +144,7 @@
                     @foreach ($otherStatuses as $status)
                         @php $isCancel = $status === \App\Enums\BookingItemStatus::Cancelled; @endphp
                         <form method="POST" action="{{ route('booking-items.status', $item) }}"
-                              @if ($isCancel) onsubmit="return confirm('Cancel this service?');" @endif>
+                              @if ($isCancel) data-confirm="Cancel this service?" @endif>
                             @csrf
                             @method('PATCH')
                             <input type="hidden" name="status" value="{{ $status->value }}">

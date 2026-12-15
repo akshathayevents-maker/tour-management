@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Enums\BookingItemStatus;
+use App\Enums\QuotationLineCategory;
 use App\Http\Requests\BookingItem\AskSupplierRequest;
+use App\Http\Requests\BookingItem\ChangeHotelRequest;
 use App\Http\Requests\BookingItem\StoreBookingItemRequest;
 use App\Http\Requests\BookingItem\UpdateBookingItemRequest;
 use App\Http\Requests\BookingItem\UpdateBookingItemStatusRequest;
@@ -16,7 +18,7 @@ use App\Support\WhatsApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 
 class BookingItemController extends Controller
 {
@@ -85,13 +87,8 @@ class BookingItemController extends Controller
             return null;
         }
 
-        $notice = $supplier && $start
-            ? $this->availability->onDates(collect([$supplier]), $start, $end)[$supplier->id]['notice']
-            : null;
-
-        $data['conflict_overridden_by'] = $notice ? $request->user()->id : null;
-        $data['conflict_overridden_at'] = $notice ? now() : null;
-        $data['conflict_override_reason'] = $notice ? Str::limit('Marked not available: '.$notice->summary(), 250) : null;
+        $notice = $this->availability->noticeFor($supplier, $start, $end);
+        $data = [...$data, ...$this->availability->overrideRecord($notice, $request->user()->id)];
 
         return $notice;
     }
@@ -109,6 +106,59 @@ class BookingItemController extends Controller
         }
 
         return $response;
+    }
+
+    /**
+     * Another hotel for the same stay, usually because the first one is full.
+     * The new one has agreed to nothing yet, so the service starts again at
+     * Pending, without the old hotel's number and cost. The customer's price stays.
+     */
+    public function changeHotel(ChangeHotelRequest $request, BookingItem $bookingItem): RedirectResponse
+    {
+        $booking = $bookingItem->booking;
+
+        if ($booking->isOperationallyLocked()) {
+            abort(422, 'This booking is '.$booking->status->label().' — the hotel can no longer be changed.');
+        }
+
+        if ($bookingItem->status === BookingItemStatus::Cancelled || $bookingItem->category !== QuotationLineCategory::Hotel) {
+            abort(422, 'Only a hotel service that is not cancelled can get another hotel.');
+        }
+
+        if ($bookingItem->totalPaidToSupplier() > 0) {
+            abort(422, 'This hotel was already paid. Cancel the service and add a new one, so the payment stays with the right hotel.');
+        }
+
+        $old = $bookingItem->supplier;
+        $new = Supplier::findOrFail($request->integer('supplier_id'));
+
+        $notice = DB::transaction(function () use ($request, $bookingItem, $booking, $old, $new) {
+            if ($old && $bookingItem->start_at && $request->boolean('old_not_available')) {
+                $this->availability->markNotAvailable($old, [
+                    'starts_on' => $bookingItem->start_at, 'ends_on' => $bookingItem->end_at, 'reason' => 'Sold out',
+                ], $request->user()->id);
+            }
+
+            $notice = $this->availability->noticeFor($new, $bookingItem->start_at, $bookingItem->end_at);
+            $was = $old ? " from {$old->name} ({$bookingItem->status->label()}".($bookingItem->confirmation_number ? ", ref {$bookingItem->confirmation_number}" : '').')' : '';
+
+            $bookingItem->update([
+                'supplier_id' => $new->id,
+                'status' => BookingItemStatus::Pending,
+                'cost' => $request->validated('cost'),
+                'confirmation_number' => null,
+                'supplier_name_snapshot' => null,
+                'supplier_phone_snapshot' => null,
+                ...$this->availability->overrideRecord($notice, $request->user()->id),
+            ]);
+
+            activity()->performedOn($booking)->causedBy($request->user())
+                ->log("Hotel on \"{$bookingItem->description}\" changed{$was} to {$new->name}.");
+
+            return $notice;
+        });
+
+        return $this->saved($request, $bookingItem->refresh(), "Hotel is now {$new->name}. Ask them to confirm.", $notice);
     }
 
     /** Opens WhatsApp with the question typed in. A pending service becomes requested. */

@@ -20,15 +20,15 @@
                 <input type="search" name="q" value="{{ is_string(request('q')) ? request('q') : '' }}" placeholder="Customer, place or supplier" class="bk-input">
             </label>
             <label class="bk-label">Supplier
-                <select name="supplier_id" class="bk-input" onchange="this.form.submit()">
+                <select name="supplier_id" class="bk-input" data-auto-submit>
                     <option value="">All suppliers</option>
                     @foreach ($suppliers as $supplier)
-                        <option value="{{ $supplier->id }}" @selected(request('supplier_id') == $supplier->id)>{{ $supplier->name }}</option>
+                        <option value="{{ $supplier->getRouteKey() }}" @selected(request('supplier_id') === $supplier->getRouteKey())>{{ $supplier->name }}</option>
                     @endforeach
                 </select>
             </label>
             <label class="bk-label">Service
-                <select name="category" class="bk-input" onchange="this.form.submit()">
+                <select name="category" class="bk-input" data-auto-submit>
                     <option value="">All services</option>
                     @foreach ($categories as $category)
                         <option value="{{ $category->value }}" @selected(request('category') === $category->value)>{{ $category->label() }}</option>
@@ -36,7 +36,7 @@
                 </select>
             </label>
             <label class="bk-label">Booking
-                <select name="booking_status" class="bk-input" onchange="this.form.submit()">
+                <select name="booking_status" class="bk-input" data-auto-submit>
                     <option value="">All but cancelled</option>
                     @foreach ($bookingStatuses as $status)
                         <option value="{{ $status->value }}" @selected(request('booking_status') === $status->value)>{{ $status->label() }}</option>
@@ -56,7 +56,7 @@
                 <legend>Show</legend>
                 @foreach ($kinds as $key => [$label, $mark])
                     <label class="cal-kind">
-                        <input type="checkbox" name="show[]" value="{{ $key }}" onchange="this.form.submit()" @checked(in_array($key, $show, true))>
+                        <input type="checkbox" name="show[]" value="{{ $key }}" data-auto-submit @checked(in_array($key, $show, true))>
                         <span class="cal-mark {{ $mark }}" aria-hidden="true"></span>
                         {{ $label }}
                     </label>

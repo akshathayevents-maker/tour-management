@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\BookingStatus;
 use App\Http\Requests\ShareOnWhatsAppRequest;
 use App\Models\Booking;
+use App\Models\BookingItem;
 use App\Models\Scopes\CompanyScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class VoucherController extends Controller
 
         $booking->load(['company', 'customer', 'trip.travellers', 'items.supplier']);
         $vouchers = $booking->voucherItems()
-            ->when($request->filled('service'), fn ($items) => $items->where('id', $request->integer('service')));
+            ->when($request->filled('service'), fn ($items) => $items->where('id', BookingItem::idFromKey($request->query('service'))));
 
         abort_if($request->filled('service') && $vouchers->isEmpty(), 404);
 

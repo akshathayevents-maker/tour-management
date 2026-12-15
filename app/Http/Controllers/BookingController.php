@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
 use App\Enums\QuotationVersionStatus;
+use App\Enums\SupplierType;
 use App\Http\Requests\Booking\CancelBookingRequest;
 use App\Http\Requests\Booking\StoreBookingRequest;
 use App\Models\Booking;
@@ -13,6 +14,7 @@ use App\Models\Customer;
 use App\Models\QuotationVersion;
 use App\Models\Supplier;
 use App\Models\Trip;
+use App\Services\BookingNextSteps;
 use App\Services\BookingService;
 use App\Services\FormSuggestionService;
 use App\Services\SalesStageService;
@@ -41,7 +43,7 @@ class BookingController extends Controller
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
-                    $query->where('id', is_numeric($search->value()) ? (int) $search->value() : -1)
+                    $query->where('number', preg_match('/^#?\s*(\d{1,9})$/', trim($search), $found) ? (int) $found[1] : -1)
                         ->orWhereHas('customer', fn ($q) => $q
                             ->whereLike('name', "%{$search}%")
                             ->orWhereLike('phone', "%{$search}%"))
@@ -110,11 +112,11 @@ class BookingController extends Controller
         $this->authorize('create', Booking::class);
 
         $customer = $request->filled('customer_id')
-            ? Customer::findOrFail($request->integer('customer_id'))
+            ? Customer::findByKey($request->query('customer_id'))
             : null;
 
         $trip = $request->filled('trip_id')
-            ? Trip::findOrFail($request->integer('trip_id'))
+            ? Trip::findByKey($request->query('trip_id'))
             : Trip::query()->whereKey((int) $request->old('trip_id'))->first();
 
         $trips = $suggestions->trips(customerId: $customer?->id);
@@ -184,7 +186,7 @@ class BookingController extends Controller
             ->with('status', 'Booking created from the accepted quotation.');
     }
 
-    public function show(Booking $booking): View
+    public function show(Booking $booking, BookingNextSteps $nextSteps): View
     {
         $this->authorize('view', $booking);
 
@@ -196,6 +198,7 @@ class BookingController extends Controller
             'payments', 'instalments', 'invoices', 'company',
         ]);
 
+        $next = $nextSteps->for($booking);
         $activities = Activity::forSubject($booking)->latest()->limit(20)->get();
         $activityTotal = Activity::forSubject($booking)->count();
 
@@ -210,7 +213,10 @@ class BookingController extends Controller
         $otherSuppliers = $allSuppliers->filter(fn (Supplier $s) => $s->operating_location !== null && ! $s->matchesDestination($destination))->values();
         $unspecifiedSuppliers = $allSuppliers->filter(fn (Supplier $s) => $s->operating_location === null)->values();
 
+        $hotels = $matchingSuppliers->concat($unspecifiedSuppliers)->concat($otherSuppliers)->where('type', SupplierType::Hotel);
+
         return view('bookings.show', compact(
+            'hotels', 'next',
             'booking', 'activities', 'activityTotal', 'destination',
             'matchingSuppliers', 'otherSuppliers', 'unspecifiedSuppliers',
         ));

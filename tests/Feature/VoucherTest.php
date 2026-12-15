@@ -110,7 +110,7 @@ class VoucherTest extends TestCase
     public function test_staff_can_print_all_or_one_service(): void
     {
         $this->get(route('vouchers.print', $this->booking))->assertOk()->assertSee(['Deluxe room', 'Back to booking']);
-        $this->get(route('vouchers.print', ['booking' => $this->booking, 'service' => $this->hotel->id]))->assertOk()->assertSee('Deluxe room');
+        $this->get(route('vouchers.print', ['booking' => $this->booking, 'service' => $this->hotel->getRouteKey()]))->assertOk()->assertSee('Deluxe room');
         $this->get(route('vouchers.print', ['booking' => $this->booking, 'service' => 999999]))->assertNotFound();
     }
 

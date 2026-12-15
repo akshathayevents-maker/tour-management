@@ -82,7 +82,7 @@
                                 <button type="submit" form="remove-traveller-{{ $person->id }}" class="bk-text-btn is-danger">Remove from trip</button>
                             </div>
                         </form>
-                        <form method="POST" id="remove-traveller-{{ $person->id }}" action="{{ route('travellers.destroy', $person) }}" onsubmit="return confirm(@js("Remove {$person->name} and their details from this trip?"));">
+                        <form method="POST" id="remove-traveller-{{ $person->id }}" action="{{ route('travellers.destroy', $person) }}" data-confirm="{{ "Remove {$person->name} and their details from this trip?" }}">
                             @csrf @method('DELETE')
                         </form>
                     </details>

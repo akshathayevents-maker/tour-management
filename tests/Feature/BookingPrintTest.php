@@ -109,7 +109,7 @@ class BookingPrintTest extends TestCase
 
         $this->actingAs($user)->get(route('bookings.print', $booking))
             ->assertOk()
-            ->assertSee('Booking #'.$booking->id);
+            ->assertSee('Booking #'.$booking->number);
     }
 
     public function test_travel_date_appears(): void

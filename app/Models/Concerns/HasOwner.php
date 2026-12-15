@@ -44,7 +44,7 @@ trait HasOwner
         return $this->belongsTo(User::class, 'owner_id');
     }
 
-    /** @param string|int|null $owner a user id, "me", "none", or empty for everyone */
+    /** @param string|int|null $owner a user id, a user's key, "me", "none", or empty for everyone */
     public function scopeOwnedBy(Builder $query, string|int|null $owner): Builder
     {
         $column = $query->qualifyColumn('owner_id');
@@ -53,7 +53,8 @@ trait HasOwner
             blank($owner) => $query,
             $owner === 'me' => $query->where($column, auth()->id()),
             $owner === 'none' => $query->whereNull($column),
-            default => $query->where($column, (int) $owner),
+            is_int($owner) => $query->where($column, $owner),
+            default => $query->where($column, User::idFromKey($owner) ?? 0),
         };
     }
 }

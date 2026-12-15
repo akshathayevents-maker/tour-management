@@ -71,14 +71,14 @@
         @if ($totalEnquiries > 0)
             <x-ix.tools :action="route('enquiries.index')" placeholder="Customer, phone or destination" :keep="['status']" :filters="['follow_up', 'travel', 'owner']">
                 <label class="bk-label">Follow-up
-                    <select name="follow_up" class="bk-input" onchange="this.form.submit()">
+                    <select name="follow_up" class="bk-input" data-auto-submit>
                         <option value="">Any</option>
                         <option value="overdue" @selected(request('follow_up') === 'overdue')>Overdue</option>
                         <option value="none" @selected(request('follow_up') === 'none')>None planned ({{ $unplannedCount }})</option>
                     </select>
                 </label>
                 <label class="bk-label">Travel date
-                    <select name="travel" class="bk-input" onchange="this.form.submit()">
+                    <select name="travel" class="bk-input" data-auto-submit>
                         <option value="">Any</option>
                         <option value="soon" @selected(request('travel') === 'soon')>Next 7 days ({{ $upcomingTravelCount }})</option>
                     </select>
@@ -99,15 +99,11 @@
                 @foreach ($enquiries as $enquiry)
                     @php
                         $isOpen = in_array($enquiry->status, [\App\Enums\EnquiryStatus::New, \App\Enums\EnquiryStatus::Planning], true);
-                        $people = collect([
-                            $enquiry->adults ? $enquiry->adults.' '.Str::plural('adult', $enquiry->adults) : null,
-                            $enquiry->children ? $enquiry->children.' '.Str::plural('child', $enquiry->children) : null,
-                        ])->filter()->join(', ');
                         $facts = [
                             'Travel dates' => $enquiry->travelLabel(),
-                            'People' => $people ?: null,
+                            'People' => $enquiry->peopleLabel(),
                             'Budget' => $enquiry->budget > 0 ? number_format((float) $enquiry->budget) : null,
-                            'Hotel' => $enquiry->hotel_category,
+                            'Hotel' => $enquiry->hotelLabel(),
                         ];
                     @endphp
                     <article class="ix-card hue-{{ $enquiry->status->badgeColor() }}">

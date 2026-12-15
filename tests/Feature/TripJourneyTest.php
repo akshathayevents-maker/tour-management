@@ -78,7 +78,8 @@ class TripJourneyTest extends TestCase
 
     public function test_next_step_follows_the_quotation(): void
     {
-        $this->assertSame('Start planning', $this->journey(null)['next']['label']);
+        $this->assertSame('Book now', $this->journey(null)['next']['label']);
+        $this->assertSame('Start planning', $this->journey(null)['next']['other']['label']);
 
         $trip = $this->trip();
         $this->assertSame('Create quotation', $this->journey($trip)['next']['label']);
