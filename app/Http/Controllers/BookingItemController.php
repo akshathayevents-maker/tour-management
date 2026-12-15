@@ -6,6 +6,7 @@ use App\Enums\BookingItemStatus;
 use App\Enums\QuotationLineCategory;
 use App\Http\Requests\BookingItem\AskSupplierRequest;
 use App\Http\Requests\BookingItem\ChangeHotelRequest;
+use App\Http\Requests\BookingItem\QuickFillBookingItemRequest;
 use App\Http\Requests\BookingItem\StoreBookingItemRequest;
 use App\Http\Requests\BookingItem\UpdateBookingItemRequest;
 use App\Http\Requests\BookingItem\UpdateBookingItemStatusRequest;
@@ -69,6 +70,79 @@ class BookingItemController extends Controller
         }
 
         return $this->saved($request, $bookingItem->refresh(), 'Service updated.', $notice);
+    }
+
+    /**
+     * The short form on a service: who provides it, the prices, whether the
+     * supplier said yes, and money paid either way. Everything is optional and
+     * saved in one go, so a booking can be finished without leaving the list.
+     */
+    public function quickFill(QuickFillBookingItemRequest $request, BookingItem $bookingItem): RedirectResponse
+    {
+        $booking = $bookingItem->booking;
+
+        if ($booking->isOperationallyLocked()) {
+            abort(422, 'This booking is '.$booking->status->label().' — services can no longer be edited.');
+        }
+
+        if ($bookingItem->status === BookingItemStatus::Cancelled) {
+            abort(422, 'This service is cancelled and can no longer be edited.');
+        }
+
+        $data = $request->validated();
+        $user = $request->user();
+        $before = $bookingItem->only(['supplier_id', 'sell_price', 'cost', 'status']);
+
+        $item = $bookingItem->fill(collect($data)->only(['sell_price', 'cost', 'confirmation_number'])->all());
+        $item->supplier_id = $data['supplier_id'] ?? $item->supplier_id;
+        $item->status = isset($data['status']) ? BookingItemStatus::from($data['status']) : $item->status;
+
+        $fields = ['supplier_id' => $item->supplier_id, 'start_at' => $item->start_at, 'end_at' => $item->end_at];
+        $notice = $item->isDirty('supplier_id') ? $this->noticeFor($request, $fields, $item) : null;
+        $item->fill(collect($fields)->except(['supplier_id', 'start_at', 'end_at'])->all());
+
+        DB::transaction(function () use ($item, $data, $user, $before, $booking) {
+            if ($item->status === BookingItemStatus::Confirmed && $item->isDirty(['status', 'supplier_id'])) {
+                $item->supplier_name_snapshot = $item->supplier?->name;
+                $item->supplier_phone_snapshot = $item->supplier?->phone;
+            }
+
+            $item->save();
+
+            $log = fn (string $text) => activity()->performedOn($booking)->causedBy($user)->log($text);
+            $what = "\"{$item->description}\"";
+
+            if ($item->supplier_id !== $before['supplier_id']) {
+                $log("Supplier on {$what} set to {$item->supplier?->name}.");
+            }
+
+            if ((float) $item->sell_price !== (float) $before['sell_price'] || (float) $item->cost !== (float) $before['cost']) {
+                $log("Prices on {$what}: customer ".number_format((float) $item->sell_price, 2).', cost '.number_format((float) $item->cost, 2).'.');
+            }
+
+            if ($item->status !== $before['status']) {
+                $log("{$what} status changed to {$item->status->label()}.");
+            }
+
+            if (! empty($data['supplier_paid'])) {
+                $item->supplierPayments()->create([
+                    'amount' => $data['supplier_paid'], 'paid_at' => now()->toDateString(), 'method' => $data['paid_method'] ?? null,
+                    'supplier_name_snapshot' => $item->supplier_name_snapshot ?? $item->supplier?->name,
+                    'supplier_phone_snapshot' => $item->supplier_phone_snapshot ?? $item->supplier?->phone,
+                ]);
+                $log('Supplier payment of '.number_format((float) $data['supplier_paid'], 2)." recorded for {$what}.");
+            }
+
+            if (! empty($data['customer_paid'])) {
+                $booking->payments()->create([
+                    'amount' => $data['customer_paid'], 'paid_at' => now()->toDateString(), 'method' => $data['paid_method'],
+                    'notes' => 'For '.$item->description,
+                ]);
+                $log('Payment of '.number_format((float) $data['customer_paid'], 2)." recorded for {$what}.");
+            }
+        });
+
+        return $this->saved($request, $item->refresh(), 'Saved.', $notice);
     }
 
     /**

@@ -120,7 +120,7 @@ class InvoiceTaxBalanceTest extends TestCase
 
     public function test_booking_page_takes_the_tax_rate_and_keeps_it_for_the_next_invoice(): void
     {
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('Tax % (optional)')->assertDontSee('Total with tax');
+        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('Tax % (leave empty for no tax)')->assertDontSee('Total with tax');
 
         $this->post(route('invoices.cancel', $this->invoice(5)));
         $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('value="5.00"', false)->assertDontSee('Total with tax');

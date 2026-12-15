@@ -5,7 +5,7 @@
     $dates = $item->start_at?->format('j M').($item->end_at && ! $item->end_at->isSameDay($item->start_at) ? ' to '.$item->end_at->format('j M Y') : $item->start_at?->format(' Y'));
 @endphp
 
-<details class="bk-fold" name="item-{{ $item->id }}" @if ($retry) open @endif>
+<details class="bk-fold" @if ($retry) open @endif>
     <summary class="bk-btn is-small {{ $item->supplier && ! $item->conflict_overridden_at ? '' : 'is-main' }}">{{ $item->supplier ? 'Change hotel' : 'Choose hotel' }}</summary>
     @if ($item->totalPaidToSupplier() > 0)
         <p class="fm-warn">You already paid {{ $item->supplier?->name ?? 'this hotel' }} {{ number_format($item->totalPaidToSupplier(), 2) }}. Cancel this service and add a new one, so the payment stays with the right hotel.</p>

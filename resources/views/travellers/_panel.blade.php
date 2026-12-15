@@ -13,8 +13,8 @@
     };
 @endphp
 
-<section class="dash-panel is-departures" id="travellers" aria-labelledby="travellers-title">
-    <x-dash.panel-head id="travellers-title" icon="people" title="Travellers" :sub="$sub" />
+<section class="dash-panel is-departures bk-sec" id="travellers" aria-labelledby="travellers-title">
+    <x-dash.panel-head id="travellers-title" icon="people" :step="$step ?? null" title="Traveller names" tag="Optional" :sub="$sub" />
 
     @if ($people->isEmpty())
         <p class="dash-none">Nobody added yet.</p>
@@ -103,13 +103,16 @@
                 </div>
             </form>
         @endif
+        <details class="bk-fold" @error('names') open @enderror>
+        <summary class="bk-btn {{ $people->isEmpty() ? 'is-main' : '' }}">+ Add names</summary>
         <form method="POST" action="{{ route('travellers.store', $trip) }}" class="trav-names">
             @csrf
             <label class="bk-label">Add names, one per line
                 <textarea name="names" rows="{{ $people->isEmpty() ? 3 : 2 }}" maxlength="5000" required class="bk-input">{{ old('names', $people->isEmpty() && ! $customerListed ? $trip->customer->name : '') }}</textarea>
             </label>
             @error('names') <p class="fm-error">{{ $message }}</p> @enderror
-            <button type="submit" class="bk-btn {{ $people->isEmpty() ? 'is-main' : '' }}">Add to trip</button>
+            <button type="submit" class="bk-btn is-main">Add to trip</button>
         </form>
+        </details>
     </div>
 </section>

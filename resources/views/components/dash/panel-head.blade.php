@@ -1,4 +1,4 @@
-@props(['id', 'title', 'sub' => null, 'icon'])
+@props(['id', 'title', 'sub' => null, 'icon', 'step' => null, 'tag' => null])
 
 @php
     $paths = [
@@ -18,9 +18,10 @@
 @endphp
 
 <header class="panel-head">
-    <svg class="panel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $paths[$icon] }}" /></svg>
+    @if ($step) <span class="panel-step" aria-hidden="true">{{ $step }}</span> @endif
+    <svg class="panel-icon {{ $step ? 'is-beside' : '' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $paths[$icon] }}" /></svg>
     <div class="panel-titles">
-        <h3 id="{{ $id }}">{{ $title }}</h3>
+        <h3 id="{{ $id }}">{{ $title }} @if ($tag) <span class="panel-tag">{{ $tag }}</span> @endif</h3>
         @if ($sub) <p>{{ $sub }}</p> @endif
     </div>
     <div class="panel-links">{{ $slot }}</div>

@@ -105,9 +105,12 @@
         <div class="bk-grid">
             <div class="bk-col">
                 {{-- ============ Services ============ --}}
-                <section class="dash-panel is-bookings" aria-labelledby="services-title">
-                    <x-dash.panel-head id="services-title" icon="services" title="Services"
-                        :sub="$booking->items->isEmpty() ? 'Hotels, transport and activities for this trip' : $booking->items->count().' '.Str::plural('service', $booking->items->count()).' on this trip'" />
+                @php
+                    $readyItems = $activeItems->filter(fn ($item) => $item->sell_price !== null && $item->status === \App\Enums\BookingItemStatus::Confirmed)->count();
+                @endphp
+                <section class="dash-panel is-bookings bk-sec" id="services" aria-labelledby="services-title">
+                    <x-dash.panel-head id="services-title" icon="services" step="1" title="What you are booking"
+                        :sub="$activeItems->isEmpty() ? 'Add the hotel, cab or activity you arrange' : $readyItems.' of '.$activeItems->count().' ready (price set and confirmed)'" />
 
                     @if (! $locked && $booking->acceptedQuotationVersion && $booking->acceptedQuotationVersion->lineItems->isNotEmpty())
                         <details class="bk-quote" @if ($booking->items->isEmpty()) open @endif>
@@ -180,11 +183,10 @@
                     @endif
                 </section>
 
-                @include('travellers._panel', ['trip' => $trip])
-
                 {{-- ============ Money in ============ --}}
-                <section class="dash-panel is-money" id="payments" aria-labelledby="payments-title">
-                    <x-dash.panel-head id="payments-title" icon="payments" title="Customer payments" sub="Money coming in" />
+                <section class="dash-panel is-money bk-sec" id="payments" aria-labelledby="payments-title">
+                    <x-dash.panel-head id="payments-title" icon="payments" step="2" title="Money from the customer"
+                        :sub="$sellTotal <= 0 ? 'Set prices on the services first' : ($balance > 0 ? number_format($balance, 2).' still to collect' : 'Paid in full')" />
                     @if ($sellTotal > 0 || $paidTotal > 0)
                         <div class="bk-sums">
                             <div><span>{{ $tax > 0 ? 'Total with tax' : 'Selling total' }}</span><b>{{ number_format($chargedTotal, 2) }}</b>@if ($tax > 0)<span class="bk-part">{{ number_format($sellTotal, 2) }} + {{ number_format($tax, 2) }} tax</span>@endif</div>
@@ -262,8 +264,13 @@
 
                 {{-- ============ Money out ============ --}}
                 @if ($costedItems->isNotEmpty())
-                    <section class="dash-panel is-action" aria-labelledby="costs-title">
-                        <x-dash.panel-head id="costs-title" icon="suppliers" title="Supplier costs" sub="Money going out" />
+                    <section class="dash-panel is-action bk-sec" aria-labelledby="costs-title">
+                        <x-dash.panel-head id="costs-title" icon="suppliers" step="3" title="Money to suppliers"
+                            :sub="match (true) {
+                                $activeItems->whereNotNull('supplier_id')->whereNull('cost')->isNotEmpty() => 'Add what each supplier charges to see what is left to pay',
+                                $supplierPayable > 0 => number_format($supplierPayable, 2).' still to pay',
+                                default => 'Nothing waiting to be paid',
+                            }" />
                         @if ($supplierCost > 0 || $supplierPaid > 0)
                             <div class="bk-sums">
                                 <div><span>Total cost</span><b>{{ number_format($supplierCost, 2) }}</b></div>
@@ -333,14 +340,48 @@
                     </section>
                 @endif
 
-                @includeWhen($costedItems->isEmpty(), 'bookings._activity')
+                @include('travellers._panel', ['trip' => $trip, 'step' => $costedItems->isNotEmpty() ? 4 : 3])
             </div>
 
             <div class="bk-col">
+                @include('trip_page._panel')
+                @include('vouchers._panel')
+
+                {{-- ============ Invoices ============ --}}
+                <section class="dash-panel is-invoices bk-sec" aria-labelledby="invoices-title">
+                    <x-dash.panel-head id="invoices-title" icon="bookings" title="Invoices" tag="Optional"
+                        :sub="$booking->invoices->isEmpty() ? 'Only if the customer needs a bill' : null" />
+                    @if ($activeItems->whereNotNull('sell_price')->isNotEmpty())
+                        {{-- Starts from the last rate used, so replacing an invoice does not lose the tax. --}}
+                        <details class="bk-fold bk-foot" @error('tax_rate') open @enderror>
+                            <summary class="bk-btn is-small">Create invoice</summary>
+                            <form method="POST" action="{{ route('invoices.store', $booking) }}" id="new-invoice" class="inv-new">
+                                @csrf
+                                <label class="bk-label">Tax % (leave empty for no tax)
+                                    <input type="number" inputmode="decimal" step="0.01" min="0" max="100" name="tax_rate" value="{{ old('tax_rate', $booking->invoices->sortByDesc('id')->first()?->tax_rate) }}" placeholder="No tax" class="bk-input">
+                                </label>
+                                <p>Tax is added to what the customer owes.</p>
+                                <button type="submit" class="bk-btn is-main">Create invoice</button>
+                            </form>
+                        </details>
+                    @endif
+                    @forelse ($booking->invoices as $invoice)
+                        <a href="{{ route('invoices.show', $invoice) }}" class="bk-pay bk-invoice {{ $invoice->isCancelled() ? 'is-void' : '' }}">
+                            <div class="bk-pay-main">
+                                <span class="desk-title">{{ $invoice->invoice_number }}</span>
+                                <span class="desk-context">{{ $invoice->isCancelled() ? 'Cancelled' : 'Issued' }}{{ $invoice->issued_at ? ' · '.$invoice->issued_at->format('j M Y') : '' }}</span>
+                            </div>
+                            <b class="bk-amount">{{ number_format($invoice->total, 2) }}</b>
+                        </a>
+                    @empty
+                        <p class="dash-none">{{ $sellTotal > 0 ? 'No invoices issued yet.' : 'You can invoice once a service has a selling price.' }}</p>
+                    @endforelse
+                </section>
+
                 {{-- ============ Checklist ============ --}}
-                <section class="dash-panel is-opportunities" aria-labelledby="checklist-title">
-                    <x-dash.panel-head id="checklist-title" icon="checklist" title="Checklist"
-                        :sub="$checklistTotal ? $checklistDone.' of '.$checklistTotal.' done. Remove what does not apply.' : 'Your own reminders for this trip'" />
+                <section class="dash-panel is-opportunities bk-sec" aria-labelledby="checklist-title">
+                    <x-dash.panel-head id="checklist-title" icon="checklist" title="Reminders"
+                        :sub="$checklistTotal ? $checklistDone.' of '.$checklistTotal.' done. Remove any that do not apply.' : 'Your own notes to tick off'" />
                     @if ($checklistTotal)
                         <span class="dep-bar bk-check-bar" role="img" aria-label="{{ $paidPct($checklistDone, $checklistTotal) }}% done"><span style="width: {{ $paidPct($checklistDone, $checklistTotal) }}%"></span></span>
                     @else
@@ -357,48 +398,17 @@
                             </div>
                         @endif
                     @endforeach
-                    <form method="POST" action="{{ route('booking-checklist-items.store', $booking) }}" class="bk-foot bk-add">
-                        @csrf
-                        <input type="text" name="label" aria-label="New checklist item" placeholder="Add a checklist item" required class="bk-input">
-                        <button type="submit" class="bk-btn">Add</button>
-                    </form>
-                </section>
-
-                @include('trip_page._panel')
-                @include('vouchers._panel')
-
-                {{-- ============ Invoices ============ --}}
-                <section class="dash-panel is-invoices" aria-labelledby="invoices-title">
-                    <x-dash.panel-head id="invoices-title" icon="bookings" title="Invoices">
-                        @if ($activeItems->whereNotNull('sell_price')->isNotEmpty())
-                            <button type="submit" form="new-invoice" class="bk-btn is-small">Create invoice</button>
-                        @endif
-                    </x-dash.panel-head>
-                    @if ($activeItems->whereNotNull('sell_price')->isNotEmpty())
-                        {{-- Starts from the last rate used, so replacing an invoice does not lose the tax. --}}
-                        <form method="POST" action="{{ route('invoices.store', $booking) }}" id="new-invoice" class="inv-new">
+                    <details class="bk-fold bk-foot" @error('label') open @enderror>
+                        <summary class="bk-text-btn">+ Add a reminder</summary>
+                        <form method="POST" action="{{ route('booking-checklist-items.store', $booking) }}" class="bk-add">
                             @csrf
-                            <label class="bk-label">Tax % (optional)
-                                <input type="number" inputmode="decimal" step="0.01" min="0" max="100" name="tax_rate" value="{{ old('tax_rate', $booking->invoices->sortByDesc('id')->first()?->tax_rate) }}" placeholder="No tax" class="bk-input">
-                            </label>
-                            <p>Tax is added to what the customer owes.</p>
+                            <input type="text" name="label" aria-label="New reminder" placeholder="e.g. Call driver the evening before" required class="bk-input">
+                            <button type="submit" class="bk-btn">Add</button>
                         </form>
-                    @endif
-                    @forelse ($booking->invoices as $invoice)
-                        <a href="{{ route('invoices.show', $invoice) }}" class="bk-pay bk-invoice {{ $invoice->isCancelled() ? 'is-void' : '' }}">
-                            <div class="bk-pay-main">
-                                <span class="desk-title">{{ $invoice->invoice_number }}</span>
-                                <span class="desk-context">{{ $invoice->isCancelled() ? 'Cancelled' : 'Issued' }}{{ $invoice->issued_at ? ' · '.$invoice->issued_at->format('j M Y') : '' }}</span>
-                            </div>
-                            <b class="bk-amount">{{ number_format($invoice->total, 2) }}</b>
-                        </a>
-                    @empty
-                        <p class="dash-none">{{ $sellTotal > 0 ? 'No invoices issued yet.' : 'You can invoice once a service has a selling price.' }}</p>
-                    @endforelse
+                    </details>
                 </section>
 
-                {{-- Without supplier costs the left column is the short one. --}}
-                @includeWhen($costedItems->isNotEmpty(), 'bookings._activity')
+                @include('bookings._activity')
             </div>
         </div>
     </div>

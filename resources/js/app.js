@@ -1,3 +1,4 @@
+import { askToConfirm } from './ask.js';
 import './forms.js';
 import './hotels.js';
 import './payments.js';
@@ -10,12 +11,20 @@ import './print.js';
 // The pages allow no code inside HTML attributes, so small behaviours are named
 // by a data attribute and live here. The question is asked while the event is
 // still on its way down, before anything else reacts to the form being sent.
+// Forms that undo or remove something ask first, in the page's own dialog.
 document.addEventListener('submit', (event) => {
-    const question = event.target.dataset?.confirm;
-    if (question && !confirm(question)) {
-        event.preventDefault();
-        event.stopPropagation();
-    }
+    const form = event.target;
+    const question = form.dataset?.confirm;
+    if (!question || form.dataset.confirmed === 'yes') return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    askToConfirm(question).then((yes) => {
+        if (!yes) return;
+        form.dataset.confirmed = 'yes';
+        form.requestSubmit(event.submitter);
+        delete form.dataset.confirmed;
+    });
 }, true);
 
 document.addEventListener('change', (event) => {
@@ -172,7 +181,7 @@ document.addEventListener('click', (event) => {
     if (!target) return;
 
     event.preventDefault();
-    if (target instanceof HTMLDetailsElement) target.open = true;
+    for (let fold = target.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
     const field = link.dataset.focus && target.querySelector(`[name="${link.dataset.focus}"]`);

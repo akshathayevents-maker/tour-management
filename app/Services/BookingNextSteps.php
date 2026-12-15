@@ -63,14 +63,14 @@ class BookingNextSteps
             $supplier ? "{$supplier} provides {$what}" : "Choose the {$kind} for {$what}",
             'Pick who provides it from your suppliers. Skip this if you arrange it yourself.',
             $supplier !== null,
-            link: ['Choose supplier', "#item-{$item->id}-edit", 'supplier_id'],
+            link: ['Choose supplier', "#item-{$item->id}-quick", 'supplier_id'],
         );
 
         $price = $this->step(
             $item->sell_price !== null ? "Price set for {$what}: ".number_format((float) $item->sell_price, 2) : "Set the customer's price for {$what}",
             'Type what the customer pays and, if you know it, what the supplier charges you. The customer total and payments use this.',
             $item->sell_price !== null,
-            link: ['Add price', "#item-{$item->id}-edit", 'sell_price'],
+            link: ['Add price', "#item-{$item->id}-quick", 'sell_price'],
         );
 
         $confirmed = $item->status === BookingItemStatus::Confirmed;

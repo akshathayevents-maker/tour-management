@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
+use App\Enums\QuotationLineCategory;
 use App\Enums\QuotationVersionStatus;
 use App\Enums\SupplierType;
 use App\Http\Requests\Booking\CancelBookingRequest;
@@ -215,8 +216,13 @@ class BookingController extends Controller
 
         $hotels = $matchingSuppliers->concat($unspecifiedSuppliers)->concat($otherSuppliers)->where('type', SupplierType::Hotel);
 
+        // A cab is often arranged by the hotel the customer stays at.
+        $bookingHotels = $booking->items
+            ->where('category', QuotationLineCategory::Hotel)->where('status', '!=', BookingItemStatus::Cancelled)
+            ->pluck('supplier')->filter()->unique('id')->values();
+
         return view('bookings.show', compact(
-            'hotels', 'next',
+            'hotels', 'next', 'allSuppliers', 'bookingHotels',
             'booking', 'activities', 'activityTotal', 'destination',
             'matchingSuppliers', 'otherSuppliers', 'unspecifiedSuppliers',
         ));

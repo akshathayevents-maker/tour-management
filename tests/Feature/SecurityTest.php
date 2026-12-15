@@ -73,6 +73,14 @@ class SecurityTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'none'", $page->headers->get('Content-Security-Policy'));
     }
 
+    /** Questions are asked in the page's own dialog, never the browser's alert box. */
+    public function test_no_script_uses_the_browser_alert_boxes(): void
+    {
+        foreach (File::allFiles(resource_path('js')) as $file) {
+            $this->assertDoesNotMatchRegularExpression('/\\b(window\\.)?(confirm|alert|prompt)\\(/', $file->getContents(), $file->getRelativePathname());
+        }
+    }
+
     /** The browser refuses to run these, so the button would silently do nothing. */
     public function test_no_page_has_code_inside_its_html(): void
     {

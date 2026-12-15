@@ -16,11 +16,14 @@
 @endphp
 
 @if ($isConfirmed || $booking->trip_token)
-    <section class="dash-panel is-later share" id="trip-page" aria-labelledby="trip-page-title">
-        <x-dash.panel-head id="trip-page-title" icon="departures" title="Trip page for the customer" sub="Day plan, vouchers and payments on one link">
+    <section class="dash-panel is-later share bk-sec" id="trip-page" aria-labelledby="trip-page-title">
+        <x-dash.panel-head id="trip-page-title" icon="departures" title="Send to the customer"
+            :sub="$booking->trip_token ? 'Trip page sent. It updates by itself.' : 'One WhatsApp link with their services and payments'">
             <a href="{{ route('trip-page.preview', $booking) }}" target="_blank" class="bk-btn is-small">Preview</a>
         </x-dash.panel-head>
         <div class="fm-body">
+            <details class="bk-fold" @if (old('share_what') === 'trip page') open @endif>
+            <summary class="bk-btn {{ $booking->trip_token ? '' : 'is-main' }}">{{ $booking->trip_token ? 'Send again or copy link' : 'Send trip page on WhatsApp' }}</summary>
             @if ($isConfirmed && $checks->isNotEmpty())
                 <div class="voucher-checks">
                     <p>Check before sending</p>
@@ -32,6 +35,7 @@
                 :unshare="route('trip-page.unshare', $booking)">
                 <p class="fm-note">Send it once: later changes show by themselves. Anyone with the link also sees what was paid and what is left. You press send in WhatsApp.</p>
             </x-share-box>
+            </details>
         </div>
     </section>
 @endif
