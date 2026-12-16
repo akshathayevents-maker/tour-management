@@ -114,7 +114,7 @@
                         <a href="{{ route('suppliers.show', $supplier) }}" class="desk-title ix-link">{{ $supplier->name }}</a>
                         <span class="desk-context">{{ collect([$supplier->phone, $supplier->email])->filter()->join(' · ') ?: 'No contact details' }}</span>
                     </div>
-                    <div class="ix-cell" data-label="Type"><span class="ix-tag hue-{{ $hues[$type] ?? 'slate' }}">{{ $supplier->type?->label() ?? 'No type' }}</span></div>
+                    <div class="ix-cell" data-label="Type"><span class="ix-tag hue-{{ $hues[$type] ?? 'slate' }}">{{ $supplier->type?->label() ?? 'No type' }}</span>@if ($supplier->hotel_category) <small class="desk-context">{{ $supplier->hotel_category }}</small>@endif</div>
                     <div class="ix-cell" data-label="Location"><span class="{{ $supplier->operating_location ? 'desk-relative' : 'desk-context' }}">{{ $supplier->operating_location ?? 'Not specified' }}</span></div>
                     <div class="ix-cell" data-label="{{ $column }}">
                         @if ($notice)

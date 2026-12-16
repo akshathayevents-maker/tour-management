@@ -235,7 +235,7 @@ class EnquiryWorkspaceTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('enquiries.show', $enquiry));
 
-        $response->assertOk()->assertSee('Start planning');
+        $response->assertOk()->assertSee('Start trip');
     }
 
     public function test_index_query_count_does_not_scale_with_enquiry_count(): void

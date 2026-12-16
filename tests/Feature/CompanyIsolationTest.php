@@ -223,7 +223,7 @@ class CompanyIsolationTest extends TestCase
         foreach ([1, 2] as $number) {
             $booking = Booking::factory()->create(['company_id' => $this->mine->id, 'customer_id' => $trip->customer_id, 'trip_id' => $trip->id]);
             $this->assertSame($number, $booking->number);
-            $this->get(route('bookings.show', $booking))->assertOk()->assertSee("Booking #{$number}");
+            $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee("Booking #{$number}");
         }
 
         $this->get(route('bookings.index', ['q' => '#2']))->assertOk()

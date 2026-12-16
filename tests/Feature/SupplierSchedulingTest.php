@@ -222,7 +222,7 @@ class SupplierSchedulingTest extends TestCase
         $saved = BookingItem::where('description', '1 room for C')->sole();
         $this->assertSame(auth()->id(), $saved->conflict_overridden_by);
         $this->assertStringContainsString('Sold out', $saved->conflict_override_reason);
-        $this->get(route('bookings.show', $c))->assertOk()->assertSee('Hotel Maruti is marked not available for 25 Dec 2027 (Sold out)');
+        $this->followingRedirects()->get(route('bookings.show', $c))->assertOk()->assertSee('Hotel Maruti is marked not available for 25 Dec 2027 (Sold out)');
     }
 
     public function test_rooms_booked_before_the_hotel_sold_out_are_left_alone(): void

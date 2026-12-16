@@ -54,7 +54,7 @@ class EnquiryBookingController extends Controller
         $response = redirect()->route('bookings.show', $booking);
 
         if (! $booking->wasRecentlyCreated) {
-            return $response->with('status', 'This enquiry is already booked.');
+            return $response->with('status', 'This enquiry is already a trip. Here it is.');
         }
 
         $warned = $booking->items()->whereNotNull('conflict_overridden_at')->with('supplier')->get();
@@ -64,7 +64,7 @@ class EnquiryBookingController extends Controller
                 .' marked not available on these dates. Check with them, or use “Change hotel” below.');
         }
 
-        return $response->with('status', 'Booking created.');
+        return $response->with('status', 'Trip started. Nothing is confirmed with the hotel or cab yet, and no money is recorded. Follow “Do this next” below.');
     }
 
     /** Where to go when this enquiry should not be booked from its own page. */
@@ -73,7 +73,7 @@ class EnquiryBookingController extends Controller
         $trip = $enquiry->trip;
 
         if ($booking = $trip?->bookings()->billable()->first()) {
-            return redirect()->route('bookings.show', $booking)->with('status', 'This enquiry is already booked.');
+            return redirect()->route('bookings.show', $booking)->with('status', 'This enquiry is already a trip. Here it is.');
         }
 
         if (in_array($trip?->status, [TripStatus::Cancelled, TripStatus::Completed], true)) {

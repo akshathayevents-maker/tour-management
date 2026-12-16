@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Booking #'.$booking->number)
+@section('title', $booking->trip->destination.' · '.$booking->customer->name)
 
 @section('content')
     @php
@@ -22,6 +22,11 @@
         $isConfirmed = $booking->status === \App\Enums\BookingStatus::Confirmed;
         $daysToGo = $trip->start_date ? (int) now()->startOfDay()->diffInDays($trip->start_date->copy()->startOfDay(), false) : null;
         $checklistTotal = $booking->checklistItems->count();
+        // "Confirmed" on the booking only means the customer said yes. Until every
+        // supplier has said yes too, the badge says the trip is still being arranged.
+        $arranged = $activeItems->isNotEmpty() && $activeItems->every(fn ($item) => $item->status === \App\Enums\BookingItemStatus::Confirmed);
+        $badge = $isConfirmed && ! $arranged ? ['amber', 'Being arranged'] : ($isConfirmed ? ['green', 'All confirmed'] : [$booking->status->badgeColor(), $booking->status->label()]);
+        $tripStarted = $daysToGo === null || $daysToGo <= 0;
         $checklistDone = $booking->checklistItems->filter->isDone()->count();
 
         // Show any item that has a supplier, a cost, OR a payment already
@@ -47,7 +52,7 @@
                 @endif
                 <div class="bk-hero-title">
                     <div class="bk-badges">
-                        <x-status-badge :color="$booking->status->badgeColor()" :label="$booking->status->label()" />
+                        <x-status-badge :color="$badge[0]" :label="$badge[1]" />
                         @if ($booking->isInProgress())
                             <span class="dep-countdown is-live">Travelling now</span>
                         @elseif ($isConfirmed && $daysToGo !== null && $daysToGo >= 0)
@@ -61,7 +66,8 @@
                         @if ($trip->travellers_count) &middot; {{ $trip->travellers_count }} {{ Str::plural('traveller', $trip->travellers_count) }} @endif
                     </p>
                     <p class="bk-hero-meta">
-                        Booking #{{ $booking->number }} &middot; Created {{ $booking->created_at->format('j M Y') }}
+                        Trip #{{ $trip->number }} &middot; Booking #{{ $booking->number }} &middot; Booked {{ $booking->created_at->format('j M Y') }}
+                        @if ($trip->enquiry) &middot; <a href="{{ route('enquiries.show', $trip->enquiry) }}">From their enquiry</a> @endif
                         @if ($booking->acceptedQuotationVersion)
                             &middot; <a href="{{ route('quotation-versions.show', $booking->acceptedQuotationVersion) }}">From quotation V{{ $booking->acceptedQuotationVersion->version_number }}</a>
                         @endif
@@ -69,13 +75,25 @@
                 </div>
             </div>
             <div class="bk-actions">
-                <a href="{{ route('trips.show', $trip) }}" class="bk-hero-btn">View trip</a>
-                <a href="{{ route('bookings.print', $booking) }}" target="_blank" class="bk-hero-btn">Print</a>
+                @if ($whatsApp ?? null) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn">WhatsApp</a> @endif
+                <a href="{{ route('trips.edit', $trip) }}" class="bk-hero-btn">Edit trip</a>
+                <details class="bk-fold bk-more-menu">
+                    <summary class="bk-hero-btn">More ▾</summary>
+                    <div class="bk-menu">
+                        <a href="{{ route('bookings.print', $booking) }}" target="_blank">Print booking</a>
+                        @if ($trip->itinerary?->days->isNotEmpty()) <a href="{{ route('trips.itinerary.print', $trip) }}" target="_blank">Print day plan</a> @endif
+                        @if ($supplierCheck ?? null) <a href="{{ $supplierCheck }}">Check which suppliers are free</a> @endif
+                        <a href="{{ route('trips.copy.create', $trip) }}">Copy this trip for someone else</a>
+                    </div>
+                </details>
                 @if ($isConfirmed)
-                    <form method="POST" action="{{ route('bookings.complete', $booking) }}">
-                        @csrf
-                        <button type="submit" class="bk-hero-btn is-main">Mark completed</button>
-                    </form>
+                    {{-- Only once they have left: before that, "completed" is never the next thing to do. --}}
+                    @if ($tripStarted)
+                        <form method="POST" action="{{ route('bookings.complete', $booking) }}">
+                            @csrf
+                            <button type="submit" class="bk-hero-btn is-main">Mark completed</button>
+                        </form>
+                    @endif
                     <details class="bk-fold">
                         <summary class="bk-hero-btn is-danger">Cancel booking</summary>
                         <form method="POST" action="{{ route('bookings.cancel', $booking) }}" class="bk-cancel"
@@ -96,6 +114,15 @@
         @endif
 
         <x-owner-bar :record="$booking" type="booking" />
+
+        @if (($otherBookings ?? collect())->isNotEmpty())
+            <p class="bk-other">
+                {{ $booking->isBillable() ? 'Earlier on this trip:' : 'You are looking at a cancelled booking.' }}
+                @foreach ($otherBookings as $other)
+                    <a href="{{ $other->isBillable() ? route('trips.show', $trip) : route('trips.show', [$trip, 'booking' => $other->getRouteKey()]) }}">Booking #{{ $other->number }} ({{ strtolower($other->status->label()) }})</a>@if (! $loop->last), @endif
+                @endforeach
+            </p>
+        @endif
 
         {{-- ============ What is left, in order ============ --}}
         @unless ($locked)
@@ -183,171 +210,30 @@
                     @endif
                 </section>
 
-                {{-- ============ Money in ============ --}}
-                <section class="dash-panel is-money bk-sec" id="payments" aria-labelledby="payments-title">
-                    <x-dash.panel-head id="payments-title" icon="payments" step="2" title="Money from the customer"
-                        :sub="$sellTotal <= 0 ? 'Set prices on the services first' : ($balance > 0 ? number_format($balance, 2).' still to collect' : 'Paid in full')" />
-                    @if ($sellTotal > 0 || $paidTotal > 0)
-                        <div class="bk-sums">
-                            <div><span>{{ $tax > 0 ? 'Total with tax' : 'Selling total' }}</span><b>{{ number_format($chargedTotal, 2) }}</b>@if ($tax > 0)<span class="bk-part">{{ number_format($sellTotal, 2) }} + {{ number_format($tax, 2) }} tax</span>@endif</div>
-                            <div><span>Received</span><b>{{ number_format($paidTotal, 2) }}</b></div>
-                            @if ($booking->isBillable())
-                                <div><span>{{ $balance < 0 ? 'Overpaid' : 'Balance due' }}</span><b class="{{ $balance == 0 ? 'is-ok' : 'is-open' }}">{{ number_format(abs($balance), 2) }}</b></div>
-                            @else
-                                <div><span>Balance due</span><b>Nothing due</b></div>
-                            @endif
-                            <span class="dep-bar" role="img" aria-label="{{ $paidPct($paidTotal, $chargedTotal) }}% received"><span style="width: {{ $paidPct($paidTotal, $chargedTotal) }}%"></span></span>
-                        </div>
-                    @endif
-
-                    @if ($sellTotal > 0 && ($isConfirmed || $booking->instalments->isNotEmpty()))
-                        @include('bookings._payment_plan')
-                    @endif
-
-                    @forelse ($booking->payments as $payment)
-                        <div class="bk-pay {{ $payment->isVoided() ? 'is-void' : '' }}">
-                            <div class="bk-pay-main">
-                                <span class="desk-title">{{ $payment->paid_at->format('j M Y') }} &middot; {{ $payment->method->label() }}</span>
-                                @if ($payment->reference) <span class="desk-context">Ref: {{ $payment->reference }}</span> @endif
-                                @if ($payment->isVoided()) <span class="desk-context">Voided: {{ $payment->voided_reason }}</span> @endif
-                            </div>
-                            <b class="bk-amount">{{ number_format($payment->amount, 2) }}</b>
-                            <a href="{{ route('customer-payments.receipt', $payment) }}" target="_blank" class="dash-link">Receipt</a>
-                            @unless ($payment->isVoided())
-                                <details class="bk-fold">
-                                    <summary class="bk-text-btn is-danger">Void</summary>
-                                    <form method="POST" action="{{ route('customer-payments.void', $payment) }}" class="bk-inline"
-                                          data-confirm="Void this payment? This cannot be undone — record a new payment to correct it.">
-                                        @csrf
-                                        <label class="bk-label">Reason for voiding
-                                            <input name="reason" required class="bk-input">
-                                        </label>
-                                        <button type="submit" class="bk-btn is-danger">Confirm void</button>
-                                    </form>
-                                </details>
-                            @endunless
-                        </div>
-                    @empty
-                        <p class="dash-none">{{ $sellTotal > 0 ? 'No payments recorded yet.' : 'No payments yet. Add a service with a selling price to start collecting.' }}</p>
-                    @endforelse
-
-                    @if ($balance > 0)
-                        <details class="bk-fold bk-foot" id="record-payment">
-                            <summary class="bk-btn is-main">Record payment</summary>
-                            <form method="POST" action="{{ route('customer-payments.store', $booking) }}" class="bk-form">
-                                @csrf
-                                <label class="bk-label">Amount
-                                    <input type="number" step="0.01" min="0.01" name="amount" value="{{ ($next = $booking->nextPaymentDue()) ? number_format($next['open'], 2, '.', '') : '' }}" required class="bk-input">
-                                </label>
-                                <label class="bk-label">Date
-                                    <input type="date" name="paid_at" value="{{ now()->toDateString() }}" required class="bk-input">
-                                </label>
-                                <label class="bk-label">Method
-                                    <select name="method" required class="bk-input">
-                                        <option value="">Choose</option>
-                                        @foreach (\App\Enums\PaymentMethod::cases() as $method)
-                                            <option value="{{ $method->value }}">{{ $method->label() }}</option>
-                                        @endforeach
-                                    </select>
-                                </label>
-                                <label class="bk-label">Reference (optional)
-                                    <input name="reference" placeholder="e.g. UPI ID" class="bk-input">
-                                </label>
-                                <label class="bk-label is-span">Notes (optional)
-                                    <input name="notes" class="bk-input">
-                                </label>
-                                <div class="bk-form-end"><button type="submit" class="bk-btn is-main">Save payment</button></div>
-                            </form>
-                        </details>
-                    @endif
-                </section>
-
-                {{-- ============ Money out ============ --}}
+                {{-- ============ Money in, money out ============ --}}
+                @include('bookings._money_in')
                 @if ($costedItems->isNotEmpty())
-                    <section class="dash-panel is-action bk-sec" aria-labelledby="costs-title">
-                        <x-dash.panel-head id="costs-title" icon="suppliers" step="3" title="Money to suppliers"
-                            :sub="match (true) {
-                                $activeItems->whereNotNull('supplier_id')->whereNull('cost')->isNotEmpty() => 'Add what each supplier charges to see what is left to pay',
-                                $supplierPayable > 0 => number_format($supplierPayable, 2).' still to pay',
-                                default => 'Nothing waiting to be paid',
-                            }" />
-                        @if ($supplierCost > 0 || $supplierPaid > 0)
-                            <div class="bk-sums">
-                                <div><span>Total cost</span><b>{{ number_format($supplierCost, 2) }}</b></div>
-                                <div><span>Paid</span><b>{{ number_format($supplierPaid, 2) }}</b></div>
-                                <div><span>Still to pay</span><b class="{{ $supplierPayable > 0 ? 'is-open' : 'is-ok' }}">{{ number_format($supplierPayable, 2) }}</b></div>
-                                <span class="dep-bar" role="img" aria-label="{{ $paidPct($supplierPaid, $supplierCost) }}% paid"><span style="width: {{ $paidPct($supplierPaid, $supplierCost) }}%"></span></span>
-                            </div>
-                        @endif
-                        @foreach ($costedItems as $item)
-                            @php $due = $item->amountPayable(); @endphp
-                            <div class="bk-cost">
-                                <div class="bk-cost-top">
-                                    <div class="bk-pay-main">
-                                        <span class="desk-title">{{ $item->supplier_name_snapshot ?? $item->supplier?->name ?? 'No supplier' }}</span>
-                                        <span class="desk-context">{{ $item->description }}</span>
-                                    </div>
-                                    <div class="work-money">
-                                        @if ($item->status === \App\Enums\BookingItemStatus::Cancelled)
-                                            <span class="desk-context">Service cancelled</span>
-                                            @if ($item->totalPaidToSupplier() > 0)
-                                                <span class="desk-context">Paid {{ number_format($item->totalPaidToSupplier(), 2) }}</span>
-                                            @endif
-                                        @elseif ($item->cost !== null)
-                                            <b class="bk-amount">{{ number_format($item->cost, 2) }}</b>
-                                            <span class="desk-context {{ $due > 0 ? 'is-open' : 'is-ok' }}">
-                                                Paid {{ number_format($item->totalPaidToSupplier(), 2) }} &middot; {{ $due < 0 ? 'Overpaid by '.number_format(abs($due), 2) : 'Due '.number_format($due, 2) }}
-                                            </span>
-                                        @else
-                                            <span class="desk-context">Cost not confirmed yet</span>
-                                            @if ($item->totalPaidToSupplier() > 0)
-                                                <span class="desk-context">Paid {{ number_format($item->totalPaidToSupplier(), 2) }}</span>
-                                            @endif
-                                        @endif
-                                    </div>
-                                </div>
-
-                                @include('supplier_payments._history', ['item' => $item])
-
-                                @if ($due === null || $due > 0)
-                                    <details class="bk-fold">
-                                        <summary class="bk-btn is-small">Record payment</summary>
-                                        <form method="POST" action="{{ route('supplier-payments.store', $item) }}" class="bk-form">
-                                            @csrf
-                                            <label class="bk-label">Amount
-                                                <input type="number" step="0.01" min="0.01" name="amount" required class="bk-input">
-                                            </label>
-                                            <label class="bk-label">Date
-                                                <input type="date" name="paid_at" value="{{ now()->toDateString() }}" required class="bk-input">
-                                            </label>
-                                            <label class="bk-label">Method (optional)
-                                                <select name="method" class="bk-input">
-                                                    <option value="">Choose</option>
-                                                    @foreach (\App\Enums\PaymentMethod::cases() as $method)
-                                            <option value="{{ $method->value }}">{{ $method->label() }}</option>
-                                        @endforeach
-                                                </select>
-                                            </label>
-                                            <label class="bk-label">Reference (optional)
-                                                <input name="reference" class="bk-input">
-                                            </label>
-                                            <div class="bk-form-end"><button type="submit" class="bk-btn is-main">Save payment</button></div>
-                                        </form>
-                                    </details>
-                                @endif
-                            </div>
-                        @endforeach
-                    </section>
+                    @include('bookings._money_out')
                 @endif
 
                 @include('travellers._panel', ['trip' => $trip, 'step' => $costedItems->isNotEmpty() ? 4 : 3])
+
+                {{-- Optional: many trips are only a hotel, so the day plan starts folded away. --}}
+                <details class="bk-optional" id="day-plan" @if ($trip->itinerary?->days->isNotEmpty()) open @endif>
+                    <summary><b>Day plan</b> <span class="bk-pill-tag">Optional</span> <small>{{ $trip->itinerary?->days->isNotEmpty() ? $trip->itinerary->days->count().' '.Str::plural('day', $trip->itinerary->days->count()) : 'Only if you send them a day-by-day plan' }}</small></summary>
+                    @include('itineraries._panel')
+                </details>
             </div>
 
             <div class="bk-col">
                 @include('trip_page._panel')
-                @include('vouchers._panel')
+                {{-- Vouchers and invoices appear once they can be used, so a new booking shows only what matters now. --}}
+                @if ($booking->voucherItems()->isNotEmpty())
+                    @include('vouchers._panel')
+                @endif
 
                 {{-- ============ Invoices ============ --}}
+                @if ($sellTotal > 0 || $booking->invoices->isNotEmpty())
                 <section class="dash-panel is-invoices bk-sec" aria-labelledby="invoices-title">
                     <x-dash.panel-head id="invoices-title" icon="bookings" title="Invoices" tag="Optional"
                         :sub="$booking->invoices->isEmpty() ? 'Only if the customer needs a bill' : null" />
@@ -374,9 +260,10 @@
                             <b class="bk-amount">{{ number_format($invoice->total, 2) }}</b>
                         </a>
                     @empty
-                        <p class="dash-none">{{ $sellTotal > 0 ? 'No invoices issued yet.' : 'You can invoice once a service has a selling price.' }}</p>
+                        <p class="dash-none">No invoices issued yet.</p>
                     @endforelse
                 </section>
+                @endif
 
                 {{-- ============ Checklist ============ --}}
                 <section class="dash-panel is-opportunities bk-sec" aria-labelledby="checklist-title">
@@ -407,6 +294,17 @@
                         </form>
                     </details>
                 </section>
+
+                @if ($trip->enquiry)
+                    <details class="bk-optional">
+                        <summary><b>What they asked for</b> <small>From their enquiry</small></summary>
+                        <x-enquiry-wishes :enquiry="$trip->enquiry" />
+                    </details>
+                @endif
+
+                @if (($followUpTotal ?? 0) > 0)
+                    @include('follow_ups._panel', ['subjectType' => 'trip', 'subjectId' => $trip->id, 'hideSubject' => true])
+                @endif
 
                 @include('bookings._activity')
             </div>

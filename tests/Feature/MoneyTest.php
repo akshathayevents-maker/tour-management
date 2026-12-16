@@ -548,8 +548,8 @@ class MoneyTest extends TestCase
         $this->get(route('bookings.index'))->assertOk()->assertViewHas('outstandingBalanceTotal', 1500.0);
         $this->get(route('customers.index'))->assertOk()
             ->assertViewHas('stats', fn ($stats) => $stats['outstandingTotal'] === 1500.0 && $stats['withBalance'] === 1);
-        $this->get(route('bookings.show', $booking))->assertOk()->assertSee('1,500.00 due');
-        $this->get(route('bookings.show', $overpaid))->assertOk()->assertSee('Overpaid by 800.00');
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee('1,500.00 due');
+        $this->followingRedirects()->get(route('bookings.show', $overpaid))->assertOk()->assertSee('Overpaid by 800.00');
 
         $this->post(route('invoices.store', $booking));
         $this->assertEquals(2500, $booking->invoices()->first()->total);

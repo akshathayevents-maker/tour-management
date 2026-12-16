@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BookingItemStatus;
+use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\BookingItem;
 use App\Models\Company;
@@ -66,7 +68,7 @@ class BookingSecurityTest extends TestCase
         $this->actingAs($userA)->patch(route('booking-items.status', $itemB), ['status' => 'confirmed'])
             ->assertNotFound();
 
-        $this->assertNotSame(\App\Enums\BookingItemStatus::Confirmed, $itemB->fresh()->status);
+        $this->assertNotSame(BookingItemStatus::Confirmed, $itemB->fresh()->status);
     }
 
     public function test_company_a_cannot_add_items_to_company_b_booking(): void
@@ -93,7 +95,7 @@ class BookingSecurityTest extends TestCase
         BookingItem::factory()->create(['company_id' => $companyA->id, 'booking_id' => $bookingA->id, 'description' => 'Own Item']);
         BookingItem::factory()->create(['company_id' => $companyB->id, 'booking_id' => $bookingB->id, 'description' => 'Other Item']);
 
-        $this->actingAs($userA)->get(route('bookings.show', $bookingA))
+        $this->actingAs($userA)->followingRedirects()->get(route('bookings.show', $bookingA))
             ->assertSee('Own Item')
             ->assertDontSee('Other Item');
     }
@@ -141,6 +143,6 @@ class BookingSecurityTest extends TestCase
 
         $this->actingAs($userA)->post(route('bookings.complete', $bookingB))->assertNotFound();
 
-        $this->assertNotSame(\App\Enums\BookingStatus::Completed, $bookingB->fresh()->status);
+        $this->assertNotSame(BookingStatus::Completed, $bookingB->fresh()->status);
     }
 }

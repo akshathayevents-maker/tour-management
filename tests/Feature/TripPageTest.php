@@ -122,14 +122,14 @@ class TripPageTest extends TestCase
         $this->share();
 
         $this->publicPage()->assertOk()->assertSee('still preparing your trip')->assertDontSee('Payments');
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('No day plan yet');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertSee('No day plan yet');
     }
 
     public function test_a_missing_price_is_pointed_out_to_both_sides(): void
     {
         BookingItem::factory()->create([...$this->own, 'booking_id' => $this->booking->id, 'sell_price' => null]);
 
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('1 service without a price, so the total is too low');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertSee('1 service without a price, so the total is too low');
         $this->get(route('trip-page.preview', $this->booking))->assertOk()->assertSee(['the total may still change', 'Back to booking']);
     }
 
@@ -137,12 +137,12 @@ class TripPageTest extends TestCase
     {
         $this->from(route('bookings.show', $this->booking))->share(['phone' => '12', 'message' => 'My own words'])->assertSessionHasErrors('phone');
         // The text comes back once, not in the voucher form beside it.
-        $this->assertSame(1, substr_count($this->get(route('bookings.show', $this->booking))->assertOk()->getContent(), 'My own words'));
+        $this->assertSame(1, substr_count($this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->getContent(), 'My own words'));
 
         $this->booking->update(['status' => BookingStatus::Cancelled]);
         $this->share()->assertSessionHasErrors('share');
         $this->assertNull($this->booking->refresh()->trip_token);
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertDontSee('Trip page for the customer');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertDontSee('Trip page for the customer');
     }
 
     public function test_the_link_can_be_turned_off_and_stops_with_the_company(): void

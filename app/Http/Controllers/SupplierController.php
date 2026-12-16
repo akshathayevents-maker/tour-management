@@ -8,8 +8,10 @@ use App\Http\Requests\Supplier\StoreSupplierRequest;
 use App\Http\Requests\Supplier\UpdateSupplierRequest;
 use App\Models\BookingItem;
 use App\Models\Supplier;
+use App\Rules\NotAlreadyASupplier;
 use App\Services\FormSuggestionService;
 use App\Services\SupplierAvailabilityService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -130,6 +132,50 @@ class SupplierController extends Controller
         return redirect()
             ->route('suppliers.show', $supplier)
             ->with('status', "Supplier \"{$supplier->name}\" added.");
+    }
+
+    /**
+     * Add a hotel without leaving the enquiry or booking form. A hotel that
+     * is already saved under that name and place is handed back, not copied.
+     */
+    public function quickHotel(Request $request, FormSuggestionService $suggestions): JsonResponse
+    {
+        $this->authorize('create', Supplier::class);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'operating_location' => ['nullable', 'string', 'max:255'],
+            'hotel_category' => ['nullable', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ], ['name.required' => 'Type the hotel name.']);
+
+        $name = trim($data['name']);
+        $location = trim((string) ($data['operating_location'] ?? '')) ?: null;
+        $hotel = NotAlreadyASupplier::find($name, SupplierType::Hotel->value, $location);
+        $existing = (bool) $hotel;
+
+        if ($hotel) {
+            // Saved before without a type: what was just picked fills the gap.
+            $hotel->update(['is_active' => true, 'hotel_category' => $hotel->hotel_category ?: ($data['hotel_category'] ?? null)]);
+        }
+
+        $hotel ??= Supplier::create([
+            'name' => $name,
+            'type' => SupplierType::Hotel,
+            'hotel_category' => ($data['hotel_category'] ?? null) ?: null,
+            'operating_location' => $location,
+            'phone' => $data['phone'] ?? null,
+        ]);
+
+        $from = isset($data['from']) ? Carbon::createFromFormat('!Y-m-d', $data['from']) : null;
+        $to = isset($data['to']) ? Carbon::createFromFormat('!Y-m-d', $data['to']) : null;
+
+        return response()->json([
+            'hotel' => $suggestions->hotelsById([$hotel->id], $from, $from && $to?->gte($from) ? $to : $from)->first(),
+            'existing' => $existing,
+        ], $existing ? 200 : 201);
     }
 
     /** Services listed at first. "Show all" lists the rest. */

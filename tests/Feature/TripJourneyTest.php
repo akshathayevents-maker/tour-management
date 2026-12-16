@@ -78,11 +78,11 @@ class TripJourneyTest extends TestCase
 
     public function test_next_step_follows_the_quotation(): void
     {
-        $this->assertSame('Book now', $this->journey(null)['next']['label']);
-        $this->assertSame('Start planning', $this->journey(null)['next']['other']['label']);
+        $this->assertSame('Start trip', $this->journey(null)['next']['label']);
+        $this->assertArrayNotHasKey('other', $this->journey(null)['next']);
 
         $trip = $this->trip();
-        $this->assertSame('Create quotation', $this->journey($trip)['next']['label']);
+        $this->assertSame('Open trip', $this->journey($trip)['next']['label']);
 
         $version = $this->quote($trip, QuotationVersionStatus::Draft);
         $this->assertSame('Send quotation V1', $this->journey($trip)['next']['title']);
@@ -102,7 +102,7 @@ class TripJourneyTest extends TestCase
         $this->assertSame('Create booking', $next['label']);
         $this->post($next['url'])->assertRedirect();
         $this->assertSame(1, $trip->bookings()->count());
-        $this->assertSame('Get the booking ready', $this->journey($trip)['next']['title']);
+        $this->assertSame('Get the trip ready', $this->journey($trip)['next']['title']);
     }
 
     public function test_booking_without_a_quotation_skips_that_step(): void
@@ -148,7 +148,7 @@ class TripJourneyTest extends TestCase
         $itinerary->days()->create(['day_number' => 2]);
 
         $this->get(route('trips.show', $trip))->assertOk()
-            ->assertSee(['1 of 3 days planned', 'Boat ride', '9:30 AM', today()->addDays(21)->format('D j M'), 'Quotation V1', 'Quotation V2', '15,000.00', '9,000.00', 'Book without waiting']);
+            ->assertSee(['Boat ride', '9:30 AM', today()->addDays(21)->format('D j M'), 'Quotation V1', 'Quotation V2', '15,000.00', '9,000.00', 'Start booking']);
     }
 
     public function test_adding_an_activity_returns_to_that_day_ready_for_the_next_one(): void
@@ -248,6 +248,6 @@ class TripJourneyTest extends TestCase
         Booking::factory()->create(['company_id' => $this->company->id, 'customer_id' => $this->customer->id, 'trip_id' => $trip->id, 'status' => BookingStatus::Confirmed]);
         $version = $this->quote($trip, QuotationVersionStatus::Accepted);
 
-        $this->get(route('quotation-versions.show', $version))->assertOk()->assertSee(['This trip is already booked', 'Open booking'])->assertDontSee('Create booking');
+        $this->get(route('quotation-versions.show', $version))->assertOk()->assertSee(['This trip is already booked', 'Open trip'])->assertDontSee('Create booking');
     }
 }

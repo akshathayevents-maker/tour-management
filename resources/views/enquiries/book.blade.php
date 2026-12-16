@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Book this enquiry')
+@section('title', 'Start the trip')
 
 @section('content')
-    <x-fm.form title="Book this enquiry" :action="route('enquiries.book.store', $enquiry)" :back="route('enquiries.show', $enquiry)" back-label="Back to enquiry" submit="Create booking" saving="Creating booking…"
+    <x-fm.form title="Start the trip" :action="route('enquiries.book.store', $enquiry)" :back="route('enquiries.show', $enquiry)" back-label="Back to enquiry" submit="Start trip" saving="Starting the trip…"
         :summary="['destination' => 'Destination', 'dates' => 'Dates', 'travellers_count' => 'Travellers', 'hotel_ids' => 'Hotel', 'rooms' => 'Rooms']">
         <x-slot:intro>
-            Filled in from {{ $enquiry->customer->name }}'s enquiry. Change what is different, leave out what is not decided. No day plan or quotation needed.
+            Filled in from {{ $enquiry->customer->name }}'s enquiry. Change what is different, leave out what is not decided. Prices, payments and the cab are added next, on the trip page.
             @if (! $journey->start_date && $enquiry->travel_month) They want to travel in <strong>{{ $enquiry->travel_month->format('F Y') }}</strong>; the exact dates are still open. @endif
         </x-slot:intro>
 

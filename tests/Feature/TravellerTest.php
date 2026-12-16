@@ -146,7 +146,7 @@ class TravellerTest extends TestCase
         $this->traveller($trip, ['name' => 'Arun Nair']);
         $booking = Booking::factory()->create(['company_id' => $this->company->id, 'customer_id' => $this->customer->id, 'trip_id' => $trip->id]);
 
-        $this->get(route('bookings.show', $booking))->assertOk()->assertSee(['Arun Nair', 'Add traveller names (1 of 3)']);
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee(['Arun Nair', 'Add traveller names (1 of 3)']);
     }
 
     public function test_another_company_cannot_reach_travellers(): void

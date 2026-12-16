@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SupplierType;
 use App\Models\Booking;
+use App\Models\BookingItem;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Supplier;
@@ -104,10 +106,10 @@ class SupplierLocationTest extends TestCase
         $company = Company::factory()->create();
         $user = $this->companyUser($company);
         Supplier::factory()->create([
-            'company_id' => $company->id, 'name' => 'ABC Hotels', 'type' => \App\Enums\SupplierType::Hotel, 'operating_location' => 'Goa',
+            'company_id' => $company->id, 'name' => 'ABC Hotels', 'type' => SupplierType::Hotel, 'operating_location' => 'Goa',
         ]);
         Supplier::factory()->create([
-            'company_id' => $company->id, 'name' => 'ABC Transport', 'type' => \App\Enums\SupplierType::Transport, 'operating_location' => 'Goa',
+            'company_id' => $company->id, 'name' => 'ABC Transport', 'type' => SupplierType::Transport, 'operating_location' => 'Goa',
         ]);
 
         $response = $this->actingAs($user)->get(route('suppliers.index', ['q' => 'ABC', 'type' => 'hotel', 'location' => 'Goa']));
@@ -122,13 +124,13 @@ class SupplierLocationTest extends TestCase
         $customer = Customer::factory()->create(['company_id' => $company->id]);
         $trip = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => 'Goa']);
         $booking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id]);
-        \App\Models\BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
+        BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
 
         Supplier::factory()->create(['company_id' => $company->id, 'name' => 'Goa Beach Resort', 'operating_location' => 'Goa', 'is_active' => true]);
         Supplier::factory()->create(['company_id' => $company->id, 'name' => 'Munnar Stay', 'operating_location' => 'Munnar', 'is_active' => true]);
         Supplier::factory()->create(['company_id' => $company->id, 'name' => 'Generic Cabs', 'operating_location' => null, 'is_active' => true]);
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking));
 
         $response->assertOk();
         $response->assertSeeInOrder(['Matches Goa', 'Goa Beach Resort', 'Other locations', 'Munnar Stay', 'Location not specified', 'Generic Cabs']);
@@ -141,7 +143,7 @@ class SupplierLocationTest extends TestCase
         $customer = Customer::factory()->create(['company_id' => $company->id]);
         $trip = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => 'Goa']);
         $booking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id]);
-        $item = \App\Models\BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
+        $item = BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
         $munnarSupplier = Supplier::factory()->create(['company_id' => $company->id, 'operating_location' => 'Munnar', 'is_active' => true]);
 
         $response = $this->actingAs($user)->patch(route('booking-items.update', $item), [
@@ -160,10 +162,10 @@ class SupplierLocationTest extends TestCase
         $customer = Customer::factory()->create(['company_id' => $company->id]);
         $trip = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => 'Goa']);
         $booking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id]);
-        \App\Models\BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
+        BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
         Supplier::factory()->create(['company_id' => $company->id, 'name' => 'Any Destination Travel', 'operating_location' => null, 'is_active' => true]);
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking));
 
         $response->assertOk()->assertSee('Any Destination Travel');
     }
@@ -175,10 +177,10 @@ class SupplierLocationTest extends TestCase
         $customer = Customer::factory()->create(['company_id' => $company->id]);
         $trip = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => 'Goa']);
         $booking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id]);
-        \App\Models\BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
+        BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
         Supplier::factory()->create(['company_id' => $company->id, 'name' => 'Munnar Stay', 'operating_location' => 'Munnar', 'is_active' => true]);
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking));
 
         $response->assertOk()->assertDontSee('Matches Goa')->assertSee('Other locations')->assertSee('Munnar Stay');
     }
@@ -194,7 +196,7 @@ class SupplierLocationTest extends TestCase
 
         Supplier::factory()->create(['company_id' => $companyB->id, 'name' => 'Rival Goa Resort', 'operating_location' => 'Goa', 'is_active' => true]);
 
-        $response = $this->actingAs($userA)->get(route('bookings.show', $booking));
+        $response = $this->actingAs($userA)->followingRedirects()->get(route('bookings.show', $booking));
 
         $response->assertOk()->assertDontSee('Rival Goa Resort');
     }
@@ -221,16 +223,16 @@ class SupplierLocationTest extends TestCase
         $booking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id]);
         Supplier::factory()->count(5)->create(['company_id' => $company->id, 'is_active' => true]);
 
-        \App\Models\BookingItem::factory()->count(2)->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
+        BookingItem::factory()->count(2)->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
         \DB::enableQueryLog();
-        $this->actingAs($user)->get(route('bookings.show', $booking))->assertOk();
+        $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking))->assertOk();
         $small = count(\DB::getQueryLog());
         \DB::disableQueryLog();
         \DB::flushQueryLog();
 
-        \App\Models\BookingItem::factory()->count(6)->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
+        BookingItem::factory()->count(6)->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
         \DB::enableQueryLog();
-        $this->actingAs($user)->get(route('bookings.show', $booking))->assertOk();
+        $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking))->assertOk();
         $large = count(\DB::getQueryLog());
         \DB::disableQueryLog();
 

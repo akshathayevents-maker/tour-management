@@ -2192,3 +2192,107 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
         .svc-facts b { text-align: right; }
     }
 }
+
+@layer components {
+    .hotel-add.dash { display: none; width: min(24rem, calc(100vw - 2rem)); }
+    .hotel-add.dash[open] { display: grid; gap: 0.35rem; }
+    .hotel-add-title { margin: 0; font-size: 17px; font-weight: 700; }
+    .hotel-add .bk-label { margin-top: 0.45rem; }
+    .hotel-add .fm-sub { margin: 0 0 0.2rem; }
+    .hotel-add .fm-error { margin: 0.3rem 0 0; }
+}
+
+@layer components {
+    .next-intro { margin: 0 0 0.9rem; padding: 0 0 0.8rem; border-bottom: 1px dashed var(--dash-border); font-size: 14px; line-height: 1.5; color: var(--dash-muted); }
+    .next-intro b { color: var(--dash-text); font-weight: 600; }
+}
+
+@layer components {
+    /* Trip page: the extra actions, kept out of the way. */
+    .bk-menu { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.6rem; padding: 0.6rem 0.8rem; border-radius: 10px; background: rgb(255 255 255 / .08); }
+    .bk-menu a { color: #fff; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .bk-other { margin: 0 0 1rem; font-size: 13px; color: var(--dash-muted); }
+    .bk-other a { color: var(--dash-text); font-weight: 600; text-decoration: underline; }
+
+    /* Optional parts of the trip page: one line until opened. */
+    .bk-optional { border: 1px dashed var(--dash-border); border-radius: 14px; background: var(--dash-surface); }
+    .bk-optional > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; padding: 0.9rem 1.1rem; cursor: pointer; font-size: 15px; color: var(--dash-text); }
+    .bk-optional > summary small { font-size: 12px; color: var(--dash-muted); }
+    .bk-optional[open] { border-style: solid; }
+    .bk-optional[open] > summary { border-bottom: 1px solid var(--dash-border); }
+    .bk-optional > .dash-panel { border: 0; box-shadow: none; border-radius: 0 0 14px 14px; }
+    .bk-pill-tag { padding: 0.1rem 0.45rem; border-radius: 999px; background: color-mix(in srgb, var(--dash-muted) 14%, transparent); font-size: 11px; font-weight: 600; color: var(--dash-muted); }
+}
+
+@layer components {
+    /* Money in and money out: three plain numbers, then what happened. */
+    .money-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; padding: 1.1rem 1.25rem 0.4rem; }
+    .money-tile { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; padding: 0.8rem 0.9rem; border-radius: 12px; background: color-mix(in srgb, var(--dash-muted) 7%, var(--dash-surface)); }
+    .money-tile > span { font-size: 12.5px; font-weight: 600; color: var(--dash-muted); }
+    .money-tile b { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--dash-text); overflow-wrap: anywhere; }
+    .money-tile small { font-size: 12px; color: var(--dash-muted); }
+    .money-tile small.is-open { color: var(--dash-soon); font-weight: 600; }
+    .money-tile.is-open { background: color-mix(in srgb, var(--dash-soon) 13%, var(--dash-surface)); }
+    .money-tile.is-open b { color: color-mix(in srgb, var(--dash-soon) 75%, var(--dash-text)); }
+    .money-tile.is-ok { background: color-mix(in srgb, var(--dash-ok, #159B72) 12%, var(--dash-surface)); }
+    .money-tile.is-ok b { color: var(--dash-ok, #159B72); font-size: 18px; }
+    .money-tile.is-late { background: color-mix(in srgb, var(--dash-late) 12%, var(--dash-surface)); }
+    .money-tile.is-late b { color: var(--dash-late); }
+    .money-bar { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 1.25rem 0.9rem; }
+    .money-bar .dep-bar { flex: 1; height: 7px; border-radius: 4px; }
+    .money-bar small { font-size: 12px; font-weight: 600; color: var(--dash-muted); white-space: nowrap; }
+
+    .money-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 1rem 1.25rem; }
+    .money-empty p { flex: 1 1 18rem; margin: 0; font-size: 14px; line-height: 1.5; color: var(--dash-muted); }
+    .money-empty b { color: var(--dash-text); }
+
+    .money-list { border-top: 1px solid var(--dash-border); }
+    .money-list-title { margin: 0; padding: 0.8rem 1.25rem 0.2rem; font-size: 12.5px; font-weight: 700; color: var(--dash-muted); }
+
+    .money-record { padding: 0.9rem 1.25rem 1.1rem; border-top: 1px solid var(--dash-border); }
+    .money-supplier .money-record { padding: 0; border: 0; }
+    .money-record[open] { flex-basis: 100%; }
+    .money-form { display: grid; gap: 0.9rem; margin-top: 0.9rem; max-width: 34rem; }
+    .money-form .bk-label small { display: block; margin-top: 0.25rem; font-weight: 400; font-size: 12px; color: var(--dash-muted); }
+    .money-form .bk-input.is-big { font-size: 18px; font-weight: 600; padding-block: 0.6rem; }
+    .money-how { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+    .money-how legend { width: 100%; margin-bottom: 0.4rem; }
+    .money-more > summary { list-style: none; width: fit-content; font-size: 13px; }
+    .money-more > summary::-webkit-details-marker { display: none; }
+    .money-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin-top: 0.7rem; }
+    .money-more-grid .is-wide { grid-column: 1 / -1; }
+
+    .money-plan { margin: 0 1.25rem 1.1rem; }
+
+    .money-keep { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; margin: 0 1.25rem 1rem; padding: 0.75rem 0.95rem; border-radius: 12px; background: color-mix(in srgb, var(--dash-ok, #159B72) 10%, var(--dash-surface)); border: 1px solid color-mix(in srgb, var(--dash-ok, #159B72) 30%, transparent); }
+    .money-keep span { font-size: 13px; font-weight: 600; color: var(--dash-text); }
+    .money-keep b { font-size: 19px; color: var(--dash-ok, #159B72); font-variant-numeric: tabular-nums; }
+    .money-keep small { flex-basis: 100%; font-size: 12px; color: var(--dash-muted); }
+    .money-keep.is-loss { background: color-mix(in srgb, var(--dash-late) 10%, var(--dash-surface)); border-color: color-mix(in srgb, var(--dash-late) 30%, transparent); }
+    .money-keep.is-loss b { color: var(--dash-late); }
+
+    .money-suppliers { display: grid; gap: 0.7rem; padding: 0 1.25rem 1.2rem; }
+    .money-supplier { padding: 0.9rem 1rem; border: 1px solid var(--dash-border); border-radius: 12px; }
+    .money-supplier.is-void { opacity: .6; }
+    .money-supplier > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.7rem; }
+    .money-supplier > header b { display: block; font-size: 15px; color: var(--dash-text); }
+    .money-supplier > header small { font-size: 12.5px; color: var(--dash-muted); }
+    .money-chip { flex: none; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--dash-muted) 12%, transparent); color: var(--dash-muted); }
+    .money-chip.is-open { background: color-mix(in srgb, var(--dash-soon) 16%, transparent); color: color-mix(in srgb, var(--dash-soon) 75%, var(--dash-text)); }
+    .money-chip.is-ok { background: color-mix(in srgb, var(--dash-ok, #159B72) 14%, transparent); color: var(--dash-ok, #159B72); }
+    .money-chip.is-late { background: color-mix(in srgb, var(--dash-late) 14%, transparent); color: var(--dash-late); }
+    .money-facts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; margin: 0.7rem 0 0; }
+    .money-facts dt { font-size: 11.5px; font-weight: 600; color: var(--dash-muted); }
+    .money-facts dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--dash-text); }
+    .money-facts dd.is-open { color: color-mix(in srgb, var(--dash-soon) 75%, var(--dash-text)); }
+    .money-supplier .bk-pay.is-nested { margin-top: 0.5rem; padding-inline: 0; }
+    .money-acts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin-top: 0.8rem; }
+
+    @media (max-width: 760px) {
+        .money-tiles { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; }
+        .money-tile { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+        .money-tile small { flex-basis: 100%; }
+        .money-more-grid { grid-template-columns: minmax(0, 1fr); }
+        .money-suppliers, .money-record { padding-inline: 1rem; }
+    }
+}

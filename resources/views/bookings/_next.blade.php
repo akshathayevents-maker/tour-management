@@ -9,6 +9,9 @@
     $later = collect($next['open'])->reject(fn ($step) => $step === $now)->values();
 @endphp
 <section class="next {{ $allDone ? 'is-clear' : '' }}" aria-labelledby="next-title">
+    @unless ($allDone)
+        <p class="next-intro">This page is where you finish arranging {{ $booking->customer->name }}'s trip: get each hotel or cab to say yes, set the price, and note money in and out. <b>Do one step at a time. This box always shows the next one.</b></p>
+    @endunless
     <div class="next-progress">
         <span class="next-count"><b>{{ $next['requiredDone'] }}</b> of {{ $next['required'] }} done</span>
         <span class="dep-bar next-bar" role="img" aria-label="{{ $pct }}% done"><span style="width: {{ $pct }}%"></span></span>

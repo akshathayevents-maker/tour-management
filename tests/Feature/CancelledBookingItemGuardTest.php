@@ -144,7 +144,7 @@ class CancelledBookingItemGuardTest extends TestCase
         $user = $this->companyUser($company);
         $item = $this->cancelledItemInConfirmedBooking($company, ['description' => 'Visible Cancelled Service']);
 
-        $this->actingAs($user)->get(route('bookings.show', $item->booking))
+        $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $item->booking))
             ->assertOk()
             ->assertSee('Visible Cancelled Service');
     }

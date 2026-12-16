@@ -231,7 +231,7 @@ class IndexPagesTest extends TestCase
 
         $this->get(route('bookings.index'))->assertSee('Nothing due')->assertDontSee('<span class="ix-owe">', false);
         $this->get(route('enquiries.show', $enquiry))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
-        $this->get(route('bookings.show', $booking))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
         $this->get(route('dashboard'))->assertSee('Nothing due')->assertDontSee('7,321 due');
     }
 }

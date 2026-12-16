@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\TripStatus;
 use App\Http\Requests\Trip\StoreTripRequest;
 use App\Http\Requests\Trip\UpdateTripRequest;
+use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
@@ -14,6 +15,8 @@ use App\Services\FormSuggestionService;
 use App\Services\SalesStageService;
 use App\Services\SupplierAvailabilityService;
 use App\Services\TripJourneyService;
+use App\Support\BookingWorkspace;
+use App\Support\WhatsApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -174,9 +177,32 @@ class TripController extends Controller
             ->with('status', "Trip to \"{$trip->destination}\" created.");
     }
 
-    public function show(Trip $trip, TripJourneyService $journeys, CustomerHistoryService $history, SupplierAvailabilityService $suppliers): View
+    public function show(Request $request, Trip $trip, TripJourneyService $journeys, CustomerHistoryService $history, SupplierAvailabilityService $suppliers, BookingWorkspace $workspace): View
     {
         $this->authorize('view', $trip);
+
+        // A booked trip is arranged right here: services, prices, payments
+        // and suppliers. An older (cancelled) booking can be opened by key.
+        $bookings = $trip->bookings()->latest('id')->get();
+        $booking = ($request->filled('booking') ? $bookings->firstWhere('id', Booking::idFromKey($request->query('booking'))) : null)
+            ?? $bookings->first(fn (Booking $booking) => $booking->isBillable());
+
+        if ($booking) {
+            $this->authorize('view', $booking);
+            $stage = $history->stage($trip);
+            $followUps = $trip->followUps()->pending();
+
+            return view('bookings.show', [
+                ...$workspace->for($booking),
+                'otherBookings' => $bookings->reject(fn (Booking $other) => $other->is($booking))->values(),
+                'whatsApp' => WhatsApp::link($trip->customer->whatsapp ?: $trip->customer->phone, "Hello {$trip->customer->name}, about your trip to {$trip->destination}:"),
+                'supplierCheck' => $trip->start_date && in_array($stage, ['now', 'upcoming'], true)
+                    ? $suppliers->searchUrl($trip->destination, $trip->start_date, $trip->end_date)
+                    : null,
+                'followUpTotal' => (clone $followUps)->count(),
+                'followUps' => $followUps->orderBy('due_at')->limit(20)->get(),
+            ]);
+        }
 
         $trip->load([
             'customer', 'enquiry.hotels', 'owner', 'travellers',

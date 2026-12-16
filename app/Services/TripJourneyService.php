@@ -119,8 +119,8 @@ class TripJourneyService
             return match (true) {
                 $booking === null && $trip->bookings->isNotEmpty() => $this->say('The booking was cancelled', 'If they still want to go, book again with these prices.', 'Book again', route('quotation-versions.booking.store', $version), true),
                 $booking === null => $this->say('They said yes', ($version->customer_accepted_at ? 'Accepted online on '.$version->customer_accepted_at->format('j M Y').'. ' : '').'Turn this quotation into a booking. The items are copied over.', 'Create booking', route('quotation-versions.booking.store', $version), true),
-                $booking->accepted_quotation_version_id === $version->id => $this->say('Booked', "Booking #{$booking->number} was made from this quotation.", 'Open booking', route('bookings.show', $booking)),
-                default => $this->say('This trip is already booked', "Booking #{$booking->number} was not made from {$name}. Check that its services and prices still match.", 'Open booking', route('bookings.show', $booking)),
+                $booking->accepted_quotation_version_id === $version->id => $this->say('Booked', "Booking #{$booking->number} was made from this quotation.", 'Open trip', route('trips.show', $trip)),
+                default => $this->say('This trip is already booked', "Booking #{$booking->number} was not made from {$name}. Check that its services and prices still match.", 'Open trip', route('trips.show', $trip)),
             };
         }
 
@@ -198,12 +198,12 @@ class TripJourneyService
         $say = $this->say(...);
 
         if ($booking = $this->liveBooking($trip)) {
-            $url = route('bookings.show', $booking);
+            $url = route('trips.show', $trip);
 
             return match ($this->history->stage($trip)) {
-                'taken' => $say('Trip finished', 'Check that everything is paid, and ask how it went.', 'Open booking', $url),
-                'now' => $say('They are travelling now', 'Supplier contacts, vouchers and payments are on the booking.', 'Open booking', $url),
-                default => $say('Get the booking ready', 'Confirm suppliers, collect payments and send vouchers.', 'Open booking', $url),
+                'taken' => $say('Trip finished', 'Check that everything is paid, and ask how it went.', 'Open trip', $url),
+                'now' => $say('They are travelling now', 'Supplier contacts, vouchers and payments are on the trip page.', 'Open trip', $url),
+                default => $say('Get the trip ready', 'Confirm the hotel and cab, set prices and note payments, all on the trip page.', 'Open trip', $url),
             };
         }
 
@@ -218,11 +218,8 @@ class TripJourneyService
         }
 
         if ($trip === null) {
-            return [
-                ...$say('Book it, or plan it first', 'Booking takes over what they asked for. A day plan and quotation are optional.'.($enquiry->start_date ? '' : ' Dates can be set later.'),
-                    'Book now', route('enquiries.book', $enquiry)),
-                'other' => ['label' => 'Start planning', 'url' => route('trips.create', ['enquiry_id' => $enquiry->getRouteKey()])],
-            ];
+            return $say('Make it a trip', 'Pick the hotel and dates. Prices, payments and suppliers are then all done on the trip page.'.($enquiry->start_date ? '' : ' Dates can be set later.'),
+                'Start trip', route('enquiries.book', $enquiry));
         }
 
         if ($trip->bookings->isNotEmpty()) {
@@ -232,7 +229,7 @@ class TripJourneyService
         $version = $trip->quotation?->latestVersion();
 
         if ($version === null) {
-            return $say('Price the trip', 'Make a quotation to send, or book directly if they already agreed.', 'Create quotation', route('trips.quotation.store', $trip), true);
+            return $say('Start booking', 'Open the trip and press Start booking. Hotels, cab, prices and payments are all done there.', 'Open trip', route('trips.show', $trip));
         }
 
         $name = "V{$version->version_number}";

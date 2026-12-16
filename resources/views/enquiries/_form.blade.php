@@ -10,7 +10,7 @@
 
     <x-fm.form :title="$enquiry ? 'Edit enquiry' : 'New enquiry'" :action="$enquiry ? route('enquiries.update', $enquiry) : route('enquiries.store')" :method="$enquiry ? 'PUT' : null"
         :back="$enquiry ? route('enquiries.show', $enquiry) : route('enquiries.index')" :back-label="$enquiry ? 'Back to enquiry' : 'All enquiries'" :submit="$enquiry ? 'Save changes' : 'Create enquiry'"
-        :summary="[...($enquiry ? ['status' => 'Status'] : ['customer_id' => 'Customer']), 'destination' => 'Destination', 'dates' => 'Dates', 'people' => 'Travellers', 'rooms' => 'Rooms', 'budget' => 'Budget', 'hotel_ids' => 'Hotels', 'hotel_category' => 'Hotel type', 'meal_plan' => 'Meals', 'follow_up_on' => 'Reminder']">
+        :summary="[...($enquiry ? ['status' => 'Status'] : ['customer_id' => 'Customer']), 'destination' => 'Destination', 'dates' => 'Dates', 'people' => 'Travellers', 'rooms' => 'Rooms', 'budget' => 'Budget', 'hotel_ids' => 'Hotels', 'meal_plan' => 'Meals', 'follow_up_on' => 'Reminder']">
         <x-slot:intro>{{ $enquiry ? "Changing what {$enquiry->customer->name} asked for." : 'Customer and destination are enough to save. New customers can be added right here.' }}</x-slot:intro>
 
         <x-fm.cols>
@@ -84,9 +84,6 @@
         <x-fm.panel tone="is-invoices" icon="services" title="Stay, food and transport" optional>
             <div class="fm-grid">
                 <x-fm.hotels :chosen="$hotels" />
-                <x-fm.field name="hotel_category" label="Hotel type" :value="$enquiry?->hotel_category" wide autocomplete="off" maxlength="100" placeholder="Pick one below or describe it">
-                    <x-fm.chips for="hotel_category" label="Hotel categories" :options="$pick('3 star', '4 star', '5 star', 'Resort', 'Villa', 'Homestay')" />
-                </x-fm.field>
                 <x-fm.field name="meal_plan" label="Meals" :value="$enquiry?->meal_plan" wide autocomplete="off" maxlength="100" placeholder="Pick one below or describe it">
                     <x-fm.chips for="meal_plan" label="Meal plans" :options="$pick('Room only', 'Breakfast', 'Breakfast and dinner', 'All meals')" />
                 </x-fm.field>

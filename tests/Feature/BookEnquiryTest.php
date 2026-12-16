@@ -96,7 +96,7 @@ class BookEnquiryTest extends TestCase
         $hotel = $this->hotel('Hill View');
         $this->enquiry->hotels()->attach($hotel);
 
-        $this->get(route('enquiries.show', $this->enquiry))->assertOk()->assertSee('Book now')->assertSee('Start planning');
+        $this->get(route('enquiries.show', $this->enquiry))->assertOk()->assertSee('Start trip')->assertDontSee('Start planning');
         $this->get(route('enquiries.book', $this->enquiry))->assertOk()->assertSee('Hill View')->assertViewHas('chosen', fn ($chosen) => $chosen->count() === 1);
 
         $this->book([
@@ -115,7 +115,7 @@ class BookEnquiryTest extends TestCase
         ], $booking->items->map(fn ($item) => [$item->description, $item->supplier_id, $item->start_at->toDateString(), $item->end_at->toDateString()])->all());
         $this->assertTrue($booking->items->every(fn ($item) => $item->status === BookingItemStatus::Pending && $item->sell_price === null));
 
-        $this->get(route('bookings.show', $booking))->assertOk()->assertSee('Change hotel');
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee('Change hotel');
     }
 
     public function test_only_the_destination_is_needed(): void
@@ -125,7 +125,7 @@ class BookEnquiryTest extends TestCase
         $booking = Booking::sole();
         $this->assertCount(0, $booking->items);
         $this->assertFalse($booking->checklistItems()->where('label', 'Customer itinerary sent')->exists());
-        $this->get(route('trips.show', $booking->trip))->assertOk()->assertSee('Not made, optional');
+        $this->get(route('trips.show', $booking->trip))->assertOk()->assertSee('Only if you send them a day-by-day plan');
     }
 
     public function test_rooms_without_a_hotel_stay_visible_and_a_hotel_can_be_chosen_later(): void
@@ -136,7 +136,7 @@ class BookEnquiryTest extends TestCase
         $this->assertSame(['Hotel stay, 1 room', null], [$item->description, $item->supplier_id]);
 
         $this->hotel('Hill View');
-        $this->get(route('bookings.show', $item->booking))->assertSee('Choose hotel');
+        $this->followingRedirects()->get(route('bookings.show', $item->booking))->assertSee('Choose hotel');
         $this->patch(route('booking-items.hotel', $item), ['supplier_id' => Supplier::sole()->id])->assertSessionHasNoErrors();
         $this->assertSame('Hill View', $item->fresh()->supplier->name);
     }
@@ -154,7 +154,7 @@ class BookEnquiryTest extends TestCase
         $this->book(['start_date' => '2026-12-17', 'end_date' => '2026-12-19', 'hotel_ids' => [$hotel->id]])
             ->assertSessionHas('warning', fn ($text) => str_contains($text, 'Hill View is marked not available'));
         $this->assertNotNull(BookingItem::sole()->conflict_overridden_at);
-        $this->get(route('bookings.show', Booking::sole()))->assertSee('Marked not available: ');
+        $this->followingRedirects()->get(route('bookings.show', Booking::sole()))->assertSee('Marked not available: ');
     }
 
     public function test_several_hotels_get_no_guessed_dates(): void
@@ -247,7 +247,7 @@ class BookEnquiryTest extends TestCase
         $item = $this->stay($this->hotel('Hill View'));
         SupplierPayment::factory()->create(['company_id' => $this->company->id, 'booking_item_id' => $item->id, 'amount' => 500]);
 
-        $this->get(route('bookings.show', $item->booking))->assertOk()->assertSee('You already paid Hill View');
+        $this->followingRedirects()->get(route('bookings.show', $item->booking))->assertOk()->assertSee('You already paid Hill View');
         $this->patch(route('booking-items.hotel', $item), ['supplier_id' => $this->hotel('Lake House')->id])->assertStatus(422);
     }
 

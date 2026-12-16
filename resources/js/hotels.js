@@ -34,7 +34,7 @@ document.querySelectorAll('[data-fm-hotels]').forEach((box) => {
         const name = document.createElement('b');
         name.textContent = hotel.name;
         const meta = document.createElement('small');
-        meta.textContent = hotel.location || 'Location not set';
+        meta.textContent = [hotel.location || 'Location not set', hotel.category].filter(Boolean).join(' · ');
         text.append(name, meta);
         label.append(tick, text);
 
@@ -108,6 +108,65 @@ document.querySelectorAll('[data-fm-hotels]').forEach((box) => {
     search.addEventListener('keydown', (event) => {
         // Enter here means "search", not "save the enquiry".
         if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) event.preventDefault();
+    });
+
+    // "+ Add a hotel": a small dialog on this page, so the form is never left half-filled.
+    const dialog = box.querySelector('[data-hotels-dialog]');
+    const field = (name) => dialog.querySelector(`[data-add="${name}"]`);
+    const error = dialog.querySelector('[data-add-error]');
+    const save = dialog.querySelector('[data-add-save]');
+
+    box.querySelector('[data-hotels-add]').addEventListener('click', () => {
+        field('name').value = search.value.trim();
+        field('operating_location').value = place.value.trim();
+        field('phone').value = '';
+        field('hotel_category').value = '';
+        error.hidden = true;
+        dialog.showModal();
+        field('name').focus();
+    });
+    dialog.querySelector('[data-add-cancel]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', (event) => {
+        // Enter adds the hotel; it must never send the form behind the dialog.
+        if (event.key === 'Enter' && event.target.matches('input')) {
+            event.preventDefault();
+            save.click();
+        }
+    });
+
+    save.addEventListener('click', async () => {
+        if (save.disabled) return;
+        const body = new FormData();
+        body.append('_token', form.elements._token.value);
+        ['name', 'operating_location', 'hotel_category', 'phone'].forEach((name) => body.append(name, field(name).value.trim()));
+        if (from.value) body.append('from', from.value);
+        if (to.value) body.append('to', to.value);
+
+        save.disabled = true;
+        save.textContent = 'Adding…';
+        try {
+            const response = await fetch(dialog.dataset.url, { method: 'POST', body, headers: { Accept: 'application/json' } });
+            const reply = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                error.textContent = Object.values(reply.errors || {})[0]?.[0] || 'Could not add the hotel. Try again.';
+                error.hidden = false;
+                return;
+            }
+            const { hotel, existing } = reply;
+            chosen.set(hotel.id, hotel);
+            dialog.close();
+            search.value = '';
+            await load();
+            status.textContent = existing
+                ? `${hotel.name} was already in your hotels. It is ticked now.`
+                : `${hotel.name} is added and ticked.`;
+        } catch {
+            error.textContent = 'Could not add the hotel. Check your connection and try again.';
+            error.hidden = false;
+        } finally {
+            save.disabled = false;
+            save.textContent = 'Add hotel';
+        }
     });
 
     box.querySelector('[data-hotels-none]').disabled = false;

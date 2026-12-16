@@ -117,6 +117,7 @@ Route::middleware('auth')->group(function () {
         Route::get('customers/lookup', [FormLookupController::class, 'customers'])->name('customers.lookup');
         Route::get('trips/lookup', [FormLookupController::class, 'trips'])->name('trips.lookup');
         Route::get('hotels/lookup', [FormLookupController::class, 'hotels'])->name('hotels.lookup');
+        Route::post('hotels/quick', [SupplierController::class, 'quickHotel'])->name('hotels.quick')->middleware('throttle:30,1');
         Route::get('duplicates', [FormLookupController::class, 'duplicates'])->name('duplicates.lookup');
 
         Route::resource('customers', CustomerController::class)->except(['destroy']);

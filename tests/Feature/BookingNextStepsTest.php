@@ -47,7 +47,7 @@ class BookingNextStepsTest extends TestCase
     {
         $item = $this->hotel();
 
-        $this->get(route('bookings.show', $this->booking))->assertOk()
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()
             ->assertSeeInOrder(['Do this next', 'Set the customer', 'Lake view rooms', 'Add price', 'Get Lake Hotel to confirm', 'Collect payment'])
             ->assertSee('href="#item-'.$item->id.'-quick"', false)->assertSee('data-focus="sell_price"', false)
             ->assertDontSee(['Choose the transport', 'Pickup confirmed', 'Activity confirmation', 'Customer itinerary sent']);
@@ -58,7 +58,7 @@ class BookingNextStepsTest extends TestCase
         $item = $this->hotel(['sell_price' => 5000, 'status' => 'confirmed']);
         $this->booking->payments()->create(['company_id' => $this->booking->company_id, 'amount' => 5000, 'paid_at' => now(), 'method' => 'cash']);
 
-        $this->get(route('bookings.show', $this->booking))->assertOk()
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()
             ->assertSee(['Everything is arranged', 'Lake Hotel confirmed', 'Customer paid in full'])
             ->assertSee('Add traveller names (0 of 2)');
     }
@@ -77,7 +77,7 @@ class BookingNextStepsTest extends TestCase
         $item = $this->hotel(['supplier_id' => null]);
         $supplier = Supplier::factory()->create(['company_id' => $this->booking->company_id, 'name' => 'Hill Inn']);
 
-        $this->get(route('bookings.show', $this->booking))->assertSee(['Fill details', 'Nothing here is required', 'href="#item-'.$item->id.'-quick"'], false);
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertSee(['Fill details', 'Nothing here is required', 'href="#item-'.$item->id.'-quick"'], false);
 
         $this->patch(route('booking-items.quick', $item), [
             'supplier_id' => $supplier->id, 'sell_price' => '12000', 'cost' => '9000', 'status' => 'confirmed', 'confirmation_number' => 'HI-77',
@@ -128,7 +128,7 @@ class BookingNextStepsTest extends TestCase
         Supplier::factory()->create(['company_id' => $company, 'type' => 'transport', 'name' => 'Far Cabs', 'operating_location' => 'Goa']);
         Supplier::factory()->create(['company_id' => $company, 'type' => 'activity', 'name' => 'Boat Rides']);
 
-        $page = $this->get(route('bookings.show', $this->booking))->assertOk();
+        $page = $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk();
         preg_match('#id="item-'.$cab->id.'-quick".*?</select>#s', $page->getContent(), $cabForm);
 
         $this->assertMatchesRegularExpression('#The hotel arranges it.*Lake Hotel.*Cab suppliers in Ooty.*Ooty Cabs.*Other cab suppliers.*Far Cabs#s', $cabForm[0]);
@@ -143,9 +143,43 @@ class BookingNextStepsTest extends TestCase
     {
         $this->hotel();
 
-        $html = $this->get(route('bookings.show', $this->booking))->assertOk()->getContent();
+        $html = $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->getContent();
 
         $this->assertDoesNotMatchRegularExpression('/<details[^>]*\sopen[\s>]/', $html);
         $this->assertStringContainsString('Do this next', $html);
+    }
+
+    public function test_a_new_booking_says_it_is_still_being_arranged_and_hides_what_cannot_be_used_yet(): void
+    {
+        $this->hotel();
+        $this->booking->trip->update(['start_date' => now()->addDays(8), 'end_date' => now()->addDays(13)]);
+
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()
+            ->assertSee('Being arranged')->assertSee('This page is where you finish arranging')
+            ->assertDontSee('Mark completed')->assertDontSee('id="vouchers"', false)->assertDontSee('id="invoices-title"', false);
+    }
+
+    public function test_once_every_supplier_says_yes_the_badge_says_so_and_vouchers_appear(): void
+    {
+        $this->hotel(['sell_price' => 5000, 'status' => 'confirmed']);
+        $this->booking->trip->update(['start_date' => now()->subDay(), 'end_date' => now()->addDays(3)]);
+
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()
+            ->assertSee('All confirmed')->assertSee('Mark completed')->assertSee('id="vouchers"', false)->assertSee('id="invoices-title"', false);
+    }
+
+    public function test_money_boxes_say_in_plain_words_what_is_paid_left_and_kept(): void
+    {
+        $this->get(route('trips.show', $this->booking->trip))->assertOk()->assertSee('No price yet.');
+
+        $item = $this->hotel(['sell_price' => 10000, 'cost' => 7000]);
+        $this->booking->payments()->create(['company_id' => $this->booking->company_id, 'amount' => 4000, 'paid_at' => now(), 'method' => 'upi']);
+        $item->supplierPayments()->create(['company_id' => $this->booking->company_id, 'amount' => 2000, 'paid_at' => now()]);
+
+        $this->get(route('trips.show', $this->booking->trip))->assertOk()
+            ->assertSeeInOrder(['Trip price', '10,000.00', 'paid', '4,000.00', 'Still to get', '6,000.00', 'paid you? Record it'])
+            ->assertSeeInOrder(['They charge you', '7,000.00', 'You paid them', '2,000.00', 'Still to pay', '5,000.00'])
+            ->assertSeeInOrder(['You keep from this trip', '3,000.00'])
+            ->assertSeeInOrder(['Lake Hotel', '5,000.00 left to pay', 'Paid Lake Hotel? Record it']);
     }
 }

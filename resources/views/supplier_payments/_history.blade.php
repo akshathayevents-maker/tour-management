@@ -6,20 +6,20 @@
                 {{ $payment->paid_at->format('j M Y') }}
                 @if ($payment->supplier_name_snapshot) &middot; paid to {{ $payment->supplier_name_snapshot }} @endif
                 @if ($payment->method) &middot; {{ $payment->method->label() }} @endif
-                @if ($payment->isVoided()) &middot; voided: {{ $payment->voided_reason }} @endif
+                @if ($payment->isVoided()) &middot; removed: {{ $payment->voided_reason }} @endif
             </span>
         </div>
         <b class="bk-amount">{{ number_format($payment->amount, 2) }}</b>
         @unless ($payment->isVoided())
             <details class="bk-fold">
-                <summary class="bk-text-btn is-danger">Void</summary>
+                <summary class="bk-text-btn is-danger">Entered by mistake?</summary>
                 <form method="POST" action="{{ route('supplier-payments.void', $payment) }}" class="bk-inline"
-                      data-confirm="Void this supplier payment? This cannot be undone — record a new payment to correct it.">
+                      data-confirm="Remove this payment to the supplier? It stays in the history, marked as removed.">
                     @csrf
-                    <label class="bk-label">Reason for voiding
-                        <input name="reason" required class="bk-input">
+                    <label class="bk-label">Why remove it?
+                        <input name="reason" required class="bk-input" placeholder="e.g. Typed the wrong amount">
                     </label>
-                    <button type="submit" class="bk-btn is-danger">Confirm void</button>
+                    <button type="submit" class="bk-btn is-danger">Remove payment</button>
                 </form>
             </details>
         @endunless

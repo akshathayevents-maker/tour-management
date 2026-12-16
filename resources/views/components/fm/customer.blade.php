@@ -20,7 +20,8 @@
                 data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'customer']) }}" />
         </div>
         @if ($customers['total'] > 0)
-            <button type="button" class="bk-text-btn" data-customer-back>Choose an existing customer instead</button>
+            <p class="fm-note">New customer: saved together with this form.
+                <button type="button" class="bk-text-btn" data-customer-back>Already saved? Pick them from your list</button></p>
         @else
             <p class="fm-note">This will be your first customer. They are saved together with this form.</p>
         @endif

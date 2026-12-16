@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\BookingItemStatus;
 use App\Enums\BookingStatus;
-use App\Enums\QuotationLineCategory;
 use App\Enums\QuotationVersionStatus;
-use App\Enums\SupplierType;
 use App\Http\Requests\Booking\CancelBookingRequest;
 use App\Http\Requests\Booking\StoreBookingRequest;
 use App\Models\Booking;
@@ -15,7 +13,6 @@ use App\Models\Customer;
 use App\Models\QuotationVersion;
 use App\Models\Supplier;
 use App\Models\Trip;
-use App\Services\BookingNextSteps;
 use App\Services\BookingService;
 use App\Services\FormSuggestionService;
 use App\Services\SalesStageService;
@@ -23,7 +20,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
-use Spatie\Activitylog\Models\Activity;
 
 class BookingController extends Controller
 {
@@ -154,7 +150,7 @@ class BookingController extends Controller
 
         return redirect()
             ->route('bookings.show', $booking)
-            ->with('status', 'Booking created.');
+            ->with('status', 'Trip started. Nothing is confirmed with the hotel or cab yet, and no money is recorded. Follow “Do this next” below.');
     }
 
     private function createTrip(StoreBookingRequest $request): Trip
@@ -187,45 +183,16 @@ class BookingController extends Controller
             ->with('status', 'Booking created from the accepted quotation.');
     }
 
-    public function show(Booking $booking, BookingNextSteps $nextSteps): View
+    /** A booking is arranged on its trip's page. Old links land there. */
+    public function show(Request $request, Booking $booking): RedirectResponse
     {
         $this->authorize('view', $booking);
+        $request->session()->reflash();
 
-        $booking->load([
-            'customer', 'trip.travellers', 'trip.itinerary.days.items', 'owner',
-            'acceptedQuotationVersion.lineItems',
-            'items.supplier', 'items.supplierPayments',
-            'checklistItems.doneBy',
-            'payments', 'instalments', 'invoices', 'company',
-        ]);
+        $live = $booking->trip->bookings()->latest('id')->get()->first(fn (Booking $other) => $other->isBillable());
+        $query = $live?->is($booking) ? [] : ['booking' => $booking->getRouteKey()];
 
-        $next = $nextSteps->for($booking);
-        $activities = Activity::forSubject($booking)->latest()->limit(20)->get();
-        $activityTotal = Activity::forSubject($booking)->count();
-
-        // Grouped once here (not per booking-item row, which was the
-        // previous behaviour in booking_items/_item.blade.php) so the
-        // supplier dropdown can prioritize suppliers whose operating
-        // location matches this trip's destination without re-querying
-        // Supplier for every item on the page.
-        $destination = $booking->trip->destination;
-        $allSuppliers = Supplier::where('is_active', true)->orderBy('name')->get();
-        $matchingSuppliers = $allSuppliers->filter(fn (Supplier $s) => $s->matchesDestination($destination))->values();
-        $otherSuppliers = $allSuppliers->filter(fn (Supplier $s) => $s->operating_location !== null && ! $s->matchesDestination($destination))->values();
-        $unspecifiedSuppliers = $allSuppliers->filter(fn (Supplier $s) => $s->operating_location === null)->values();
-
-        $hotels = $matchingSuppliers->concat($unspecifiedSuppliers)->concat($otherSuppliers)->where('type', SupplierType::Hotel);
-
-        // A cab is often arranged by the hotel the customer stays at.
-        $bookingHotels = $booking->items
-            ->where('category', QuotationLineCategory::Hotel)->where('status', '!=', BookingItemStatus::Cancelled)
-            ->pluck('supplier')->filter()->unique('id')->values();
-
-        return view('bookings.show', compact(
-            'hotels', 'next', 'allSuppliers', 'bookingHotels',
-            'booking', 'activities', 'activityTotal', 'destination',
-            'matchingSuppliers', 'otherSuppliers', 'unspecifiedSuppliers',
-        ));
+        return redirect()->route('trips.show', [$booking->trip, ...$query]);
     }
 
     /**

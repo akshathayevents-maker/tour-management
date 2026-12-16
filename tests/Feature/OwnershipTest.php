@@ -136,7 +136,7 @@ class OwnershipTest extends TestCase
         $records = $this->journey($this->ravi);
 
         foreach (['leads' => 0, 'enquiries' => 1, 'trips' => 2, 'bookings' => 3, 'customers' => 4] as $page => $index) {
-            $this->get(route("{$page}.show", $records[$index]))->assertOk()->assertSee(['Looked after by', 'Ravi', 'Hand over']);
+            $this->followingRedirects()->get(route("{$page}.show", $records[$index]))->assertOk()->assertSee(['Looked after by', 'Ravi', 'Hand over']);
             $this->get(route("{$page}.index", ['owner' => $this->ravi->getRouteKey()]))->assertOk()->assertDontSee('Nothing matches this view');
             $this->get(route("{$page}.index", ['owner' => 'me']))->assertOk()->assertSee('Nothing matches this view');
             $this->get(route("{$page}.index", ['owner' => 'none']))->assertOk()->assertSee('Nothing matches this view');

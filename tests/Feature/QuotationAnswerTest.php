@@ -125,7 +125,7 @@ class QuotationAnswerTest extends TestCase
         $this->actingAs($this->user);
         $this->get(route('quotation-versions.show', $version))->assertOk()
             ->assertSee(['They asked for a change', 'Change asked for', 'Cheaper hotel', 'Make a new version', 'They said yes']);
-        $this->get(route('trips.show', $version->quotation->trip))->assertOk()->assertSee('They asked for a change');
+        $this->get(route('trips.show', $version->quotation->trip))->assertOk()->assertSee('Change asked for');
     }
 
     public function test_the_draft_that_answers_a_change_shows_what_was_asked(): void

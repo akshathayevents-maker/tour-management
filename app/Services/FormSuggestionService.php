@@ -220,6 +220,7 @@ class FormSuggestionService
             'id' => $hotel->id,
             'name' => $hotel->name,
             'location' => $hotel->operating_location,
+            'category' => $hotel->hotel_category,
             'free' => $notice === null,
             'note' => match (true) {
                 $notice !== null => ($notice->reason ?: 'Not available').', '.$notice->datesLabel(),
