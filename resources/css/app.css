@@ -2304,3 +2304,8 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
         .ix-attention .desk-row.is-plain .desk-go { grid-column: 5; }
     }
 }
+
+@layer components {
+    /* A notes box that fills a tall column looks like a form to write an essay in. */
+    .is-grow .fm-area { flex: 0 1 auto; min-height: 6rem; max-height: 11rem; }
+}

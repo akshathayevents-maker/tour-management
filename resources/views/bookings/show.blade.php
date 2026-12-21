@@ -66,7 +66,7 @@
                         @if ($trip->travellers_count) &middot; {{ $trip->travellers_count }} {{ Str::plural('traveller', $trip->travellers_count) }} @endif
                     </p>
                     <p class="bk-hero-meta">
-                        Trip #{{ $trip->number }} &middot; Booking #{{ $booking->number }} &middot; Booked {{ $booking->created_at->format('j M Y') }}
+                        Trip #{{ $trip->number }} &middot; Started {{ $booking->created_at->format('j M Y') }}
                         @if ($trip->enquiry) &middot; <a href="{{ route('enquiries.show', $trip->enquiry) }}">From their enquiry</a> @endif
                         @if ($booking->acceptedQuotationVersion)
                             &middot; <a href="{{ route('quotation-versions.show', $booking->acceptedQuotationVersion) }}">From quotation V{{ $booking->acceptedQuotationVersion->version_number }}</a>
@@ -80,7 +80,7 @@
                 <details class="bk-fold bk-more-menu">
                     <summary class="bk-hero-btn">More ▾</summary>
                     <div class="bk-menu">
-                        <a href="{{ route('bookings.print', $booking) }}" target="_blank">Print booking</a>
+                        <a href="{{ route('bookings.print', $booking) }}" target="_blank">Print booking #{{ $booking->number }}</a>
                         @if ($trip->itinerary?->days->isNotEmpty()) <a href="{{ route('trips.itinerary.print', $trip) }}" target="_blank">Print day plan</a> @endif
                         @if ($supplierCheck ?? null) <a href="{{ $supplierCheck }}">Check which suppliers are free</a> @endif
                         <a href="{{ route('trips.copy.create', $trip) }}">Copy this trip for someone else</a>
@@ -226,7 +226,15 @@
             </div>
 
             <div class="bk-col">
-                @include('trip_page._panel')
+                {{-- Worth sending once something is priced; before that it would show the customer an empty trip. --}}
+                @if ($sellTotal > 0 || $booking->trip_token)
+                    @include('trip_page._panel')
+                @else
+                    <details class="bk-optional">
+                        <summary><b>Send to the customer</b> <small>Once prices are set: one WhatsApp link with their trip</small></summary>
+                        @include('trip_page._panel')
+                    </details>
+                @endif
                 {{-- Vouchers and invoices appear once they can be used, so a new booking shows only what matters now. --}}
                 @if ($booking->voucherItems()->isNotEmpty())
                     @include('vouchers._panel')
@@ -266,6 +274,9 @@
                 @endif
 
                 {{-- ============ Checklist ============ --}}
+                {{-- Your own reminders: optional, so folded to one line until opened. --}}
+                <details class="bk-optional" id="reminders" @if ($errors->has('label')) open @endif>
+                    <summary><b>Reminders</b> <span class="bk-pill-tag">Optional</span> <small>{{ $checklistTotal ? $checklistDone.' of '.$checklistTotal.' ticked' : 'Your own notes to tick off' }}</small></summary>
                 <section class="dash-panel is-opportunities bk-sec" aria-labelledby="checklist-title">
                     <x-dash.panel-head id="checklist-title" icon="checklist" title="Reminders"
                         :sub="$checklistTotal ? $checklistDone.' of '.$checklistTotal.' done. Remove any that do not apply.' : 'Your own notes to tick off'" />
@@ -294,6 +305,7 @@
                         </form>
                     </details>
                 </section>
+                </details>
 
                 @if ($trip->enquiry)
                     <details class="bk-optional">

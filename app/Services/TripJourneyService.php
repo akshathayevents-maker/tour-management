@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\BookingItemStatus;
 use App\Enums\EnquiryStatus;
 use App\Enums\LeadStatus;
 use App\Enums\QuotationVersionStatus;
@@ -147,25 +148,44 @@ class TripJourneyService
         $booking = $this->liveBooking($trip);
         $stage = $trip ? $this->history->stage($trip) : null;
 
+        // What is still open on the booking, read from its services and payments.
+        $services = $booking?->items->where('status', '!=', BookingItemStatus::Cancelled) ?? collect();
+        $sure = $services->where('status', BookingItemStatus::Confirmed)->count();
+        $confirmed = $services->isNotEmpty() && $sure === $services->count();
+        $charged = $booking?->totalCharged() ?? 0;
+        $paid = $booking && $charged > 0 && $booking->amountRemaining() <= 0;
+
         $steps = [
-            ['Planned', $trip !== null, $trip?->created_at->format('j M Y')],
-            ['Quotation sent', $sent !== null, match (true) {
-                $sent !== null => ($sent->sent_at ?? $sent->updated_at)->format('j M Y'),
-                $booking !== null => 'Not needed',
-                $versions->isNotEmpty() => "V{$versions->first()->version_number} being prepared",
-                default => null,
+            ['Trip started', $trip !== null, $trip?->created_at->format('j M Y')],
+        ];
+
+        // A quotation is optional: the step only shows when one was made.
+        if ($versions->isNotEmpty()) {
+            $steps[] = ['Quotation sent', $sent !== null, $sent ? ($sent->sent_at ?? $sent->updated_at)->format('j M Y') : "V{$versions->first()->version_number} being prepared"];
+        }
+
+        array_push($steps,
+            ['Suppliers confirmed', $confirmed, match (true) {
+                $booking === null => null,
+                $services->isEmpty() => 'Nothing added yet',
+                default => "{$sure} of {$services->count()}",
             }],
-            ['Booked', $booking !== null, $booking?->created_at->format('j M Y') ?? ($trip?->bookings->isNotEmpty() ? 'Cancelled' : null)],
+            ['Customer paid', $paid, match (true) {
+                $booking === null => null,
+                $charged <= 0 => 'No price yet',
+                $paid => 'In full',
+                default => number_format($booking->totalPaid(), 0).' of '.number_format($charged, 0),
+            }],
             ['Travelled', $stage === 'taken', match ($stage) {
                 'now' => 'Travelling now',
                 'taken' => $trip->end_date?->format('j M Y'),
                 'upcoming' => 'Leaves '.$trip->start_date->format('j M Y'),
                 default => null,
             }],
-        ];
+        );
 
         if ($enquiry) {
-            array_unshift($steps, ['Enquired', true, $enquiry->created_at->format('j M Y')]);
+            array_unshift($steps, ['Asked', true, $enquiry->created_at->format('j M Y')]);
         }
 
         return $this->mark($steps, closed: $this->isClosed($enquiry, $trip), booked: $booking !== null);

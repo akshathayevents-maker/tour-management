@@ -225,7 +225,7 @@ class IndexPagesTest extends TestCase
         $this->make(BookingItem::class, ['booking_id' => $booking->id, 'sell_price' => 7321]);
 
         $this->get(route('trips.index'))->assertSee('0 of 7,321');
-        $this->get(route('enquiries.show', $enquiry))->assertSee('7,321.00 due');
+        $this->get(route('enquiries.show', $enquiry))->assertSee('0 of 7,321');
 
         $booking->update(['status' => BookingStatus::Cancelled]);
 

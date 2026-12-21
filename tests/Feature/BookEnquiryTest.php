@@ -262,4 +262,22 @@ class BookEnquiryTest extends TestCase
         $this->book()->assertNotFound();
         $this->patch(route('booking-items.hotel', $item), ['supplier_id' => 1])->assertNotFound();
     }
+
+    public function test_the_path_is_easy_to_follow_from_enquiry_to_paid(): void
+    {
+        $this->enquiry->update(['transport_required' => true, 'transport_needs' => []]);
+
+        $this->get(route('enquiries.show', $this->enquiry))->assertOk()
+            ->assertSeeInOrder(['Asked', 'Trip started', 'Suppliers confirmed', 'Customer paid', 'Travelled'])
+            ->assertSee(['Start trip', 'Set after you start the trip'])
+            ->assertDontSee(['Planned', 'No quotation yet']);
+        $this->get(route('enquiries.book', $this->enquiry))->assertOk()->assertSee('They said they need a cab. Tick what kind.');
+
+        $this->book()->assertSessionHasNoErrors();
+        $trip = $this->enquiry->fresh()->trip;
+        $this->get(route('trips.show', $trip))->assertOk()
+            ->assertSee('Trip #'.$trip->number)->assertDontSee('Trip #'.$trip->number.' &middot; Booking', false)
+            ->assertSeeInOrder(['Reminders', 'Optional']);
+        $this->get(route('enquiries.show', $this->enquiry))->assertOk()->assertSee('Nothing added yet');
+    }
 }

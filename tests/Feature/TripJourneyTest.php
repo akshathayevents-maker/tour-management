@@ -89,7 +89,7 @@ class TripJourneyTest extends TestCase
 
         $version->update(['status' => QuotationVersionStatus::Sent, 'sent_at' => now(), 'valid_until' => today()]);
         $this->assertSame('Waiting for their answer', $this->journey($trip)['next']['title']);
-        $this->assertSame(['Enquired' => 'done', 'Planned' => 'done', 'Quotation sent' => 'done', 'Booked' => 'current', 'Travelled' => 'todo'], $this->states($trip));
+        $this->assertSame(['Asked' => 'done', 'Trip started' => 'done', 'Quotation sent' => 'done', 'Suppliers confirmed' => 'current', 'Customer paid' => 'todo', 'Travelled' => 'todo'], $this->states($trip));
 
         $version->update(['valid_until' => today()->subDay()]);
         $this->assertSame('Quotation V1 has expired', $this->journey($trip)['next']['title']);
@@ -110,7 +110,7 @@ class TripJourneyTest extends TestCase
         $trip = $this->trip();
         $booking = Booking::factory()->create(['company_id' => $this->company->id, 'customer_id' => $this->customer->id, 'trip_id' => $trip->id, 'status' => BookingStatus::Confirmed]);
 
-        $this->assertSame(['Enquired' => 'done', 'Planned' => 'done', 'Quotation sent' => 'skipped', 'Booked' => 'done', 'Travelled' => 'current'], $this->states($trip));
+        $this->assertSame(['Asked' => 'done', 'Trip started' => 'done', 'Suppliers confirmed' => 'current', 'Customer paid' => 'todo', 'Travelled' => 'todo'], $this->states($trip));
 
         $booking->update(['status' => BookingStatus::Cancelled]);
         $this->assertSame('The booking was cancelled', $this->journey($trip)['next']['title']);

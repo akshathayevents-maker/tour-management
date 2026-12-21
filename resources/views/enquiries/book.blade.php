@@ -6,7 +6,7 @@
     <x-fm.form title="Start the trip" :action="route('enquiries.book.store', $enquiry)" :back="route('enquiries.show', $enquiry)" back-label="Back to enquiry" submit="Start trip" saving="Starting the trip…"
         :summary="['destination' => 'Destination', 'dates' => 'Dates', 'travellers_count' => 'Travellers', 'hotel_ids' => 'Hotel', 'rooms' => 'Rooms']">
         <x-slot:intro>
-            Filled in from {{ $enquiry->customer->name }}'s enquiry. Change what is different, leave out what is not decided. Prices, payments and the cab are added next, on the trip page.
+            Filled in from {{ $enquiry->customer->name }}'s enquiry. Check the dates, tick the hotel and any cab, then press <strong>Start trip</strong>. Prices, payments and supplier answers come next, on the trip page. Leave out what is not decided.
             @if (! $journey->start_date && $enquiry->travel_month) They want to travel in <strong>{{ $enquiry->travel_month->format('F Y') }}</strong>; the exact dates are still open. @endif
         </x-slot:intro>
 
@@ -42,8 +42,11 @@
         </x-fm.panel>
 
         <x-fm.panel tone="is-activity" icon="activity" title="Transport" optional>
+            @if ($enquiry->transport_required && collect($enquiry->transport_needs)->isEmpty())
+                <p class="fm-warn">They said they need a cab. Tick what kind.</p>
+            @endif
             <x-fm.rides :value="$enquiry->transport_needs" />
-            <p class="fm-note">Each one becomes a service on the booking. Choose the driver there.</p>
+            <p class="fm-note">Each one is added to the trip. You choose the driver or cab company there.</p>
         </x-fm.panel>
         </x-slot:side>
         </x-fm.cols>

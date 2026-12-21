@@ -99,9 +99,9 @@
             <dd class="cust-sub">{{ $enquiry->budget ? ($people > 1 ? number_format($enquiry->budget / $people, 0).' per person' : 'For the whole trip') : 'Ask what they plan to spend' }}</dd>
         </div>
         <div class="{{ $overBudget > 0 ? 'hue-red' : 'hue-purple' }}">
-            <dt>{{ $live ? 'Booked for' : 'Your price' }}</dt>
-            <dd class="{{ $price ? '' : 'is-text' }}">{{ $price ? number_format($price, 0) : 'Not priced' }}</dd>
-            <dd class="cust-sub">{{ match (true) { ! $price => 'No quotation yet', $overBudget === null => $live ? 'Booking #'.$live->number : "Quotation V{$latest->version_number}", $overBudget > 0 => number_format($overBudget, 0).' over budget', default => 'Within budget' } }}</dd>
+            <dt>{{ $live ? 'Trip price' : 'Your price' }}</dt>
+            <dd class="{{ $price ? '' : 'is-text' }}">{{ $price ? number_format($price, 0) : 'Not set yet' }}</dd>
+            <dd class="cust-sub">{{ match (true) { ! $price => $trip ? 'Set it on the trip page' : 'Set after you start the trip', $overBudget === null => $live ? 'On the trip page' : "Quotation V{$latest->version_number}", $overBudget > 0 => number_format($overBudget, 0).' over budget', default => 'Within budget' } }}</dd>
         </div>
     </dl>
 
@@ -144,7 +144,8 @@
         </div>
 
         <div class="bk-col">
-            @if ($trip) @include('trips._price', ['budget' => $enquiry->budget]) @endif
+            {{-- The live booking is the trip page itself: only quotations and cancelled bookings need listing here. --}}
+            @if ($trip && ($trip->quotation || $trip->bookings->contains(fn ($booking) => ! $booking->isBillable()))) @include('trips._price', ['budget' => $enquiry->budget]) @endif
             @include('follow_ups._panel', ['subjectType' => 'enquiry', 'subjectId' => $enquiry->id, 'hideSubject' => true])
         </div>
     </div>
