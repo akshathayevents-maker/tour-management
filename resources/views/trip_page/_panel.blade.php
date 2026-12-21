@@ -10,17 +10,20 @@
         $open > 0 ? "{$open} ".Str::plural('service', $open).' not confirmed yet, shown as still being arranged' : null,
         $unpriced > 0 ? "{$unpriced} ".Str::plural('service', $unpriced).' without a price, so the total is too low' : null,
         $chargedTotal > 0 && $booking->instalments->isEmpty() && $booking->amountRemaining() > 0 ? 'No payment dates set, so only the balance is shown' : null,
-        blank($booking->company->phone) ? 'Your company has no phone number saved, so they cannot call or message you from the page' : null,
+        blank($booking->company->phone) ? 'Your company has no phone number saved, so they cannot call or message you from the page. Your admin can add it in Company settings' : null,
     ])->filter();
     $message = "Hello {$booking->customer->name}, here is your {$trip->destination} trip: day plan, vouchers and payments in one place. Keep this link, it always shows the latest. {$booking->company->name}";
 @endphp
 
 @if ($isConfirmed || $booking->trip_token)
-    <section class="dash-panel is-later share" id="trip-page" aria-labelledby="trip-page-title">
-        <x-dash.panel-head id="trip-page-title" icon="departures" title="Trip page for the customer" sub="Day plan, vouchers and payments on one link">
+    <section class="dash-panel is-later share bk-sec" id="trip-page" aria-labelledby="trip-page-title">
+        <x-dash.panel-head id="trip-page-title" icon="departures" title="Send to the customer"
+            :sub="$booking->trip_token ? 'Trip page sent. It updates by itself.' : 'One WhatsApp link with their services and payments'">
             <a href="{{ route('trip-page.preview', $booking) }}" target="_blank" class="bk-btn is-small">Preview</a>
         </x-dash.panel-head>
         <div class="fm-body">
+            <details class="bk-fold" @if (old('share_what') === 'trip page') open @endif>
+            <summary class="bk-btn {{ $booking->trip_token ? '' : 'is-main' }}">{{ $booking->trip_token ? 'Send again or copy link' : 'Send trip page on WhatsApp' }}</summary>
             @if ($isConfirmed && $checks->isNotEmpty())
                 <div class="voucher-checks">
                     <p>Check before sending</p>
@@ -32,6 +35,7 @@
                 :unshare="route('trip-page.unshare', $booking)">
                 <p class="fm-note">Send it once: later changes show by themselves. Anyone with the link also sees what was paid and what is left. You press send in WhatsApp.</p>
             </x-share-box>
+            </details>
         </div>
     </section>
 @endif

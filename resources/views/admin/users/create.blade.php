@@ -28,7 +28,7 @@
                         <select id="company_id" name="company_id" required class="bk-input" aria-describedby="company_id-error" @if ($errors->has('company_id')) aria-invalid="true" @endif>
                             <option value="">Choose a company</option>
                             @foreach ($companies as $company)
-                                <option value="{{ $company->id }}" @selected((string) old('company_id', request('company')) === (string) $company->id)>{{ $company->name }}{{ $company->is_active ? '' : ' (inactive)' }}</option>
+                                <option value="{{ $company->id }}" @selected((int) old('company_id', \App\Models\Company::idFromKey(request('company'))) === $company->id)>{{ $company->name }}{{ $company->is_active ? '' : ' (inactive)' }}</option>
                             @endforeach
                         </select>
                         <x-fm.error name="company_id" />

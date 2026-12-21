@@ -41,4 +41,10 @@ class StoreCustomerPaymentRequest extends FormRequest
             }
         });
     }
+
+    /** Back to the money box the form was in, opened, not the top of the page. */
+    protected function getRedirectUrl(): string
+    {
+        return parent::getRedirectUrl().'#record-payment';
+    }
 }

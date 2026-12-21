@@ -108,7 +108,7 @@ class CreateFormsTest extends TestCase
     {
         $opened = $this->customer(['name' => 'Opened For']);
         $chosen = $this->customer(['name' => 'Chosen Instead']);
-        $page = route('trips.create', ['customer_id' => $opened->id]);
+        $page = route('trips.create', ['customer_id' => $opened->getRouteKey()]);
 
         $this->from($page)->followingRedirects()
             ->post(route('trips.store'), ['customer_id' => $chosen->id])
@@ -166,7 +166,7 @@ class CreateFormsTest extends TestCase
     {
         $trip = $this->trip();
 
-        $this->get(route('bookings.create', ['customer_id' => $trip->customer_id]))
+        $this->get(route('bookings.create', ['customer_id' => $trip->customer->getRouteKey()]))
             ->assertOk()
             ->assertViewHas('trip', fn ($chosen) => $chosen?->is($trip));
     }

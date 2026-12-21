@@ -3,10 +3,11 @@
 
     $groups['Workspace'] = [
         ['route' => 'dashboard', 'match' => ['dashboard'], 'label' => 'Dashboard', 'icon' => 'home'],
-        ['route' => 'supplier-calendar', 'match' => ['supplier-calendar'], 'label' => 'Calendar', 'icon' => 'calendar'],
     ];
 
     if (auth()->user()->hasAnyRole(['company_admin', 'company_user'])) {
+        $groups['Workspace'][] = ['route' => 'supplier-calendar', 'match' => ['supplier-calendar', 'supplier-calendar.day'], 'label' => 'Calendar', 'icon' => 'calendar'];
+
         $groups['Customer Relationships'] = [
             ['route' => 'leads.index', 'match' => ['leads.*'], 'label' => 'Leads', 'icon' => 'bolt'],
             ['route' => 'enquiries.index', 'match' => ['enquiries.*'], 'label' => 'Enquiries', 'icon' => 'chat'],
@@ -15,8 +16,7 @@
         ];
 
         $groups['Travel Operations'] = [
-            ['route' => 'trips.index', 'match' => ['trips.*', 'itineraries.*', 'quotation-versions.*'], 'label' => 'Trips', 'icon' => 'map'],
-            ['route' => 'bookings.index', 'match' => ['bookings.*', 'invoices.*'], 'label' => 'Bookings', 'icon' => 'check'],
+            ['route' => 'trips.index', 'match' => ['trips.*', 'itineraries.*', 'quotation-versions.*', 'bookings.*', 'invoices.*'], 'label' => 'Trips', 'icon' => 'map'],
             ['route' => 'itinerary-templates.index', 'match' => ['itinerary-templates.*'], 'label' => 'Itinerary templates', 'icon' => 'map'],
             ['route' => 'suppliers.index', 'match' => ['suppliers.*'], 'label' => 'Suppliers', 'icon' => 'truck'],
         ];
@@ -34,6 +34,7 @@
     } elseif (auth()->user()->hasRole('company_admin')) {
         $groups['Administration'] = [
             ['route' => 'admin.users.index', 'match' => ['admin.users.*'], 'label' => 'Users', 'icon' => 'user-group'],
+            ['route' => 'company-settings.edit', 'match' => ['company-settings.*'], 'label' => 'Company settings', 'icon' => 'building'],
         ];
     }
 

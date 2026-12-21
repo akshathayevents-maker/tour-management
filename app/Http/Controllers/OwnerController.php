@@ -11,10 +11,10 @@ use Illuminate\Validation\Rule;
 /** Changes who looks after one record. */
 class OwnerController extends Controller
 {
-    public function update(Request $request, string $type, int $id, OwnershipService $ownership): RedirectResponse
+    public function update(Request $request, string $type, string $key, OwnershipService $ownership): RedirectResponse
     {
         // Scoped find: 404s if the record belongs to another company.
-        $record = OwnershipService::TYPES[$type]::findOrFail($id);
+        $record = OwnershipService::TYPES[$type]::findByKey($key);
         $this->authorize('update', $record);
 
         $validated = $request->validate([

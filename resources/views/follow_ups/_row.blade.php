@@ -59,13 +59,13 @@
                 </label>
                 <div class="bk-form-end">
                     <button class="bk-btn is-main is-small">Save new time</button>
-                    <button class="bk-btn is-small" onclick="this.form.due_at.value = '{{ $tomorrow->format('Y-m-d\TH:i') }}'">Move to tomorrow, {{ $tomorrow->format('g:i A') }}</button>
+                    <button class="bk-btn is-small" data-set-name="due_at" data-set-value="{{ $tomorrow->format('Y-m-d\TH:i') }}">Move to tomorrow, {{ $tomorrow->format('g:i A') }}</button>
                 </div>
             </form>
         </details>
 
         <form method="POST" action="{{ route('follow-ups.cancel', $followUp) }}"
-              onsubmit="return confirm('Cancel this follow-up? It will no longer appear as pending.');">
+              data-confirm="Cancel this follow-up? It will no longer appear as pending.">
             @csrf @method('PATCH')
             <button class="bk-btn is-small is-danger">Cancel</button>
         </form>

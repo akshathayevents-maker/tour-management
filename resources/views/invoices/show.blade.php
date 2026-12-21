@@ -45,7 +45,7 @@
                 </p>
                 <p class="bk-hero-meta">
                     Issued {{ $invoice->issued_at->format('j M Y') }}@if ($invoice->creator) by {{ $invoice->creator->name }}@endif
-                    &middot; <a href="{{ route('bookings.show', $booking) }}">Booking #{{ $booking->id }}</a>
+                    &middot; <a href="{{ route('bookings.show', $booking) }}">Booking #{{ $booking->number }}</a>
                     @if ($cancelled && $invoice->cancelled_at) &middot; Cancelled {{ $invoice->cancelled_at->format('j M Y') }} @endif
                 </p>
             </div>

@@ -222,7 +222,7 @@ class SupplierSchedulingTest extends TestCase
         $saved = BookingItem::where('description', '1 room for C')->sole();
         $this->assertSame(auth()->id(), $saved->conflict_overridden_by);
         $this->assertStringContainsString('Sold out', $saved->conflict_override_reason);
-        $this->get(route('bookings.show', $c))->assertOk()->assertSee('Hotel Maruti is marked not available for 25 Dec 2027 (Sold out)');
+        $this->followingRedirects()->get(route('bookings.show', $c))->assertOk()->assertSee('Hotel Maruti is marked not available for 25 Dec 2027 (Sold out)');
     }
 
     public function test_rooms_booked_before_the_hotel_sold_out_are_left_alone(): void
@@ -461,6 +461,184 @@ class SupplierSchedulingTest extends TestCase
 
         $response = $this->actingAs($this->companyUser($company))->get(route('supplier-calendar'))->assertOk()->assertSee('Hotel Maruti');
         $this->assertCount(1, $response->viewData('todaysBlockings'));
+        $this->assertSame(1, substr_count($response->getContent(), 'class="cal-no-name text-sm">Hotel Maruti'));
+    }
+
+    public function test_calendar_strikes_a_sold_out_hotel_but_not_our_bookings_there(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $village = Supplier::factory()->create(['company_id' => $company->id, 'name' => 'My Village']);
+        [$first, $second] = [$this->bookingForCompany($company), $this->bookingForCompany($company)];
+        $this->service($first, $village, '2027-12-18');
+        $this->service($first, $village, '2027-12-18');
+        $pending = $this->service($second, $village, '2027-12-18', '2027-12-19', ['status' => BookingItemStatus::Requested]);
+        $this->markNotAvailable($village, '2027-12-18', '2027-12-20');
+        $calendar = fn (string $view, array $query = []) => $this->get(route('supplier-calendar', ['view' => $view, 'date' => '2027-12-18', ...$query]))->assertOk();
+
+        $month = $calendar('month')->assertSee('<s class="cal-no-name">My Village</s>', false)
+            ->assertSee(['Sold out', 'You have 2 bookings, 1 not confirmed', $first->customer->name, $second->customer->name])
+            ->assertDontSee("<s class=\"cal-no-name\">{$first->customer->name}</s>", false);
+        $days = $month->viewData('eventsByDate');
+        $this->assertSame('unavailable', $days['2027-12-18']->first()['type']);
+        $this->assertSame(['total' => 2, 'unconfirmed' => 1], $days['2027-12-18']->first()['held']);
+        $this->assertSame(['total' => 1, 'unconfirmed' => 1], $days['2027-12-19']->first()['held']);
+        $this->assertNull($days['2027-12-20']->first()['held']);
+
+        foreach (['week', 'agenda'] as $view) {
+            $calendar($view)->assertSee('<s class="cal-no-name">My Village</s>', false);
+        }
+
+        // A filter hides bookings, not the fact that we have them.
+        $calendar('agenda', ['booking_status' => 'completed'])->assertDontSee($first->customer->name)->assertSee('You already have 2 bookings here, 1 not confirmed yet');
+
+        $pending->update(['status' => BookingItemStatus::Confirmed]);
+        $calendar('agenda')->assertSee('You already have 2 bookings here, all confirmed.');
+    }
+
+    public function test_a_calendar_box_opens_its_one_item_or_the_page_for_that_day(): void
+    {
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $village = Supplier::factory()->create(['company_id' => $company->id, 'name' => 'My Village']);
+        $alone = $this->bookingForCompany($company);
+        $this->service($alone, $village, '2027-12-06');
+        $busy = [$this->bookingForCompany($company), $this->bookingForCompany($company)];
+        $this->service($busy[0], $village, '2027-12-18');
+        $this->service($busy[1], $village, '2027-12-18');
+        $this->markNotAvailable($village, '2027-12-20', '2027-12-20');
+
+        $box = fn (string $url) => '<a href="'.e($url).'" class="cal-cell-link"';
+        $dayPage = fn (string $date, array $keep = []) => route('supplier-calendar.day', ['date' => $date, ...$keep]);
+        foreach (['month' => [], 'week' => ['view' => 'week']] as $view => $keep) {
+            $this->get(route('supplier-calendar', ['view' => $view, 'date' => '2027-12-18']))->assertOk()
+                ->assertSee($box($dayPage('2027-12-18', $keep)), false);
+        }
+        $this->get(route('supplier-calendar', ['date' => '2027-12-18']))
+            ->assertSee($box(route('bookings.show', $alone)), false)
+            ->assertSee($box(route('suppliers.show', $village).'#not-available'), false)
+            ->assertDontSee($dayPage('2027-12-07'));
+
+        // The old day view leads to the page, and filters survive the round trip.
+        $this->get(route('supplier-calendar', ['view' => 'day', 'date' => '2027-12-18', 'q' => 'village']))
+            ->assertRedirect($dayPage('2027-12-18', ['q' => 'village']));
+        $this->get($dayPage('2027-12-18', ['q' => 'village']))->assertOk()
+            ->assertSee(route('supplier-calendar', ['date' => '2027-12-18', 'q' => 'village']));
+    }
+
+    public function test_day_page_groups_the_date_by_supplier_and_says_what_needs_attention(): void
+    {
+        $this->travelTo('2027-12-14 09:00');
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $supplier = fn (string $name) => Supplier::factory()->create(['company_id' => $company->id, 'name' => $name, 'phone' => '9845012345']);
+        [$village, $guide] = [$supplier('My Village'), $supplier('Hill Guide')];
+        $booking = function (string $customer, array $trip = []) use ($company) {
+            $booking = $this->bookingForCompany($company);
+            $booking->customer->update(['name' => $customer]);
+            $booking->trip->update(['travellers_count' => 2, 'start_date' => '2027-11-01', 'end_date' => '2027-11-02', ...$trip]);
+
+            return $booking;
+        };
+        [$priya, $arun, $meera] = [$booking('Priya', ['start_date' => '2027-12-18', 'end_date' => '2027-12-20']), $booking('Arun'), $booking('Meera')];
+        $this->service($priya, $village, '2027-12-17', '2027-12-19', ['category' => 'hotel']);
+        $this->service($arun, $village, '2027-12-18', null, ['status' => BookingItemStatus::Requested]);
+        BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $meera->id, 'supplier_id' => null,
+            'description' => 'Airport pickup', 'status' => BookingItemStatus::Pending, 'start_at' => '2027-12-18 10:30']);
+        $gone = $booking('Cancelled Guest', ['start_date' => '2027-12-18']);
+        $this->service($gone, $village, '2027-12-18');
+        $gone->update(['status' => BookingStatus::Cancelled]);
+        $this->markNotAvailable($village, '2027-12-18', '2027-12-18');
+        $this->markNotAvailable($guide, '2027-12-16', '2027-12-19', 'On leave');
+        $open = fn (string $date) => $this->get(route('supplier-calendar.day', $date));
+
+        $page = $open('2027-12-18')->assertOk()->assertDontSee('Cancelled Guest')
+            ->assertSee(['In 4 days', '3 bookings, 6 travellers, 2 suppliers not available', 'Night 2 of 2', '10:30 am', 'Needs your attention (2)',
+                '1 booking of yours not confirmed yet', 'No supplier chosen yet', 'Also not available', 'On leave', 'Until 19 Dec 2027', 'Leaves', 'https://wa.me/919845012345']);
+        $this->assertSame([['My Village', 2], ['No supplier chosen yet', 1]], $page->viewData('groups')->map(fn ($g) => [$g['name'], $g['bookings']])->all());
+        $this->assertSame(['Arun', 'Meera'], $page->viewData('attention')->map(fn ($i) => $i->booking->customer->name)->all());
+
+        $open('2027-12-19')->assertSee('Checks out');
+        $open('2027-12-20')->assertSee('Comes back');
+        $open('2028-05-01')->assertOk()->assertSee('No bookings, trips or supplier notes on this date.');
+        $open('2027-02-31')->assertNotFound();
+
+        // Too late to act once the day has passed.
+        $this->travelTo('2027-12-25 09:00');
+        $open('2027-12-18')->assertSee('7 days ago')->assertDontSee('Needs your attention');
+
+        // Another company sees none of it.
+        $this->actingAs($this->companyUser(Company::factory()->create()));
+        $open('2027-12-18')->assertOk()->assertDontSee('My Village')->assertDontSee('Priya')->assertSee('Nothing planned');
+    }
+
+    public function test_calendar_search_finds_people_places_and_suppliers_in_any_case(): void
+    {
+        $this->travelTo('2027-12-10 09:00');
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $supplier = fn (string $name, string $place, string $type) => Supplier::factory()->create(['company_id' => $company->id, 'name' => $name, 'operating_location' => $place, 'type' => $type]);
+        $hotel = $supplier('Lake Hotel', 'Ooty', 'hotel');
+        $guide = $supplier('Hill Guide', 'Munnar', 'guide');
+        $booking = $this->bookingForCompany($company);
+        $booking->customer->update(['name' => 'Priya Nair']);
+        $booking->trip->update(['destination' => 'Ooty Hills']);
+        $this->service($booking, $hotel, '2028-02-10', null, ['category' => 'hotel']);
+        $this->markNotAvailable($hotel, '2028-02-11', '2028-02-11');
+        $this->markNotAvailable($guide, '2028-02-12', '2028-02-12');
+        $found = fn (array $query) => $this->get(route('supplier-calendar', ['date' => '2028-02-01', ...$query]))->assertOk()
+            ->viewData('events')->pluck('title')->all();
+
+        $this->assertSame(['Priya Nair', 'Lake Hotel'], $found(['q' => 'ooty']));
+        // Her hotel has sold out: that comes along.
+        $this->assertSame(['Priya Nair', 'Lake Hotel'], $found(['q' => 'priya']));
+        $this->assertSame(['Hill Guide'], $found(['q' => 'MUNNAR']));
+        $this->assertSame(['Priya Nair', 'Lake Hotel'], $found(['category' => 'hotel']));
+        $this->assertSame(['Hill Guide'], $found(['category' => 'activity']));
+
+        // Filtering stays on the open month, and "nothing ticked" means nothing.
+        $this->get(route('supplier-calendar', ['date' => '2028-02-01', 'q' => 'nowhere']))
+            ->assertSee('name="date" value="2028-02-01"', false)->assertSee(['Nothing matches on these dates', 'Clear all']);
+        $this->assertSame([], $found(['show' => ['']]));
+    }
+
+    public function test_calendar_numbers_count_only_live_bookings_in_the_period(): void
+    {
+        $this->travelTo('2027-12-10 09:00');
+        $company = Company::factory()->create();
+        $this->actingAs($this->companyUser($company));
+        $hotel = Supplier::factory()->create(['company_id' => $company->id]);
+        $numbers = fn (array $query = []) => $this->get(route('supplier-calendar', $query))->assertOk();
+
+        // One booking, two confirmed services and one still open.
+        $live = $this->bookingForCompany($company);
+        $this->service($live, $hotel, '2027-12-10', null, ['sell_price' => 1000]);
+        $this->service($live, $hotel, '2027-12-31 15:00', '2028-01-02', ['sell_price' => 500]);
+        $this->service($live, $hotel, '2027-12-20', null, ['sell_price' => 200, 'status' => BookingItemStatus::Requested]);
+
+        // None of these belong to December: long past without an end date, a January day the grid shows, a cancelled booking.
+        $this->service($this->bookingForCompany($company), $hotel, '2027-03-01', null, ['sell_price' => 7000]);
+        $this->service($this->bookingForCompany($company), $hotel, '2028-01-01', null, ['sell_price' => 7000]);
+        $cancelled = $this->bookingForCompany($company);
+        $this->service($cancelled, $hotel, '2027-12-10', null, ['sell_price' => 7000]);
+        $cancelled->update(['status' => BookingStatus::Cancelled]);
+        $this->markNotAvailable($hotel, '2027-12-15', '2027-12-16');
+        $this->markNotAvailable($hotel, '2028-01-01', '2028-01-01');
+
+        $december = $numbers();
+        $kpis = $december->viewData('kpis');
+        $this->assertSame([1, 1, 3, 1, 1], [$kpis['confirmed'], $kpis['pending'], $kpis['upcoming'], $kpis['blockings'], $kpis['today_count']]);
+        $this->assertEquals([1700, 1000], [$kpis['revenue'], $kpis['today_revenue']]);
+        $december->assertDontSee($cancelled->customer->name.'</p>', false);
+
+        // Asking for cancelled bookings shows them without counting them.
+        $asked = $numbers(['booking_status' => 'cancelled']);
+        $this->assertCount(1, $asked->viewData('eventsByDate')['2027-12-10']->where('type', 'booking'));
+        $this->assertSame(0, $asked->viewData('kpis')['confirmed']);
+
+        // Today stays today while another month is open.
+        $march = $numbers(['date' => '2028-03-01'])->assertDontSee('clear for today');
+        $this->assertSame([0, 1], [$march->viewData('kpis')['confirmed'], $march->viewData('kpis')['today_count']]);
     }
 
     public function test_live_supplier_suggestions_are_scoped_to_the_booking_s_company(): void

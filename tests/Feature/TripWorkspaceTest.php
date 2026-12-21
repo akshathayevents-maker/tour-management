@@ -3,10 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\TripStatus;
+use App\Models\Booking;
+use App\Models\BookingItem;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\FollowUp;
-use App\Models\Itinerary;
 use App\Models\Trip;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -50,22 +51,22 @@ class TripWorkspaceTest extends TestCase
         $response->assertViewHas('totalTrips', 4);
     }
 
-    public function test_missing_itinerary_count_only_counts_ready_trips_without_itinerary(): void
+    public function test_not_booked_count_skips_booked_and_cancelled_trips(): void
     {
         $company = Company::factory()->create();
         $user = $this->companyUser($company);
         $customer = Customer::factory()->create(['company_id' => $company->id]);
 
-        $readyWithout = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'status' => TripStatus::Ready]);
-        $readyWith = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'status' => TripStatus::Ready]);
-        Itinerary::factory()->create(['company_id' => $company->id, 'trip_id' => $readyWith->id]);
-        // Planning trip with no itinerary should NOT count — only Ready trips are expected to have one.
-        Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'status' => TripStatus::Planning]);
+        Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'status' => TripStatus::Ready]);
+        $booked = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'status' => TripStatus::Ready]);
+        Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $booked->id]);
+        // A cancelled trip is not waiting to be booked.
+        Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'status' => TripStatus::Cancelled]);
 
         $response = $this->actingAs($user)->get(route('trips.index'));
 
         $response->assertOk();
-        $response->assertViewHas('missingItineraryCount', 1);
+        $response->assertViewHas('counts', fn ($counts) => $counts['not_booked'] === 1);
     }
 
     public function test_departing_soon_excludes_cancelled_trips(): void
@@ -86,19 +87,21 @@ class TripWorkspaceTest extends TestCase
         $response = $this->actingAs($user)->get(route('trips.index'));
 
         $response->assertOk();
-        $response->assertViewHas('departingSoonCount', 1);
+        $response->assertViewHas('counts', fn ($counts) => $counts['departing_soon'] === 1);
     }
 
-    public function test_needs_attention_shows_missing_itinerary_for_soon_departing_trip(): void
+    public function test_needs_attention_shows_money_still_owed(): void
     {
         $company = Company::factory()->create();
         $user = $this->companyUser($company);
         $customer = Customer::factory()->create(['company_id' => $company->id, 'name' => 'Needs Plan Customer']);
 
-        Trip::factory()->create([
+        $trip = Trip::factory()->create([
             'company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => 'Ladakh',
             'status' => TripStatus::Ready, 'start_date' => now()->addDays(2),
         ]);
+        $booking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $trip->id]);
+        BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'sell_price' => 9000]);
 
         $response = $this->actingAs($user)->get(route('trips.index'));
 
@@ -106,7 +109,7 @@ class TripWorkspaceTest extends TestCase
             ->assertSee('Needs your attention (1)')
             ->assertSee('Needs Plan Customer')
             ->assertSee('Ladakh')
-            ->assertSee('No itinerary yet');
+            ->assertSee(['Collect', '0 of 9,000 paid']);
     }
 
     public function test_needs_attention_excludes_cancelled_trip_overdue_follow_up(): void
@@ -123,10 +126,10 @@ class TripWorkspaceTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('trips.index'));
 
-        $response->assertOk()->assertSee('All journeys are on track');
+        $response->assertOk()->assertSee('Nothing waiting on you');
     }
 
-    public function test_readiness_filter_shows_only_ready_trips_missing_itinerary(): void
+    public function test_not_booked_filter_hides_booked_trips(): void
     {
         $company = Company::factory()->create();
         $user = $this->companyUser($company);
@@ -134,9 +137,9 @@ class TripWorkspaceTest extends TestCase
 
         Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => 'No Plan Destination', 'status' => TripStatus::Ready]);
         $readyWithPlan = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'destination' => 'Has Plan Destination', 'status' => TripStatus::Ready]);
-        Itinerary::factory()->create(['company_id' => $company->id, 'trip_id' => $readyWithPlan->id]);
+        Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $readyWithPlan->id]);
 
-        $response = $this->actingAs($user)->get(route('trips.index', ['readiness' => 'missing_itinerary']));
+        $response = $this->actingAs($user)->get(route('trips.index', ['show' => 'not_booked']));
 
         $response->assertOk()->assertSee('No Plan Destination')->assertDontSee('Has Plan Destination');
     }
@@ -201,5 +204,16 @@ class TripWorkspaceTest extends TestCase
         \DB::disableQueryLog();
 
         $this->assertLessThanOrEqual(5, abs($large - $small));
+    }
+
+    public function test_the_old_bookings_list_opens_trips_with_the_same_filter(): void
+    {
+        $this->actingAs($this->companyUser(Company::factory()->create()));
+
+        $this->get(route('bookings.index'))->assertRedirect(route('trips.index'));
+        $this->get(route('bookings.index', ['balance' => 'outstanding', 'q' => 'Goa']))->assertRedirect(route('trips.index', ['q' => 'Goa', 'show' => 'owes']));
+        $this->get(route('bookings.index', ['services' => 'waiting']))->assertRedirect(route('trips.index', ['show' => 'to_confirm']));
+        $this->get(route('trips.index', ['show' => ['owes']]))->assertOk();
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('href="'.route('bookings.index').'"', false);
     }
 }

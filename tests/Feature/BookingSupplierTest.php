@@ -78,7 +78,7 @@ class BookingSupplierTest extends TestCase
         Supplier::factory()->create(['company_id' => $company->id, 'name' => 'Retired Resort', 'is_active' => false]);
         BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id]);
 
-        $this->actingAs($user)->get(route('bookings.show', $booking))
+        $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking))
             ->assertSee('Active Resort')
             ->assertDontSee('Retired Resort');
     }
@@ -94,7 +94,7 @@ class BookingSupplierTest extends TestCase
         $supplier->update(['is_active' => false]);
 
         $this->assertSame($supplier->id, $item->fresh()->supplier_id);
-        $this->actingAs($user)->get(route('bookings.show', $booking))
+        $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking))
             ->assertOk()
             ->assertSee('Sunrise Resort');
     }

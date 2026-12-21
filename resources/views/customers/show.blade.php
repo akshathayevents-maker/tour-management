@@ -40,12 +40,12 @@
                     @if ($customer->email) &middot; <a href="mailto:{{ $customer->email }}">{{ $customer->email }}</a> @endif
                     @if ($customer->city || $customer->country) &middot; {{ collect([$customer->city, $customer->country])->filter()->map(fn ($part) => Str::ucfirst($part))->join(', ') }} @endif
                 </p>
-                <p class="bk-hero-meta">Customer #{{ $customer->id }} &middot; With you since {{ $customer->created_at->format('j M Y') }}</p>
+                <p class="bk-hero-meta">Customer #{{ $customer->number }} &middot; With you since {{ $customer->created_at->format('j M Y') }}</p>
             </div>
         </div>
         <div class="bk-actions">
-            <a href="{{ route('bookings.create', ['customer_id' => $customer->id]) }}" class="bk-hero-btn is-main">New booking</a>
-            <a href="{{ route('enquiries.create', ['customer_id' => $customer->id]) }}" class="bk-hero-btn">New enquiry</a>
+            <a href="{{ route('bookings.create', ['customer_id' => $customer->getRouteKey()]) }}" class="bk-hero-btn is-main">New booking</a>
+            <a href="{{ route('enquiries.create', ['customer_id' => $customer->getRouteKey()]) }}" class="bk-hero-btn">New enquiry</a>
             @if ($whatsApp) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn">WhatsApp</a> @endif
             @can('update', $customer) <a href="{{ route('customers.edit', $customer) }}" class="bk-hero-btn">Edit</a> @endcan
         </div>
@@ -93,7 +93,7 @@
                 @if ($tripTotal === 0)
                     <div class="dash-none">
                         <p>No trips yet.</p>
-                        <a href="{{ route('bookings.create', ['customer_id' => $customer->id]) }}" class="bk-btn is-small cust-gap">Make the first booking</a>
+                        <a href="{{ route('bookings.create', ['customer_id' => $customer->getRouteKey()]) }}" class="bk-btn is-small cust-gap">Make the first booking</a>
                     </div>
                 @else
                     <div @if ($tripTotal > 12) class="cust-trips" tabindex="0" role="region" aria-labelledby="trips-title" @endif>
@@ -169,10 +169,10 @@
                 @else
                     <div class="cust-scroll">
                         @foreach ($customerPayments as $payment)
-                            <a href="{{ route('bookings.show', $payment->booking_id) }}" class="cust-row {{ $payment->isVoided() ? 'is-void' : '' }}">
+                            <a href="{{ route('bookings.show', \App\Models\Booking::keyFor($payment->booking_id)) }}" class="cust-row {{ $payment->isVoided() ? 'is-void' : '' }}">
                                 <span class="bk-pay-main">
                                     <span class="desk-title">{{ $payment->paid_at->format('j M Y') }}</span>
-                                    <span class="desk-context">{{ collect([$payment->method?->label(), $payment->reference, 'Booking #'.$payment->booking_id])->filter()->join(' · ') }}</span>
+                                    <span class="desk-context">{{ collect([$payment->method?->label(), $payment->reference, 'Booking #'.$payment->booking->number])->filter()->join(' · ') }}</span>
                                     @if ($payment->isVoided()) <span class="desk-context">Voided{{ $payment->voided_reason ? ': '.$payment->voided_reason : '' }}</span> @endif
                                 </span>
                                 <b class="bk-amount">{{ number_format($payment->amount, 2) }}</b>

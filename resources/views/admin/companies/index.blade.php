@@ -58,7 +58,7 @@
                     </div>
                     <div class="ix-cell" data-label="Users">
                         @if ($company->users_count === 0)
-                            <a href="{{ route('admin.users.create', ['company' => $company->id]) }}" class="bk-text-btn ix-above">Add the first user</a>
+                            <a href="{{ route('admin.users.create', ['company' => $company]) }}" class="bk-text-btn ix-above">Add the first user</a>
                         @else
                             <span class="desk-relative">{{ number_format($company->active_users_count) }} active</span>
                             @if ($off = $company->users_count - $company->active_users_count) <span class="desk-context">{{ number_format($off) }} inactive</span> @endif
@@ -66,7 +66,7 @@
                     </div>
                     <div class="ix-cell" data-label="Added"><span class="desk-relative">{{ $company->created_at?->format('j M Y') ?? 'Not known' }}</span></div>
                     <div class="ix-cell is-corner"><span class="ix-tag {{ $company->is_active ? 'hue-green' : 'is-blank' }}">{{ $company->is_active ? 'Active' : 'Inactive' }}</span></div>
-                    <form method="POST" action="{{ route('admin.companies.toggle-active', $company) }}" class="ix-acts is-full is-end ix-above" onsubmit="return confirm(@js($question));">
+                    <form method="POST" action="{{ route('admin.companies.toggle-active', $company) }}" class="ix-acts is-full is-end ix-above" data-confirm="{{ $question }}">
                         @csrf
                         @method('PATCH')
                         <button type="submit" class="bk-btn is-small {{ $company->is_active ? 'is-danger' : '' }}">{{ $company->is_active ? 'Deactivate' : 'Activate' }}<span class="sr-only"> {{ $company->name }}</span></button>

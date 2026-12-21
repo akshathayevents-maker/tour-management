@@ -28,12 +28,12 @@
 @if ($link)
     <div class="share-link">
         <label class="bk-label">Customer link
-            <input type="text" readonly value="{{ $link }}" class="bk-input" data-copy-source onfocus="this.select()">
+            <input type="text" readonly value="{{ $link }}" class="bk-input" data-copy-source data-select-all>
         </label>
         <div class="share-link-actions">
             <button type="button" class="bk-btn is-small" data-copy-link>Copy link</button>
             <a href="{{ $link }}" target="_blank" rel="noopener" class="bk-btn is-small">See what they see</a>
-            <form method="POST" action="{{ $unshare }}" onsubmit="return confirm('Turn this link off? The customer will no longer be able to open it.');">
+            <form method="POST" action="{{ $unshare }}" data-confirm="Turn this link off? The customer will no longer be able to open it.">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="bk-text-btn is-danger">Turn off link</button>

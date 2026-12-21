@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 trait BelongsToCompany
 {
+    use HasRecordKey;
+
     protected static function bootBelongsToCompany(): void
     {
         static::addGlobalScope(new CompanyScope);

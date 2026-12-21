@@ -109,7 +109,7 @@ class BookingPrintTest extends TestCase
 
         $this->actingAs($user)->get(route('bookings.print', $booking))
             ->assertOk()
-            ->assertSee('Booking #'.$booking->id);
+            ->assertSee('Booking #'.$booking->number);
     }
 
     public function test_travel_date_appears(): void
@@ -275,7 +275,7 @@ class BookingPrintTest extends TestCase
         $customer = Customer::factory()->create(['company_id' => $company->id]);
         $booking = $this->bookingFor($company, $customer);
 
-        $this->actingAs($user)->get(route('bookings.show', $booking))->assertOk();
+        $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $booking))->assertOk();
     }
 
     public function test_existing_money_page_still_works(): void

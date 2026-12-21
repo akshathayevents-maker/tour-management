@@ -40,7 +40,7 @@
         @if ($totalTemplates > 0)
             <x-ix.tools :action="route('itinerary-templates.index')" placeholder="Template name or destination" :keep="['status']" :filters="['destination']">
                 <label class="bk-label">Destination
-                    <select name="destination" class="bk-input" onchange="this.form.submit()">
+                    <select name="destination" class="bk-input" data-auto-submit>
                         <option value="">All destinations</option>
                         @foreach ($destinations as $destination => $count)
                             <option value="{{ $destination }}" @selected(request('destination') === (string) $destination)>{{ $destination }} ({{ $count }})</option>
@@ -103,7 +103,7 @@
                                     </form>
                                 @endcan
                                 @can('delete', $template)
-                                    <form method="POST" action="{{ route('itinerary-templates.destroy', $template) }}" onsubmit="return confirm('Delete this template? Trips already generated from it are not affected.');">
+                                    <form method="POST" action="{{ route('itinerary-templates.destroy', $template) }}" data-confirm="Delete this template? Trips already generated from it are not affected.">
                                         @csrf @method('DELETE')
                                         <button class="bk-btn is-small is-danger">Delete</button>
                                     </form>

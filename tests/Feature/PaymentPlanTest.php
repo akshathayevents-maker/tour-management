@@ -84,14 +84,14 @@ class PaymentPlanTest extends TestCase
             ['label' => 'Balance', 'amount' => '700', 'due_on' => now()->addDays(20)->toDateString()],
         ])->assertSessionHasNoErrors()->assertRedirect(route('bookings.show', $booking));
         $this->assertSame([['today', 300.0], ['upcoming', 700.0]], $this->states($booking));
-        $this->get(route('bookings.show', $booking))->assertOk()->assertSee(['Due today', 'Remind on WhatsApp', 'wa.me/919845012345']);
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee(['Due today', 'Remind on WhatsApp', 'wa.me/919845012345']);
 
         $this->save($booking, [['amount' => '1000', 'due_on' => now()->toDateString()]])->assertSessionHasNoErrors();
         $this->assertSame([['today', 1000.0]], $this->states($booking));
 
         $this->save($booking, [])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('payment_instalments', 0);
-        $this->get(route('bookings.show', $booking))->assertOk()->assertSee('No due dates agreed yet');
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee('No due dates agreed yet');
     }
 
     public function test_wrong_plans_are_refused_and_the_old_one_stays(): void
@@ -124,7 +124,7 @@ class PaymentPlanTest extends TestCase
         BookingItem::factory()->create(['company_id' => $this->company->id, 'booking_id' => $booking->id, 'sell_price' => 400, 'status' => BookingItemStatus::Cancelled]);
 
         $this->assertSame([['upcoming', 600.0], ['paid', 0.0]], $this->states($booking));
-        $this->get(route('bookings.show', $booking))->assertOk()->assertSee('more than the booking total');
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee('more than the booking total');
     }
 
     public function test_a_closed_booking_and_another_company_cannot_change_the_plan(): void
@@ -132,7 +132,7 @@ class PaymentPlanTest extends TestCase
         $closed = $this->booking(1000, [[1000, 5]]);
         $closed->forceFill(['status' => BookingStatus::Completed])->save();
         $this->save($closed, [])->assertStatus(422);
-        $this->get(route('bookings.show', $closed))->assertOk()->assertSee('Payment plan')->assertDontSee('Edit plan');
+        $this->followingRedirects()->get(route('bookings.show', $closed))->assertOk()->assertSee('Payment plan')->assertDontSee('Edit plan');
 
         $this->save($this->booking(1000, [[1000, 5]], Company::factory()->create()), [])->assertNotFound();
         $this->assertDatabaseCount('payment_instalments', 2);

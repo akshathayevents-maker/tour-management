@@ -32,7 +32,7 @@
                 <x-fm.choices name="status" label="Status" required :value="$trip->status->value"
                     :options="collect(App\Enums\TripStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])" />
                 @if ($booking)
-                    <p class="fm-note is-wide">This changes the trip only. <a href="{{ route('bookings.show', $booking) }}" class="dash-link">Booking #{{ $booking->id }}</a> and the dates set on its services stay as they are.</p>
+                    <p class="fm-note is-wide">This changes the trip only. <a href="{{ route('bookings.show', $booking) }}" class="dash-link">Booking #{{ $booking->number }}</a> and the dates set on its services stay as they are.</p>
                 @endif
             </div>
         </x-fm.panel>

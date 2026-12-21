@@ -27,6 +27,7 @@
             </form>
         @elseif ($next['label'])
             <a href="{{ $next['url'] }}" class="bk-btn is-main">{{ $next['label'] }}</a>
+            @isset ($next['other']) <a href="{{ $next['other']['url'] }}" class="bk-btn">{{ $next['other']['label'] }}</a> @endisset
         @endif
     </div>
 </section>

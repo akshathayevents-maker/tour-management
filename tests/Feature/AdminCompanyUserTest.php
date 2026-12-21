@@ -212,8 +212,8 @@ class AdminCompanyUserTest extends TestCase
         User::factory()->create(['company_id' => $company->id, 'name' => "Sam O'Reilly"]);
         $this->actingAs($this->superAdmin());
 
-        $this->get(route('admin.companies.index'))->assertSee('O\\u0027Hara Travel', false);
-        $this->get(route('admin.users.index'))->assertSee('Sam O\\u0027Reilly', false);
+        $this->get(route('admin.companies.index'))->assertSee('O&#039;Hara Travel', false);
+        $this->get(route('admin.users.index'))->assertSee('Sam O&#039;Reilly', false);
     }
 
     public function test_company_phone_can_be_saved_and_is_shown_on_the_edit_page(): void
@@ -232,7 +232,7 @@ class AdminCompanyUserTest extends TestCase
     {
         $company = Company::factory()->create(['name' => 'Picked Tours']);
 
-        $this->actingAs($this->superAdmin())->get(route('admin.users.create', ['company' => $company->id]))->assertOk()
+        $this->actingAs($this->superAdmin())->get(route('admin.users.create', ['company' => $company]))->assertOk()
             ->assertSee('<option value="'.$company->id.'" selected>', false)->assertSee('Company admin');
         $this->actingAs($this->companyAdmin($company))->get(route('admin.users.create'))->assertOk()
             ->assertDontSee('name="company_id"', false)->assertSee('name="role" value="company_user"', false);

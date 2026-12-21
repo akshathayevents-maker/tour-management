@@ -20,7 +20,7 @@ class QuotationVersionController extends Controller
 
         $quotationVersion->load([
             'lineItems', 'quotation.company', 'quotation.versions.lineItems', 'quotation.trip.customer',
-            'quotation.trip.enquiry', 'quotation.trip.bookings.items', 'quotation.trip.bookings.payments', 'quotation.trip.bookings.invoices',
+            'quotation.trip.enquiry.hotels', 'quotation.trip.bookings.items', 'quotation.trip.bookings.payments', 'quotation.trip.bookings.invoices',
         ]);
 
         // The same quotation seen from the trip, without loading it twice.

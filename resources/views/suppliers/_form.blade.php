@@ -4,16 +4,22 @@
     <x-fm.form :title="$supplier ? 'Edit supplier' : 'New supplier'" :action="$supplier ? route('suppliers.update', $supplier) : route('suppliers.store')" :method="$supplier ? 'PUT' : null"
         :back="$supplier ? route('suppliers.show', $supplier) : route('suppliers.index')" :back-label="$supplier ? 'Back to supplier' : 'All suppliers'"
         :submit="$supplier ? 'Save changes' : 'Create supplier'" :another="$supplier ? null : route('suppliers.store', ['then' => 'another'])"
-        :summary="['name' => 'Name', 'type' => 'Type', 'operating_location' => 'Location', 'phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'email' => 'Email', 'payment_terms' => 'Payment terms']">
+        :summary="['name' => 'Name', 'type' => 'Type', 'hotel_category' => 'Hotel type', 'operating_location' => 'Location', 'phone' => 'Phone', 'whatsapp' => 'WhatsApp', 'email' => 'Email', 'payment_terms' => 'Payment terms']">
         <x-slot:intro>{{ $supplier ? "Changing {$supplier->name}'s details." : 'Only the name is required. Type and location help the right supplier show up when you add services to a booking.' }}</x-slot:intro>
 
         <x-fm.cols>
         <x-fm.panel tone="is-opportunities" icon="services" title="What they provide">
             <div class="fm-grid">
                 <x-fm.field name="name" label="Supplier name" wide required :value="$supplier?->name" :autofocus="! $supplier" autocomplete="off" autocapitalize="words" maxlength="255" enterkeyhint="next" placeholder="Business name"
-                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->id]) }}" data-param="name" />
+                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->getRouteKey()]) }}" data-param="name" />
                 <x-fm.choices name="type" label="Type" :value="$supplier ? $supplier->type?->value : request('type')"
                     :options="collect(App\Enums\SupplierType::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()])->when($supplier, fn ($types) => $types->put('', 'Not set'))" />
+                <div class="is-wide" data-fm-when="type" data-show="hotel" @unless (old('type', $supplier ? $supplier->type?->value : request('type')) === 'hotel') hidden @endunless>
+                    <x-fm.field name="hotel_category" label="Hotel type" :value="$supplier?->hotel_category" autocomplete="off" maxlength="100" placeholder="Pick one below or describe it">
+                        <x-fm.chips for="hotel_category" label="Hotel types" :options="collect(App\Models\Supplier::HOTEL_CATEGORIES)->mapWithKeys(fn ($kind) => [$kind => $kind])" />
+                    </x-fm.field>
+                    <p class="fm-note">Asked once here. Enquiries and bookings show it next to the hotel.</p>
+                </div>
                 <x-fm.field name="operating_location" label="Location" wide :value="$supplier ? $supplier->operating_location : request('operating_location')" :list="$locations" autocomplete="off" autocapitalize="words" maxlength="255" placeholder="City or area they work in">
                     @if ($locations->isNotEmpty())
                         <x-fm.chips for="operating_location" label="Locations you use most" :options="$locations->take(6)->mapWithKeys(fn ($place) => [$place => $place])" />
@@ -41,7 +47,7 @@
         <x-fm.panel tone="is-bookings" icon="people" title="How to reach them" optional>
             <div class="fm-grid">
                 <x-fm.field name="phone" label="Phone" :value="$supplier?->phone" type="tel" inputmode="tel" autocomplete="off" maxlength="30"
-                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->id]) }}" />
+                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'supplier', 'except' => $supplier?->getRouteKey()]) }}" />
                 <x-fm.field name="whatsapp" label="WhatsApp" :value="$supplier?->whatsapp" type="tel" inputmode="tel" autocomplete="off" maxlength="30">
                     <label class="fm-same"><input type="checkbox" data-fm-same="phone" data-target="whatsapp"> Same as phone</label>
                 </x-fm.field>

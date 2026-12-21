@@ -1,6 +1,8 @@
 // Day and activity rows in the itinerary template form. Field names are
 // renumbered after every change, so rows can never overwrite each other.
 
+import { askToConfirm } from './ask.js';
+
 document.querySelectorAll('[data-tpl]').forEach((box) => {
     const list = box.querySelector('[data-tpl-days]');
     const blank = (name) => box.querySelector(`template[data-tpl-${name}-blank]`).content.firstElementChild.cloneNode(true);
@@ -72,11 +74,14 @@ document.querySelectorAll('[data-tpl]').forEach((box) => {
             (button.disabled ? button.parentElement.querySelector('[data-tpl-move]:not(:disabled)') : button)?.focus();
         } else if (button.matches('[data-tpl-remove]')) {
             const filled = row === day && [...day.querySelectorAll('input:not([type="hidden"])')].some((input) => input.value.trim() !== '');
-            if (filled && !window.confirm('Remove this day and its activities?')) return;
             const next = row === day ? box.querySelector('[data-tpl-add-day]') : day.querySelector('[data-tpl-add-item]');
-            row.remove();
-            changed();
-            next.focus();
+            const remove = () => {
+                row.remove();
+                changed();
+                next.focus();
+            };
+            if (filled) askToConfirm('Remove this day and its activities?').then((yes) => yes && remove());
+            else remove();
         }
     });
 

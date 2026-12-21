@@ -125,7 +125,7 @@ class QuotationAnswerTest extends TestCase
         $this->actingAs($this->user);
         $this->get(route('quotation-versions.show', $version))->assertOk()
             ->assertSee(['They asked for a change', 'Change asked for', 'Cheaper hotel', 'Make a new version', 'They said yes']);
-        $this->get(route('trips.show', $version->quotation->trip))->assertOk()->assertSee('They asked for a change');
+        $this->get(route('trips.show', $version->quotation->trip))->assertOk()->assertSee('Change asked for');
     }
 
     public function test_the_draft_that_answers_a_change_shows_what_was_asked(): void
@@ -235,7 +235,7 @@ class QuotationAnswerTest extends TestCase
         $this->assertSame(2, $desk()['count']);
         $this->get(route('dashboard'))->assertSee(['Meera accepted, create the booking', 'Meera wants a change', 'accepted online']);
         $this->get(route('activity.index'))->assertOk()->assertSee('accepted online');
-        $listed = $this->get(route('trips.index', ['readiness' => 'customer_answered']))->assertOk()->viewData('trips');
+        $listed = $this->get(route('trips.index', ['show' => 'customer_answered']))->assertOk()->viewData('trips');
         $this->assertEqualsCanonicalizing([$accepted->quotation->trip_id, $change->quotation->trip_id], $listed->modelKeys());
         $this->assertNotContains($byStaff->quotation->trip_id, $listed->modelKeys());
 

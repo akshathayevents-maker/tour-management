@@ -381,8 +381,8 @@ class SupplierPaymentTest extends TestCase
 
         $bookingId = $itemB->booking_id;
 
-        $this->actingAs($userA)->get(route('bookings.show', $bookingId))->assertNotFound();
-        $this->actingAs($userA)->get(route('suppliers.show', $supplierB->id))->assertNotFound();
+        $this->actingAs($userA)->followingRedirects()->get(route('bookings.show', Booking::keyFor($bookingId)))->assertNotFound();
+        $this->actingAs($userA)->get(route('suppliers.show', $supplierB))->assertNotFound();
     }
 
     public function test_supplier_payment_history_scoped_to_company_on_booking_page(): void
@@ -396,7 +396,7 @@ class SupplierPaymentTest extends TestCase
         $itemB = $this->bookingItemWithCost($companyB, 30000);
         SupplierPayment::factory()->create(['company_id' => $companyB->id, 'booking_item_id' => $itemB->id, 'amount' => 9999]);
 
-        $this->actingAs($userA)->get(route('bookings.show', $itemA->booking))
+        $this->actingAs($userA)->followingRedirects()->get(route('bookings.show', $itemA->booking))
             ->assertSee('5,000.00')
             ->assertDontSee('9,999.00');
     }
@@ -442,7 +442,7 @@ class SupplierPaymentTest extends TestCase
         $item = $this->bookingItemWithCost($company, 20000);
         $this->actingAs($user)->post(route('supplier-payments.store', $item), ['amount' => 25000, 'paid_at' => now()->toDateString()]);
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $item->fresh()->booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $item->fresh()->booking));
 
         $response->assertSee('Overpaid by');
         $response->assertSee('5,000.00');
@@ -467,7 +467,7 @@ class SupplierPaymentTest extends TestCase
         // The original ₹8,000 payment is untouched by the cost revision.
         $this->assertEquals(8000, $item->totalPaidToSupplier());
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $item->booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $item->booking));
         $response->assertSee('Overpaid by');
         $response->assertDontSee('Due -1,000.00');
     }
@@ -480,7 +480,7 @@ class SupplierPaymentTest extends TestCase
 
         $this->actingAs($user)->post(route('supplier-payments.store', $item), ['amount' => 10000, 'paid_at' => now()->toDateString()]);
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $item->fresh()->booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $item->fresh()->booking));
 
         $response->assertSee('Cost not confirmed yet');
         $response->assertSee('10,000.00');
@@ -494,7 +494,7 @@ class SupplierPaymentTest extends TestCase
         $item = $this->bookingItemWithCost($company, 20000, $supplierA);
         $this->actingAs($user)->post(route('supplier-payments.store', $item), ['amount' => 10000, 'paid_at' => now()->toDateString()]);
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $item->fresh()->booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $item->fresh()->booking));
 
         $response->assertSee('ABC Resort');
     }
@@ -512,7 +512,7 @@ class SupplierPaymentTest extends TestCase
             'description' => $item->description, 'supplier_id' => $supplierB->id,
         ]);
 
-        $response = $this->actingAs($user)->get(route('bookings.show', $item->fresh()->booking));
+        $response = $this->actingAs($user)->followingRedirects()->get(route('bookings.show', $item->fresh()->booking));
 
         // The payment history line must still say ABC Resort — the money
         // actually went there — even though the item's current supplier

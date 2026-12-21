@@ -24,15 +24,15 @@
 
     @if ($vouchers->isNotEmpty() || $booking->voucher_token)
         <div class="fm-body">
+            {{-- The trip page above already holds the vouchers, so this is the second choice. --}}
+            <details class="bk-fold" @if ($booking->voucher_token || old('share_what') === 'voucher') open @endif>
+            <summary class="bk-btn is-small">Send only the vouchers</summary>
             @if ($isConfirmed && $checks->isNotEmpty())
                 <div class="voucher-checks">
                     <p>Check before sending</p>
                     <ul>@foreach ($checks as $check) <li>{{ $check }}</li> @endforeach</ul>
                 </div>
             @endif
-            {{-- The trip page above already holds the vouchers, so this is the second choice. --}}
-            <details class="bk-fold" @if ($booking->voucher_token || old('share_what') === 'voucher') open @endif>
-            <summary class="bk-btn is-small">Send only the vouchers</summary>
             <x-share-box :action="$isConfirmed && $vouchers->isNotEmpty() ? route('vouchers.share', $booking) : null" :customer="$booking->customer"
                 :message="$message" what="voucher" :link="$booking->voucher_token ? route('vouchers.public', $booking->voucher_token) : null"
                 :unshare="route('vouchers.unshare', $booking)">

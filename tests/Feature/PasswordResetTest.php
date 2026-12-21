@@ -91,17 +91,17 @@ class PasswordResetTest extends TestCase
         $response = $this->post(route('password.update'), [
             'token' => $token,
             'email' => $user->email,
-            'password' => 'new-strong-password',
-            'password_confirmation' => 'new-strong-password',
+            'password' => 'new-strong-password-1',
+            'password_confirmation' => 'new-strong-password-1',
         ]);
 
         $response->assertRedirect(route('login'));
 
-        $this->assertTrue(password_verify('new-strong-password', $user->fresh()->password));
+        $this->assertTrue(password_verify('new-strong-password-1', $user->fresh()->password));
 
         $login = $this->post(route('login'), [
             'email' => $user->email,
-            'password' => 'new-strong-password',
+            'password' => 'new-strong-password-1',
         ]);
 
         $login->assertRedirect(route('dashboard'));
@@ -118,8 +118,8 @@ class PasswordResetTest extends TestCase
         $this->followingRedirects()->post(route('password.update'), [
             'token' => Password::createToken($user),
             'email' => $user->email,
-            'password' => 'new-strong-password',
-            'password_confirmation' => 'new-strong-password',
+            'password' => 'new-strong-password-1',
+            'password_confirmation' => 'new-strong-password-1',
         ])->assertOk()->assertSee(['Password reset. You can now sign in.', 'Welcome back']);
     }
 
@@ -131,8 +131,8 @@ class PasswordResetTest extends TestCase
             ->post(route('password.update'), [
                 'token' => 'not-a-real-token',
                 'email' => $user->email,
-                'password' => 'new-strong-password',
-                'password_confirmation' => 'new-strong-password',
+                'password' => 'new-strong-password-1',
+                'password_confirmation' => 'new-strong-password-1',
             ]);
 
         $response->assertSessionHasErrors(['email' => 'This link has expired or was already used. Ask your admin to send a new one.']);
@@ -155,8 +155,8 @@ class PasswordResetTest extends TestCase
         $response = $this->post(route('password.update'), [
             'token' => $token,
             'email' => $user->email,
-            'password' => 'new-strong-password',
-            'password_confirmation' => 'new-strong-password',
+            'password' => 'new-strong-password-1',
+            'password_confirmation' => 'new-strong-password-1',
         ]);
 
         $response->assertSessionHasErrors(['email' => 'This link has expired or was already used. Ask your admin to send a new one.']);
@@ -172,8 +172,8 @@ class PasswordResetTest extends TestCase
         $this->post(route('password.update'), [
             'token' => $token,
             'email' => $user->email,
-            'password' => 'new-strong-password',
-            'password_confirmation' => 'new-strong-password',
+            'password' => 'new-strong-password-1',
+            'password_confirmation' => 'new-strong-password-1',
         ]);
 
         // Re-using the same token a second time must fail — it was
@@ -181,8 +181,8 @@ class PasswordResetTest extends TestCase
         $response = $this->post(route('password.update'), [
             'token' => $token,
             'email' => $user->email,
-            'password' => 'another-password',
-            'password_confirmation' => 'another-password',
+            'password' => 'another-password-2',
+            'password_confirmation' => 'another-password-2',
         ]);
 
         $response->assertSessionHasErrors('email');

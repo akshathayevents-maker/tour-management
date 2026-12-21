@@ -51,7 +51,12 @@ function setUpForm(form) {
 
         const preset = event.target.closest('[data-fm-set]');
         if (preset) {
-            Object.entries(JSON.parse(preset.dataset.fmSet)).forEach(([name, value]) => setValue(field(name), value));
+            // As with chips, a second tap takes it back. `data-off` is the value that means "no".
+            const undo = preset.getAttribute('aria-pressed') === 'true';
+            const clear = (chip) => Object.keys(JSON.parse(chip.dataset.fmSet)).forEach((name) => setValue(field(name), field(name).dataset.off ?? ''));
+            // Moving from "Couple" to "Group" must not leave a group of 2 behind.
+            preset.parentElement.querySelectorAll('[data-fm-set][aria-pressed="true"]').forEach(clear);
+            if (!undo) Object.entries(JSON.parse(preset.dataset.fmSet)).forEach(([name, value]) => setValue(field(name), value));
         }
 
         const step = event.target.closest('[data-step]');
@@ -355,7 +360,7 @@ function setUpForm(form) {
     const people = () => {
         if (field('adults')) {
             const [adults, children] = [Number(valueOf('adults')), Number(valueOf('children'))];
-            return [adults && plural(adults, 'adult'), children && plural(children, 'child', 'children')].filter(Boolean).join(', ');
+            return [valueOf('is_group') === '1' && 'Group', adults && plural(adults, 'adult'), children && plural(children, 'child', 'children')].filter(Boolean).join(', ');
         }
         return valueOf('travellers_count') && plural(Number(valueOf('travellers_count')), 'traveller');
     };
@@ -376,6 +381,7 @@ function setUpForm(form) {
             const total = [...form.querySelectorAll('[data-bld-days]')].reduce((sum, input) => sum + (Number(input.value) || 0), 0);
             return total && plural(total, 'day');
         },
+        hotel_ids: () => [...form.querySelectorAll('[name="hotel_ids[]"]:checked')].map((tick) => tick.dataset.name).join(', '),
         budget: () => valueOf('budget') && money(valueOf('budget')),
         follow_up_on: () => valueOf('follow_up_on') && dayLabel(valueOf('follow_up_on')),
     };
@@ -406,7 +412,7 @@ function setUpForm(form) {
         form.querySelectorAll('[data-fm-when]').forEach((box) => {
             const answer = valueOf(box.dataset.fmWhen);
             box.hidden = !box.dataset.show.split(' ').includes(answer);
-            box.querySelector('.bk-input').required = box.dataset.need.split(' ').includes(answer);
+            if (box.dataset.need) box.querySelector('.bk-input').required = box.dataset.need.split(' ').includes(answer);
         });
 
         const budget = form.querySelector('[data-fm-money]');

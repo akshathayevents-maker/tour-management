@@ -50,7 +50,7 @@ class BookingWorkspaceTest extends TestCase
         BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $bookingB->id, 'sell_price' => 5000]);
         CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $bookingB->id, 'amount' => 5000]);
 
-        $response = $this->actingAs($user)->get(route('bookings.index'));
+        $response = $this->actingAs($user)->get(route('trips.index'));
 
         $response->assertOk();
         $response->assertViewHas('outstandingBalanceTotal', 6000.0);
@@ -70,7 +70,7 @@ class BookingWorkspaceTest extends TestCase
             'voided_at' => now(), 'voided_reason' => 'Duplicate',
         ]);
 
-        $response = $this->actingAs($user)->get(route('bookings.index'));
+        $response = $this->actingAs($user)->get(route('trips.index'));
 
         $response->assertOk();
         $response->assertViewHas('outstandingBalanceTotal', 10000.0);
@@ -92,7 +92,7 @@ class BookingWorkspaceTest extends TestCase
         BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $bookingDue->id, 'sell_price' => 8000]);
         CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $bookingDue->id, 'amount' => 2000]);
 
-        $response = $this->actingAs($user)->get(route('bookings.index', ['balance' => 'outstanding']));
+        $response = $this->actingAs($user)->get(route('trips.index', ['show' => 'owes']));
 
         $response->assertOk()->assertSee('Due Destination')->assertDontSee('Paid Destination');
     }
@@ -109,7 +109,7 @@ class BookingWorkspaceTest extends TestCase
         BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'sell_price' => 20000]);
         CustomerPayment::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'amount' => 5000]);
 
-        $response = $this->actingAs($user)->get(route('bookings.index'));
+        $response = $this->actingAs($user)->get(route('trips.index'));
 
         $response->assertOk()
             ->assertSee('Needs your attention (1)')
@@ -122,9 +122,9 @@ class BookingWorkspaceTest extends TestCase
         $company = Company::factory()->create();
         $user = $this->companyUser($company);
 
-        $response = $this->actingAs($user)->get(route('bookings.index'));
+        $response = $this->actingAs($user)->get(route('trips.index'));
 
-        $response->assertOk()->assertSee('No outstanding balances');
+        $response->assertOk()->assertSee('Nothing waiting on you');
     }
 
     public function test_pending_supplier_items_count_only_counts_confirmed_bookings(): void
@@ -141,10 +141,10 @@ class BookingWorkspaceTest extends TestCase
         $cancelledBooking = Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $customer->id, 'trip_id' => $cancelledTrip->id, 'status' => BookingStatus::Cancelled]);
         BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $cancelledBooking->id, 'status' => BookingItemStatus::Pending]);
 
-        $response = $this->actingAs($user)->get(route('bookings.index'));
+        $response = $this->actingAs($user)->get(route('trips.index'));
 
         $response->assertOk();
-        $response->assertViewHas('pendingSupplierItemsCount', 1);
+        $response->assertViewHas('counts', fn ($counts) => $counts['to_confirm'] === 1);
     }
 
     public function test_search_matches_customer_phone_destination_and_booking_id(): void
@@ -158,20 +158,20 @@ class BookingWorkspaceTest extends TestCase
         $tripB = Trip::factory()->create(['company_id' => $company->id, 'customer_id' => $other->id, 'destination' => 'Goa']);
         Booking::factory()->create(['company_id' => $company->id, 'customer_id' => $other->id, 'trip_id' => $tripB->id]);
 
-        $this->actingAs($user)->get(route('bookings.index', ['q' => 'Target Traveller']))
+        $this->actingAs($user)->get(route('trips.index', ['q' => 'Target Traveller']))
             ->assertSee('Target Traveller')->assertDontSee('Other Traveller');
 
-        $this->actingAs($user)->get(route('bookings.index', ['q' => '9900011122']))
+        $this->actingAs($user)->get(route('trips.index', ['q' => '9900011122']))
             ->assertSee('Target Traveller')->assertDontSee('Other Traveller');
 
-        $this->actingAs($user)->get(route('bookings.index', ['q' => 'Spiti Valley']))
+        $this->actingAs($user)->get(route('trips.index', ['q' => 'Spiti Valley']))
             ->assertSee('Target Traveller')->assertDontSee('Other Traveller');
 
         // Not assertDontSee('Other Traveller') here — a short numeric query
         // also legitimately matches via the phone LIKE clause if another
         // customer's factory-random phone happens to contain those digits;
         // that's correct fuzzy-search behaviour, not a bug to assert against.
-        $this->actingAs($user)->get(route('bookings.index', ['q' => (string) $bookingA->id]))
+        $this->actingAs($user)->get(route('trips.index', ['q' => (string) $bookingA->number]))
             ->assertSee('Target Traveller');
     }
 
@@ -186,11 +186,11 @@ class BookingWorkspaceTest extends TestCase
         $bookingB = Booking::factory()->create(['company_id' => $companyB->id, 'customer_id' => $customerB->id, 'trip_id' => $tripB->id]);
         BookingItem::factory()->create(['company_id' => $companyB->id, 'booking_id' => $bookingB->id, 'sell_price' => 50000]);
 
-        $response = $this->actingAs($userA)->get(route('bookings.index'));
+        $response = $this->actingAs($userA)->get(route('trips.index'));
 
         $response->assertOk();
         $response->assertDontSee('Other Co Customer')->assertDontSee('Secret Resort');
-        $response->assertViewHas('totalBookings', 0);
+        $response->assertViewHas('totalTrips', 0);
         $response->assertViewHas('outstandingBalanceTotal', 0.0);
     }
 
@@ -206,7 +206,7 @@ class BookingWorkspaceTest extends TestCase
             BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'sell_price' => 1000]);
         }
         \DB::enableQueryLog();
-        $this->actingAs($user)->get(route('bookings.index'))->assertOk();
+        $this->actingAs($user)->get(route('trips.index'))->assertOk();
         $small = count(\DB::getQueryLog());
         \DB::disableQueryLog();
         \DB::flushQueryLog();
@@ -217,7 +217,7 @@ class BookingWorkspaceTest extends TestCase
             BookingItem::factory()->create(['company_id' => $company->id, 'booking_id' => $booking->id, 'sell_price' => 1000]);
         }
         \DB::enableQueryLog();
-        $this->actingAs($user)->get(route('bookings.index'))->assertOk();
+        $this->actingAs($user)->get(route('trips.index'))->assertOk();
         $large = count(\DB::getQueryLog());
         \DB::disableQueryLog();
 

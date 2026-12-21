@@ -150,7 +150,7 @@ class BookingTest extends TestCase
         $tripB = $this->tripForCompany($companyB);
         $bookingB = Booking::factory()->create(['company_id' => $companyB->id, 'trip_id' => $tripB->id, 'customer_id' => $tripB->customer_id]);
 
-        $this->actingAs($userA)->get(route('bookings.show', $bookingB))->assertNotFound();
+        $this->actingAs($userA)->followingRedirects()->get(route('bookings.show', $bookingB))->assertNotFound();
     }
 
     public function test_company_a_cannot_cancel_company_b_booking(): void

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasCompanyNumber;
 use App\Models\Concerns\HasOwner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable(['name', 'phone', 'email', 'whatsapp', 'city', 'country', 'notes', 'owner_id'])]
 class Customer extends Model
 {
-    use BelongsToCompany, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToCompany, HasCompanyNumber, HasFactory, HasOwner, SoftDeletes;
 
     public function leads(): HasMany
     {

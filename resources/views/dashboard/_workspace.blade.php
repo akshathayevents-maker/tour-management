@@ -35,7 +35,7 @@
 
         <section class="dash-panel is-bookings" aria-labelledby="bookings-title">
             <x-dash.panel-head id="bookings-title" icon="bookings" title="Recent bookings" sub="Value and what is still owed">
-                <a href="{{ route('bookings.index') }}" class="dash-link">View all</a>
+                <a href="{{ route('trips.index') }}" class="dash-link">View all</a>
             </x-dash.panel-head>
             <div>
                 @forelse ($recentBookings as $booking)
@@ -44,7 +44,7 @@
                         $due = $booking->amountRemaining();
                     @endphp
                     <a href="{{ route('bookings.show', $booking) }}" class="work-row has-kind">
-                        <span class="work-ref">#{{ $booking->id }}</span>
+                        <span class="work-ref">#{{ $booking->number }}</span>
                         <span class="desk-main">
                             <span class="desk-title">{{ $booking->customer->name }}</span>
                             <span class="desk-context">{{ $booking->trip->destination }}{{ $booking->trip->start_date ? ' · '.$booking->trip->start_date->format('j M Y') : '' }}</span>

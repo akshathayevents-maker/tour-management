@@ -3,11 +3,14 @@
 namespace App\Http\Requests\Enquiry;
 
 use App\Enums\EnquiryStatus;
+use App\Http\Requests\Concerns\CollectsTravelWishes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Enum;
 
 class UpdateEnquiryRequest extends FormRequest
 {
+    use CollectsTravelWishes;
+
     public function authorize(): bool
     {
         return $this->user()->can('update', $this->route('enquiry'));
@@ -22,18 +25,14 @@ class UpdateEnquiryRequest extends FormRequest
             'travel_month' => ['nullable', 'date'],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            'adults' => ['nullable', 'integer', 'min:0', 'max:50'],
-            'children' => ['nullable', 'integer', 'min:0', 'max:50'],
             'budget' => ['nullable', 'numeric', 'min:0'],
-            'hotel_category' => ['nullable', 'string', 'max:100'],
-            'transport_required' => ['nullable', 'boolean'],
-            'meal_plan' => ['nullable', 'string', 'max:100'],
+            ...$this->wishRules(),
             'notes' => ['nullable', 'string', 'max:5000'],
         ];
     }
 
     public function messages(): array
     {
-        return ['lost_reason.required_if' => 'Say why this enquiry was lost.'];
+        return [...$this->wishMessages(), 'lost_reason.required_if' => 'Say why this enquiry was lost.'];
     }
 }

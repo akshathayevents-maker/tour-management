@@ -13,5 +13,10 @@
             @method('PATCH')
             <button type="submit" class="bk-text-btn" aria-label="Mark {{ $item->label }} as done">Mark done</button>
         </form>
+        <form method="POST" action="{{ route('booking-checklist-items.destroy', $item) }}">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="bk-text-btn is-quiet" aria-label="Remove {{ $item->label }}, not needed for this trip" title="Not needed for this trip">Remove</button>
+        </form>
     @endunless
 </div>

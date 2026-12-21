@@ -26,9 +26,8 @@
             Remember me
         </label>
         <button type="submit"
-                class="w-full rounded-[10px] text-white text-sm font-semibold py-3 active:scale-[0.99] transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                style="background: #D98262; box-shadow: 0 6px 16px -6px rgba(217,130,98,.35);"
-                onmouseover="this.style.background='#B9693F'" onmouseout="this.style.background='#D98262'">
+                class="w-full rounded-[10px] text-white text-sm font-semibold py-3 active:scale-[0.99] transition-all bg-[#D98262] hover:bg-[#B9693F] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style="box-shadow: 0 6px 16px -6px rgba(217,130,98,.35);">
             Sign in
         </button>
     </form>

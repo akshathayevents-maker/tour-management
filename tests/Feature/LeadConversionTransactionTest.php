@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\Lead;
+use App\Models\User;
 use App\Services\LeadConversionService;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,6 +27,7 @@ class LeadConversionTransactionTest extends TestCase
     public function test_conversion_rolls_back_completely_if_any_step_fails(): void
     {
         $company = Company::factory()->create();
+        $this->actingAs(User::factory()->create(['company_id' => $company->id])->assignRole('company_user'));
         $lead = Lead::factory()->create([
             'company_id' => $company->id,
             'destination' => 'Goa',
@@ -39,8 +41,8 @@ class LeadConversionTransactionTest extends TestCase
         try {
             app(LeadConversionService::class)->convert($lead);
             $this->fail('Expected exception was not thrown.');
-        } catch (RuntimeException) {
-            // expected
+        } catch (RuntimeException $failure) {
+            $this->assertSame('forced failure', $failure->getMessage());
         }
 
         $this->assertSame(0, Customer::count());

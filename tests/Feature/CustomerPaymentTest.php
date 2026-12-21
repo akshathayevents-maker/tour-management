@@ -337,7 +337,7 @@ class CustomerPaymentTest extends TestCase
         $userA = $this->companyUser($companyA);
         $bookingB = $this->bookingWithPrice($companyB, 50000);
 
-        $this->actingAs($userA)->get(route('bookings.show', $bookingB))->assertNotFound();
+        $this->actingAs($userA)->followingRedirects()->get(route('bookings.show', $bookingB))->assertNotFound();
     }
 
     public function test_payment_cannot_be_voided_twice(): void

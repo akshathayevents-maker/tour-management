@@ -6,6 +6,7 @@ use App\Enums\BookingItemStatus;
 use App\Enums\InvoiceStatus;
 use App\Models\Booking;
 use App\Models\Invoice;
+use App\Support\CompanyCounter;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -58,14 +59,6 @@ class InvoiceService
 
     private function nextInvoiceNumber(int $companyId): string
     {
-        // Postgres rejects FOR UPDATE combined with an aggregate (count()),
-        // so lock the actual rows and count them in PHP instead.
-        $count = Invoice::withoutGlobalScopes()
-            ->where('company_id', $companyId)
-            ->lockForUpdate()
-            ->get()
-            ->count();
-
-        return 'INV-'.str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        return 'INV-'.str_pad((string) CompanyCounter::next($companyId, 'invoices'), 4, '0', STR_PAD_LEFT);
     }
 }

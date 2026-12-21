@@ -5,13 +5,8 @@
 @php
     $versions = $trip->quotation?->versions ?? collect();
     $latest = $versions->first();
-    $accepted = $trip->quotation?->acceptedVersion();
     $live = $trip->bookings->filter->isBillable();
     $over = ($budget ?? null) && $latest ? $latest->totalSellPrice() - (float) $budget : 0;
-    $closed = in_array($trip->status, [\App\Enums\TripStatus::Cancelled, \App\Enums\TripStatus::Completed], true);
-    $next = $journey['next']['label'];
-    $canQuote = ! $closed && ! $trip->quotation && $next !== 'Create quotation';
-    $canBook = ! $closed && $live->isEmpty() && $next !== 'Create booking';
     $counts = collect([
         $versions->count() ? $versions->count().' '.Str::plural('quotation version', $versions->count()) : null,
         $trip->bookings->count() ? $trip->bookings->count().' '.Str::plural('booking', $trip->bookings->count()) : null,
@@ -19,7 +14,7 @@
 @endphp
 
 <section class="dash-panel is-money" id="price" aria-labelledby="price-title">
-    <x-dash.panel-head id="price-title" icon="payments" title="Price and booking" :sub="$counts->join(', ') ?: null" />
+    <x-dash.panel-head id="price-title" icon="payments" title="Quotations and earlier bookings" :sub="$counts->join(', ') ?: null" />
 
     @if ($counts->isEmpty())
         <p class="dash-none">Not priced or booked yet.</p>
@@ -36,11 +31,11 @@
                         default => ['Paid in full', 'is-ok'],
                     };
                 @endphp
-                <a href="{{ route('bookings.show', $booking) }}" class="price-row">
+                <a href="{{ $booking->isBillable() ? route('trips.show', $trip) : route('trips.show', [$trip, 'booking' => $booking->getRouteKey()]) }}" class="price-row">
                     <span class="ix-tag hue-blue">Booking</span>
                     <x-status-badge :color="$booking->status->badgeColor()" :label="$booking->status->label()" />
                     <b class="bk-amount">{{ number_format($booking->totalCharged(), 2) }}</b>
-                    <span class="price-note">Booking #{{ $booking->id }}, {{ $booking->created_at->format('j M Y') }}</span>
+                    <span class="price-note">Booking #{{ $booking->number }}, {{ $booking->created_at->format('j M Y') }}</span>
                     <span class="price-due {{ $tone }}">{{ $label }}</span>
                 </a>
             @endforeach
@@ -63,24 +58,4 @@
         @endif
     @endif
 
-    @if ($canQuote || $canBook)
-        <div class="bk-foot cust-links">
-            @if ($canQuote)
-                <form method="POST" action="{{ route('trips.quotation.store', $trip) }}">
-                    @csrf
-                    <button type="submit" class="bk-btn is-small">Create quotation</button>
-                </form>
-            @endif
-            @if ($canBook)
-                <form method="POST" action="{{ $accepted ? route('quotation-versions.booking.store', $accepted) : route('bookings.store') }}">
-                    @csrf
-                    @unless ($accepted)
-                        <input type="hidden" name="customer_id" value="{{ $trip->customer_id }}">
-                        <input type="hidden" name="trip_id" value="{{ $trip->id }}">
-                    @endunless
-                    <button type="submit" class="bk-btn is-small">{{ $trip->bookings->isNotEmpty() ? 'Book again' : ($latest ? 'Book without waiting' : 'Book without a quotation') }}</button>
-                </form>
-            @endif
-        </div>
-    @endif
 </section>

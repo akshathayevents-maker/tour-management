@@ -97,12 +97,12 @@ class VoucherTest extends TestCase
         $this->share()->assertSessionHasErrors('share');
         $this->assertNull($this->booking->refresh()->voucher_token);
 
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('Mark a service as confirmed to create its voucher.');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertDontSee('id="vouchers"', false);
     }
 
     public function test_the_booking_page_lists_what_to_check_before_sending(): void
     {
-        $this->get(route('bookings.show', $this->booking))->assertOk()
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()
             ->assertSee(['1 service not confirmed yet, so left out', '12,500.00 still to be paid by the customer', 'View and print'])
             ->assertDontSee('without a confirmation number');
     }
@@ -110,7 +110,7 @@ class VoucherTest extends TestCase
     public function test_staff_can_print_all_or_one_service(): void
     {
         $this->get(route('vouchers.print', $this->booking))->assertOk()->assertSee(['Deluxe room', 'Back to booking']);
-        $this->get(route('vouchers.print', ['booking' => $this->booking, 'service' => $this->hotel->id]))->assertOk()->assertSee('Deluxe room');
+        $this->get(route('vouchers.print', ['booking' => $this->booking, 'service' => $this->hotel->getRouteKey()]))->assertOk()->assertSee('Deluxe room');
         $this->get(route('vouchers.print', ['booking' => $this->booking, 'service' => 999999]))->assertNotFound();
     }
 

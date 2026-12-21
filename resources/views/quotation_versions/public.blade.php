@@ -31,7 +31,7 @@
     <title>{{ $trip->destination }} quotation from {{ $company->name }}</title>
     <meta property="og:title" content="Your {{ $trip->destination }} quotation">
     <meta property="og:description" content="From {{ $company->name }}">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/print.js'])
 </head>
 <body class="qp">
     <main class="qp-page">
@@ -109,10 +109,8 @@
 
         <footer class="qp-foot">
             @if ($reply) <a href="{{ $reply }}" class="qp-btn {{ $open ? '' : 'is-main' }}">{{ $open ? 'Ask a question on WhatsApp' : 'Reply on WhatsApp' }}</a> @endif
-            <button type="button" class="qp-btn" onclick="window.print()">Print or save as PDF</button>
-            <p>
-                Questions? Contact {{ $company->name }}@if ($company->phone || $company->email): {{ collect([$company->phone, $company->email])->filter()->join(' or ') }}@endif.
-            </p>
+            <button type="button" class="qp-btn" data-print>Print or save as PDF</button>
+            <x-public-contact :company="$company" />
         </footer>
     </main>
 </body>

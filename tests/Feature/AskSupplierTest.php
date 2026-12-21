@@ -57,7 +57,7 @@ class AskSupplierTest extends TestCase
     {
         $message = WhatsApp::supplierMessage($this->item, $this->booking);
 
-        foreach (['Hello Beach Hotel', 'Sea view rooms', 'Goa', 'Sun 10 Jan 2027 to Wed 13 Jan 2027 (3 nights)', 'Guests: 4', "Booking #{$this->booking->id}", 'Ask Tours'] as $text) {
+        foreach (['Hello Beach Hotel', 'Sea view rooms', 'Goa', 'Sun 10 Jan 2027 to Wed 13 Jan 2027 (3 nights)', 'Guests: 4', "Booking #{$this->booking->number}", 'Ask Tours'] as $text) {
             $this->assertStringContainsString($text, $message);
         }
         foreach (['54321', '54,321', '43210', '43,210', 'Private Person', '9811122233'] as $secret) {
@@ -80,12 +80,12 @@ class AskSupplierTest extends TestCase
         $this->item->update(['start_at' => null, 'end_at' => null]);
 
         $this->assertStringNotContainsString('Date', WhatsApp::supplierMessage($this->item, $this->booking));
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('This service has no date yet');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertSee('This service has no date yet');
     }
 
     public function test_asking_opens_whatsapp_marks_requested_and_is_logged(): void
     {
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee(['Ask on WhatsApp', '9800022222']);
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertSee(['Ask on WhatsApp', '9800022222']);
 
         $url = $this->ask()->assertRedirect()->headers->get('Location');
 
@@ -119,7 +119,7 @@ class AskSupplierTest extends TestCase
     {
         $supplier = $this->item->supplier_id;
         $this->item->update(['supplier_id' => null]);
-        $this->get(route('bookings.show', $this->booking))->assertDontSee('Ask on WhatsApp');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertDontSee('Ask on WhatsApp');
         $this->ask()->assertStatus(422);
 
         $this->item->update(['supplier_id' => $supplier, 'status' => BookingItemStatus::Cancelled]);
@@ -127,7 +127,7 @@ class AskSupplierTest extends TestCase
 
         $this->item->update(['status' => BookingItemStatus::Pending]);
         $this->booking->update(['status' => BookingStatus::Completed]);
-        $this->get(route('bookings.show', $this->booking))->assertDontSee('Ask on WhatsApp');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertDontSee('Ask on WhatsApp');
         $this->ask()->assertStatus(422);
     }
 

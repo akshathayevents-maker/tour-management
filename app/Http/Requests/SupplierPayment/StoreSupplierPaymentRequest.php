@@ -26,4 +26,10 @@ class StoreSupplierPaymentRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
+
+    /** Back to the money box the form was in, opened, not the top of the page. */
+    protected function getRedirectUrl(): string
+    {
+        return parent::getRedirectUrl().'#supplier-money';
+    }
 }

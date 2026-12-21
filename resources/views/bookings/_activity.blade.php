@@ -1,8 +1,10 @@
 {{-- ============ Activity ============ --}}
 @if ($activities->isNotEmpty())
     <section class="dash-panel is-neutral" aria-labelledby="bk-activity-title">
-        <x-dash.panel-head id="bk-activity-title" icon="activity" title="Activity"
+        <x-dash.panel-head id="bk-activity-title" icon="activity" title="History"
             :sub="$activityTotal > $activities->count() ? 'Latest '.$activities->count().' of '.$activityTotal : null" />
+        <details class="bk-history">
+        <summary>Show what happened ({{ $activityTotal }})</summary>
         <div class="act-scroll bk-activity" tabindex="0" role="region" aria-labelledby="bk-activity-title">
             <ul class="act-list">
                 @foreach ($activities as $activity)
@@ -15,5 +17,6 @@
                 @endforeach
             </ul>
         </div>
+        </details>
     </section>
 @endif

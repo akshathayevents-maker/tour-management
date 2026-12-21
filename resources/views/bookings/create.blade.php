@@ -7,7 +7,7 @@
 @endphp
 
 @section('content')
-    <x-fm.form title="New booking" :action="route('bookings.store')" :back="route('bookings.index')" back-label="All bookings" submit="Create booking" saving="Creating booking…"
+    <x-fm.form title="New booking" :action="route('bookings.store')" :back="route('trips.index')" back-label="All trips" submit="Create booking" saving="Creating booking…"
         :summary="['trip_customer' => 'Customer', 'trip_title' => 'Trip', 'dates' => 'Dates', 'people' => 'Travellers']">
         <x-slot:intro>Confirm a trip you have planned, or enter customer and trip together. It is saved as confirmed, with no quotation needed.</x-slot:intro>
 
@@ -24,7 +24,7 @@
 
         <fieldset class="fm-set" data-fm-mode="existing" @if ($mode === 'new') hidden disabled @endif>
             <x-fm.panel tone="is-bookings" icon="bookings" title="Choose the trip" :sub="$forCustomer ? 'Showing trips for '.$forCustomer->name : 'The customer comes with it'">
-                <x-fm.picker name="trip_id" label="Find the trip" :url="route('trips.lookup', array_filter(['customer_id' => $forCustomer?->id]))" :initial="$trips" :selected="$selectedTrip"
+                <x-fm.picker name="trip_id" label="Find the trip" :url="route('trips.lookup', array_filter(['customer_id' => $forCustomer?->getRouteKey()]))" :initial="$trips" :selected="$selectedTrip"
                     placeholder="Destination, customer name or phone" noun="trip" list-title="Waiting for a booking" empty-text="No trip is waiting for a booking. Search to find booked ones, or choose “A new trip” above." />
                 <input type="hidden" name="customer_id" value="{{ $selectedTrip['customer_id'] ?? '' }}" data-fm-trip-customer>
             </x-fm.panel>

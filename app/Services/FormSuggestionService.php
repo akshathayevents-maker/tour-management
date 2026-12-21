@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\BookingStatus;
+use App\Enums\SupplierType;
 use App\Enums\TripStatus;
 use App\Models\Customer;
 use App\Models\Enquiry;
@@ -11,6 +12,7 @@ use App\Models\Supplier;
 use App\Models\Trip;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -21,6 +23,10 @@ use Illuminate\Support\Collection;
 class FormSuggestionService
 {
     private const PICKER_LIMIT = 8;
+
+    private const HOTEL_LIMIT = 12;
+
+    public function __construct(private SupplierAvailabilityService $availability) {}
 
     /** SQL for a phone column, digits only, so "+91 98450-12345" and "9845012345" compare equal. */
     public static function digitsOf(string $column): string
@@ -139,7 +145,88 @@ class FormSuggestionService
             'customer' => $trip->customer?->name,
             'dates' => $trip->start_date ? $dates : null,
             'people' => $people,
-            'booked' => $booking ? ['label' => "Booking #{$booking->id}", 'url' => route('bookings.show', $booking)] : null,
+            'booked' => $booking ? ['label' => "Booking #{$booking->number}", 'url' => route('bookings.show', $booking)] : null,
+        ];
+    }
+
+    /**
+     * Active hotels at a place, or by name when something is searched for.
+     * "Ooty" also finds hotels for "Ooty and Coonoor", and the other way round.
+     * With dates, each says what we know about it then; nothing is left out.
+     *
+     * @return array{items: Collection, total: int}
+     */
+    public function hotels(string $place, string $search = '', ?Carbon $from = null, ?Carbon $to = null): array
+    {
+        $hotels = Supplier::query()->where('type', SupplierType::Hotel)->where('is_active', true);
+
+        if ($search !== '') {
+            $hotels->where(fn (Builder $query) => $query->whereLike('name', "%{$search}%")->orWhereLike('operating_location', "%{$search}%"));
+        } else {
+            $wanted = mb_strtolower($place);
+            $hotels->whereIn('operating_location', (clone $hotels)->whereNotNull('operating_location')->distinct()->pluck('operating_location')
+                ->filter(function (string $location) use ($wanted) {
+                    $location = mb_strtolower(trim($location));
+
+                    return $location !== '' && $wanted !== '' && (str_contains($wanted, $location) || str_contains($location, $wanted));
+                }));
+        }
+
+        $total = $hotels->count();
+        $found = $hotels->orderBy('name')->limit(self::HOTEL_LIMIT)->get();
+
+        return [
+            'total' => $total,
+            'items' => $this->hotelItems($found, $from, $to)->sortBy(fn (array $item) => $item['free'] ? 0 : 1)->values(),
+        ];
+    }
+
+    /** Hotels ticked on the form: what was sent last wins over what is saved. */
+    public function chosenHotels(Request $request, ?Enquiry $enquiry = null): Collection
+    {
+        $hotels = $request->session()->hasOldInput()
+            ? Supplier::query()->where('type', SupplierType::Hotel)->orderBy('name')
+                ->whereKey(collect($request->old('hotel_ids'))->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->all())->get()
+            : ($enquiry?->hotels ?? collect());
+
+        return $hotels->map(fn (Supplier $hotel) => $this->hotelItem($hotel))->values();
+    }
+
+    /** Hotels the customer asked for, with what we know about them on the dates. */
+    public function askedHotels(Enquiry $enquiry, ?Carbon $from = null, ?Carbon $to = null): Collection
+    {
+        return $this->hotelItems($enquiry->hotels, $from, $to)->map(fn (array $item) => [...$item, 'asked' => true]);
+    }
+
+    /** The same details for hotels a form already shows, wherever they are. */
+    public function hotelsById(array $ids, ?Carbon $from = null, ?Carbon $to = null): Collection
+    {
+        return $this->hotelItems(Supplier::query()->where('type', SupplierType::Hotel)->whereKey($ids)->orderBy('name')->get(), $from, $to);
+    }
+
+    private function hotelItems(Collection $hotels, ?Carbon $from, ?Carbon $to): Collection
+    {
+        $known = $from ? $this->availability->onDates($hotels, $from, $to ?? $from) : collect();
+
+        return $hotels->map(fn (Supplier $hotel) => $this->hotelItem($hotel, $known->get($hotel->id)))->values()->toBase();
+    }
+
+    private function hotelItem(Supplier $hotel, ?array $known = null): array
+    {
+        $notice = $known['notice'] ?? null;
+        $bookings = $known['bookings'] ?? 0;
+
+        return [
+            'id' => $hotel->id,
+            'name' => $hotel->name,
+            'location' => $hotel->operating_location,
+            'category' => $hotel->hotel_category,
+            'free' => $notice === null,
+            'note' => match (true) {
+                $notice !== null => ($notice->reason ?: 'Not available').', '.$notice->datesLabel(),
+                $bookings > 0 => $bookings.' '.str('booking')->plural($bookings).' with you then',
+                default => null,
+            },
         ];
     }
 

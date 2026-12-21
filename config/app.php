@@ -55,6 +55,13 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Addresses of the load balancer or proxy in front of the app, separated by
+    | commas, or "*" when only that proxy can reach the server. Without it every
+    | visitor seems to share one address, and https is not recognised.
+    */
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

@@ -31,7 +31,7 @@ class EnquiryController extends Controller
             ->whereDate('start_date', '<=', now()->addDays(7)->toDateString());
 
         $enquiries = Enquiry::query()
-            ->with(['customer', 'owner', 'followUps' => fn ($q) => $q->pending()->orderBy('due_at')->limit(1)])
+            ->with(['customer', 'owner', 'hotels', 'followUps' => fn ($q) => $q->pending()->orderBy('due_at')->limit(1)])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');
                 $query->where(function ($query) use ($search) {
@@ -126,13 +126,14 @@ class EnquiryController extends Controller
 
         // Pre-select the customer when arriving from a customer's profile.
         $customer = $request->filled('customer_id')
-            ? Customer::findOrFail($request->integer('customer_id'))
+            ? Customer::findByKey($request->query('customer_id'))
             : null;
 
         return view('enquiries.create', [
             'customer' => $suggestions->chosenCustomer($request, $customer),
             'customers' => $suggestions->customers(),
             'destinations' => $suggestions->destinations(),
+            'hotels' => $suggestions->chosenHotels($request),
         ]);
     }
 
@@ -140,9 +141,10 @@ class EnquiryController extends Controller
     {
         $enquiry = DB::transaction(function () use ($request, $sales) {
             $enquiry = Enquiry::create([
-                ...$request->safe()->except(['new_customer_name', 'new_customer_phone', 'follow_up_on']),
+                ...$request->enquiryFields(except: ['new_customer_name', 'new_customer_phone', 'follow_up_on']),
                 'customer_id' => $request->resolveCustomerId(),
             ]);
+            $enquiry->hotels()->sync($request->hotelIds() ?? []);
             $sales->adoptEnquiry($enquiry);
             $request->scheduleFirstFollowUp($enquiry, 'Follow up on enquiry');
 
@@ -162,7 +164,7 @@ class EnquiryController extends Controller
         $this->authorize('view', $enquiry);
 
         $enquiry->load([
-            'customer', 'owner', 'lead', 'trip.travellers', 'trip.itinerary.days.items',
+            'customer', 'owner', 'lead', 'hotels', 'trip.travellers', 'trip.itinerary.days.items',
             'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments', 'trip.bookings.invoices',
         ]);
 
@@ -187,16 +189,26 @@ class EnquiryController extends Controller
         ]);
     }
 
-    public function edit(Enquiry $enquiry, FormSuggestionService $suggestions): View
+    public function edit(Request $request, Enquiry $enquiry, FormSuggestionService $suggestions): View
     {
         $this->authorize('update', $enquiry);
 
-        return view('enquiries.edit', ['enquiry' => $enquiry->load('customer'), 'destinations' => $suggestions->destinations()]);
+        return view('enquiries.edit', [
+            'enquiry' => $enquiry->load('customer'),
+            'destinations' => $suggestions->destinations(),
+            'hotels' => $suggestions->chosenHotels($request, $enquiry),
+        ]);
     }
 
     public function update(UpdateEnquiryRequest $request, Enquiry $enquiry, SalesStageService $sales): RedirectResponse
     {
-        $this->saveWithStatus($enquiry, $request->validated(), $sales);
+        DB::transaction(function () use ($request, $enquiry, $sales) {
+            $this->saveWithStatus($enquiry, $request->enquiryFields(), $sales);
+
+            if (($hotels = $request->hotelIds()) !== null) {
+                $enquiry->hotels()->sync($hotels);
+            }
+        });
 
         return redirect()
             ->route('enquiries.show', $enquiry)

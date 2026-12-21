@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function create(): \Illuminate\View\View
+    public function create(): View
     {
         return view('auth.login');
     }
@@ -25,8 +27,8 @@ class AuthenticatedSessionController extends Controller
         // Rate limit brute-force attempts per email+IP.
         $throttleKey = strtolower($credentials['email']).'|'.$request->ip();
 
-        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn($throttleKey);
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
 
             throw ValidationException::withMessages([
                 'email' => "Too many login attempts. Try again in {$seconds} seconds.",
@@ -34,14 +36,14 @@ class AuthenticatedSessionController extends Controller
         }
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-            \Illuminate\Support\Facades\RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($throttleKey, 60);
 
             throw ValidationException::withMessages([
                 'email' => 'These credentials do not match our records.',
             ]);
         }
 
-        \Illuminate\Support\Facades\RateLimiter::clear($throttleKey);
+        RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard'));
@@ -54,6 +56,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        // The Back button must not bring company pages back on a shared computer.
+        return redirect()->route('login')->withHeaders(['Clear-Site-Data' => '"cache"']);
     }
 }

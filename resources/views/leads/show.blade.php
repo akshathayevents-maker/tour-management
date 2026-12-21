@@ -29,7 +29,7 @@
                     <a href="tel:{{ preg_replace('/[^\d+]/', '', $lead->phone) }}">{{ $lead->phone }}</a>
                     @if ($lead->isConverted()) &middot; Customer <a href="{{ route('customers.show', $lead->customer) }}"><b>{{ $lead->customer->name }}</b></a> @endif
                 </p>
-                <p class="bk-hero-meta">Lead #{{ $lead->id }} &middot; Came from {{ $lead->source->label() }} &middot; Asked {{ $lead->created_at->format('j M Y') }}</p>
+                <p class="bk-hero-meta">Lead #{{ $lead->number }} &middot; Came from {{ $lead->source->label() }} &middot; Asked {{ $lead->created_at->format('j M Y') }}</p>
             </div>
         </div>
         <div class="bk-actions">
@@ -39,7 +39,7 @@
                     <button type="submit" class="bk-hero-btn is-main">Mark as contacted</button>
                 </form>
                 @if ($sameNumber->isEmpty())
-                    <form method="POST" action="{{ route('leads.convert', $lead) }}" onsubmit="return confirm('Convert this lead to a customer?');">
+                    <form method="POST" action="{{ route('leads.convert', $lead) }}" data-confirm="Convert this lead to a customer?">
                         @csrf
                         <button type="submit" class="bk-hero-btn">Convert to customer</button>
                     </form>
@@ -80,7 +80,7 @@
                     <button class="dash-known-btn is-main">Add to {{ $match->name }}</button>
                 </form>
             @endforeach
-            <form method="POST" action="{{ route('leads.convert', $lead) }}" onsubmit="return confirm('Create a second customer with the same phone number?');">
+            <form method="POST" action="{{ route('leads.convert', $lead) }}" data-confirm="Create a second customer with the same phone number?">
                 @csrf
                 <input type="hidden" name="new_customer" value="1">
                 <button class="dash-known-btn">Create a separate customer</button>
@@ -127,7 +127,7 @@
                                     <span class="bk-pay-main">
                                         <span class="desk-title">{{ Str::ucfirst($enquiry->destination) }}</span>
                                         <span class="desk-context">{{ collect(['Asked '.$enquiry->created_at->format('j M Y'), $enquiry->travelLabel() ? 'Travel '.$enquiry->travelLabel() : null, $enquiry->lost_reason])->filter()->join(' · ') }}</span>
-                                        @if ($live) <span class="desk-context"><span class="is-ok">Booked, #{{ $live->id }}</span></span>
+                                        @if ($live) <span class="desk-context"><span class="is-ok">Booked, #{{ $live->number }}</span></span>
                                         @elseif ($enquiry->trip) <span class="desk-context">Trip planned</span> @endif
                                     </span>
                                     @if ($live && $live->totalSellPrice() > 0) <b class="bk-amount">{{ number_format($live->totalSellPrice(), 0) }}</b> @endif

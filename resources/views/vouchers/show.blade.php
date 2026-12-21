@@ -16,7 +16,7 @@
     <title>{{ $trip->destination }} vouchers from {{ $company->name }}</title>
     <meta property="og:title" content="Your {{ $trip->destination }} vouchers">
     <meta property="og:description" content="From {{ $company->name }}">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/print.js'])
 </head>
 <body class="qp">
     <main class="qp-page vc-page">
@@ -42,8 +42,8 @@
 
         <footer class="qp-foot">
             @if ($help) <a href="{{ $help }}" class="qp-btn is-main">Get help on WhatsApp</a> @endif
-            @if ($vouchers->isNotEmpty()) <button type="button" class="qp-btn" onclick="window.print()">Print or save as PDF</button> @endif
-            <p>Questions? Contact {{ $company->name }}@if ($company->phone || $company->email): {{ collect([$company->phone, $company->email])->filter()->join(' or ') }}@endif.</p>
+            @if ($vouchers->isNotEmpty()) <button type="button" class="qp-btn" data-print>Print or save as PDF</button> @endif
+            <x-public-contact :company="$company" />
         </footer>
     </main>
 </body>

@@ -73,12 +73,12 @@
                             @endif
                             @unless ($isMe)
                                 @if ($user->is_active && ! $companyOff)
-                                    <form method="POST" action="{{ route('admin.users.send-link', $user) }}" onsubmit="return confirm(@js("Email {$user->name} a new link to choose a password? If they have a password already, it keeps working until they use the link."));">
+                                    <form method="POST" action="{{ route('admin.users.send-link', $user) }}" data-confirm="{{ "Email {$user->name} a new link to choose a password? If they have a password already, it keeps working until they use the link." }}">
                                         @csrf
                                         <button type="submit" class="bk-btn is-small">Send new link<span class="sr-only"> to {{ $user->name }}</span></button>
                                     </form>
                                 @endif
-                                <form method="POST" action="{{ route('admin.users.toggle-active', $user) }}" onsubmit="return confirm(@js($question));">
+                                <form method="POST" action="{{ route('admin.users.toggle-active', $user) }}" data-confirm="{{ $question }}">
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit" class="bk-btn is-small {{ $user->is_active ? 'is-danger' : '' }}">{{ $user->is_active ? 'Deactivate' : 'Activate' }}<span class="sr-only"> {{ $user->name }}</span></button>

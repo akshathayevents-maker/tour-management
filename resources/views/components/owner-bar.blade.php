@@ -5,7 +5,7 @@
     $staff = $ownership->staff();
     $owner = $record->owner;
     $isMine = $owner?->id === auth()->id();
-    $url = route('owners.update', ['type' => $type, 'id' => $record->id]);
+    $url = route('owners.update', ['type' => $type, 'key' => $record->getRouteKey()]);
 @endphp
 
 @if ($staff->count() > 1 || ($owner && ! $owner->is_active))

@@ -68,7 +68,7 @@ class IndexPagesTest extends TestCase
 
     public function test_every_index_page_renders_for_a_company_with_no_records(): void
     {
-        foreach (['leads', 'enquiries', 'customers', 'follow-ups', 'trips', 'bookings', 'itinerary-templates', 'suppliers'] as $page) {
+        foreach (['leads', 'enquiries', 'customers', 'follow-ups', 'trips', 'itinerary-templates', 'suppliers'] as $page) {
             $this->get(route("{$page}.index"))->assertOk();
             $this->get(route("{$page}.index", ['q' => 'zzz']))->assertOk()->assertSee('Nothing matches this view');
         }
@@ -155,13 +155,13 @@ class IndexPagesTest extends TestCase
         }
     }
 
-    public function test_trip_attention_lists_a_ready_trip_without_itinerary_however_far_away(): void
+    public function test_a_trip_without_a_day_plan_is_not_a_problem(): void
     {
+        // The day plan is optional: many trips are only a hotel.
         $this->make(Trip::class, ['destination' => 'Far Trip', 'status' => TripStatus::Ready, 'start_date' => now()->addDays(60)]);
 
         $this->get(route('trips.index'))->assertOk()
-            ->assertViewHas('attentionTotal', 1)->assertViewHas('attentionShown', 1)
-            ->assertDontSee('All journeys are on track');
+            ->assertViewHas('attentionTotal', 0)->assertSee('Nothing waiting on you');
     }
 
     public function test_trips_are_listed_with_the_next_departure_first(): void
@@ -186,11 +186,11 @@ class IndexPagesTest extends TestCase
         $this->make(BookingItem::class, ['booking_id' => $this->make(Booking::class, ['status' => BookingStatus::Completed])->id, 'sell_price' => 950]);
         $this->make(BookingItem::class, ['booking_id' => $this->make(Booking::class, ['status' => BookingStatus::Cancelled])->id, 'sell_price' => 9000]);
 
-        $response = $this->get(route('bookings.index'))->assertOk()->assertViewHas('attentionTotal', 11)->assertSee('See all 11');
+        $response = $this->get(route('trips.index'))->assertOk()->assertViewHas('attentionTotal', 11)->assertSee('See all 11');
 
         $this->assertSame(
             [1000.0, 950.0, 900.0, 800.0, 700.0, 600.0, 500.0, 400.0],
-            $response->viewData('attentionItems')->map(fn ($b) => (float) $b->amountRemaining())->all(),
+            $response->viewData('attentionItems')->map(fn ($row) => (float) $row['booking']->amountRemaining())->all(),
         );
     }
 
@@ -224,14 +224,14 @@ class IndexPagesTest extends TestCase
         $booking = $this->make(Booking::class, ['customer_id' => $enquiry->customer_id, 'trip_id' => $trip->id, 'status' => BookingStatus::Confirmed]);
         $this->make(BookingItem::class, ['booking_id' => $booking->id, 'sell_price' => 7321]);
 
-        $this->get(route('bookings.index'))->assertSee('<span class="ix-owe">7,321</span>', false);
+        $this->get(route('trips.index'))->assertSee('0 of 7,321');
         $this->get(route('enquiries.show', $enquiry))->assertSee('7,321.00 due');
 
         $booking->update(['status' => BookingStatus::Cancelled]);
 
-        $this->get(route('bookings.index'))->assertSee('Nothing due')->assertDontSee('<span class="ix-owe">', false);
+        $this->get(route('trips.index'))->assertDontSee('0 of 7,321');
         $this->get(route('enquiries.show', $enquiry))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
-        $this->get(route('bookings.show', $booking))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
+        $this->followingRedirects()->get(route('bookings.show', $booking))->assertSee('Nothing due')->assertDontSee('7,321.00 due');
         $this->get(route('dashboard'))->assertSee('Nothing due')->assertDontSee('7,321 due');
     }
 }

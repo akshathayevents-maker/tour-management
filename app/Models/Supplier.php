@@ -10,10 +10,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'type', 'operating_location', 'phone', 'whatsapp', 'email', 'payment_terms', 'notes', 'is_active'])]
+#[Fillable(['name', 'type', 'hotel_category', 'operating_location', 'phone', 'whatsapp', 'email', 'payment_terms', 'notes', 'is_active'])]
 class Supplier extends Model
 {
     use BelongsToCompany, HasFactory, SoftDeletes;
+
+    /** Offered as one-tap answers; anything else may be typed. */
+    public const HOTEL_CATEGORIES = ['3 star', '4 star', '5 star', 'Resort', 'Villa', 'Homestay'];
 
     protected function casts(): array
     {

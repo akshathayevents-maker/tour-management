@@ -122,7 +122,7 @@ class SearchService
             return $query->where($match);
         }
 
-        $key = $query->getModel()->getQualifiedKeyName();
+        $key = $query->qualifyColumn('number');
 
         return $query
             ->where(fn (Builder $query) => $query->where($key, $number)->when(! $numberOnly, fn (Builder $query) => $query->orWhere($match)))
@@ -167,14 +167,14 @@ class SearchService
 
     private function bookingRow(Booking $booking): array
     {
-        return $this->row($booking, "Booking #{$booking->id}".($booking->trip ? ", {$booking->trip->destination}" : ''),
+        return $this->row($booking, "Booking #{$booking->number}".($booking->trip ? ", {$booking->trip->destination}" : ''),
             [$booking->customer?->name, $this->dates($booking->trip?->start_date, $booking->trip?->end_date)], $booking->status->label(), $booking->status->badgeColor());
     }
 
     private function tripRow(Trip $trip): array
     {
         return $this->row($trip, $trip->destination,
-            [$trip->customer?->name, $this->dates($trip->start_date, $trip->end_date) ?? 'No dates yet', "Trip #{$trip->id}"], $trip->status->label(), $trip->status->badgeColor());
+            [$trip->customer?->name, $this->dates($trip->start_date, $trip->end_date) ?? 'No dates yet', "Trip #{$trip->number}"], $trip->status->label(), $trip->status->badgeColor());
     }
 
     private function enquiryRow(Enquiry $enquiry): array

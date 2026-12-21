@@ -7,7 +7,8 @@ use App\Models\User;
 
 /**
  * Companies are platform-level entities: only the Super Admin manages them.
- * Company staff never reach these routes at all, but the policy is the
+ * A company's admin may change its settings and nothing else. Company staff
+ * never reach the other routes at all, but the policy is the
  * hard backstop if a route/middleware mistake ever let them try.
  */
 class CompanyPolicy
@@ -30,6 +31,12 @@ class CompanyPolicy
     public function update(User $user, Company $company): bool
     {
         return $user->isSuperAdmin();
+    }
+
+    /** Contact details and standard terms only: see UpdateCompanySettingsRequest. */
+    public function updateSettings(User $user, Company $company): bool
+    {
+        return $user->isCompanyAdmin() && $user->company_id === $company->id;
     }
 
     public function delete(User $user, Company $company): bool

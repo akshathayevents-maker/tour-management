@@ -41,7 +41,7 @@ class TripCopyController extends Controller
         ], $request->boolean('copy_plan'), $request->boolean('copy_prices')));
 
         activity()->performedOn($copy)->causedBy($request->user())
-            ->log("Trip to \"{$copy->destination}\" created as a copy of trip #{$trip->id}.");
+            ->log("Trip to \"{$copy->destination}\" created as a copy of trip #{$trip->number}.");
 
         return redirect()
             ->route('trips.show', $copy)

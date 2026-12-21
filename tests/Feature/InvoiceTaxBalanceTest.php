@@ -60,9 +60,9 @@ class InvoiceTaxBalanceTest extends TestCase
     {
         $this->assertSame($amount, $this->booking->fresh()->amountRemaining());
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('money'))->assertOk()->viewData('customerTotal'));
-        $this->assertSame(max(0.0, $amount), (float) $this->get(route('bookings.index'))->assertOk()->viewData('outstandingBalanceTotal'));
+        $this->assertSame(max(0.0, $amount), (float) $this->get(route('trips.index'))->assertOk()->viewData('outstandingBalanceTotal'));
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.index'))->assertOk()->viewData('stats')['outstandingTotal']);
-        $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.show', $this->booking->customer_id))->assertOk()->viewData('outstandingBalance'));
+        $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.show', $this->booking->customer))->assertOk()->viewData('outstandingBalance'));
     }
 
     public function test_invoiced_tax_is_owed_until_it_is_paid(): void
@@ -74,7 +74,7 @@ class InvoiceTaxBalanceTest extends TestCase
 
         $this->pay(10000)->assertSessionHasNoErrors();
         $this->assertOwes(500.0);
-        $this->get(route('trips.show', $this->booking->trip_id))->assertSee('500.00 due')->assertDontSee('Paid in full');
+        $this->get(route('trips.show', $this->booking->trip))->assertSee('500.00 due')->assertDontSee('Paid in full');
 
         $this->pay(500.01)->assertSessionHasErrors('amount');
         $this->pay(500)->assertSessionHasNoErrors();
@@ -120,13 +120,13 @@ class InvoiceTaxBalanceTest extends TestCase
 
     public function test_booking_page_takes_the_tax_rate_and_keeps_it_for_the_next_invoice(): void
     {
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('Tax % (optional)')->assertDontSee('Total with tax');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertSee('Tax % (leave empty for no tax)')->assertDontSee('Total with tax');
 
         $this->post(route('invoices.cancel', $this->invoice(5)));
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee('value="5.00"', false)->assertDontSee('Total with tax');
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertSee('value="5.00"', false)->assertDontSee('Total with tax');
 
         $this->invoice(5);
-        $this->get(route('bookings.show', $this->booking))->assertOk()->assertSee(['Total with tax', '10,000.00 + 500.00 tax']);
+        $this->followingRedirects()->get(route('bookings.show', $this->booking))->assertOk()->assertSee(['Total with tax', '10,000.00 + 500.00 tax']);
         $this->get(route('bookings.print', $this->booking))->assertOk()->assertSee(['Tax (5.00%)', '10,500.00']);
     }
 }

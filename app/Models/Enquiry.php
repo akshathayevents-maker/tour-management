@@ -3,24 +3,30 @@
 namespace App\Models;
 
 use App\Enums\EnquiryStatus;
+use App\Enums\TransportNeed;
 use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasCompanyNumber;
 use App\Models\Concerns\HasOwner;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'customer_id', 'lead_id', 'destination', 'start_date', 'end_date',
     'adults', 'children', 'budget', 'hotel_category', 'transport_required',
     'meal_plan', 'notes', 'status', 'lost_reason', 'travel_month',
+    'is_group', 'rooms', 'transport_needs',
 ])]
 class Enquiry extends Model
 {
-    use BelongsToCompany, HasFactory, HasOwner, SoftDeletes;
+    use BelongsToCompany, HasCompanyNumber, HasFactory, HasOwner, SoftDeletes;
 
     protected function casts(): array
     {
@@ -31,6 +37,8 @@ class Enquiry extends Model
             'end_date' => 'date',
             'budget' => 'decimal:2',
             'transport_required' => 'boolean',
+            'is_group' => 'boolean',
+            'transport_needs' => AsEnumCollection::of(TransportNeed::class),
         ];
     }
 
@@ -44,6 +52,51 @@ class Enquiry extends Model
         };
     }
 
+    /** "Group: 25 adults, 2 children", or null when nobody knows yet. */
+    public function peopleLabel(): ?string
+    {
+        $people = collect([
+            $this->adults ? $this->adults.' '.Str::plural('adult', $this->adults) : null,
+            $this->children ? $this->children.' '.Str::plural('child', $this->children) : null,
+        ])->filter()->join(', ');
+
+        return match (true) {
+            ! $this->is_group => $people ?: null,
+            $people === '' => 'Group, number not known',
+            default => "Group: {$people}",
+        };
+    }
+
+    /** "Lake Hotel, My Village (4 star)", or whichever of the two is known. */
+    public function hotelLabel(): ?string
+    {
+        $names = $this->hotels->pluck('name')->join(', ');
+
+        return $names && $this->hotel_category ? "{$names} ({$this->hotel_category})" : ($names ?: $this->hotel_category);
+    }
+
+    public function transportLabel(): ?string
+    {
+        $rides = collect($this->transport_needs)->map(fn (TransportNeed $need) => $need->label())->join(', ');
+
+        return match ($this->transport_required) {
+            null => null,
+            false => 'Not needed',
+            true => $rides ?: 'Needed',
+        };
+    }
+
+    /** What they asked for, label => answer, null when nobody asked yet. Needs `hotels` loaded. */
+    public function wishes(): array
+    {
+        return [
+            'Hotel' => $this->hotelLabel(),
+            'Rooms' => $this->rooms,
+            'Meals' => $this->meal_plan,
+            'Transport' => $this->transportLabel(),
+        ];
+    }
+
     public function ownerSource(): ?Model
     {
         return $this->lead;
@@ -52,6 +105,12 @@ class Enquiry extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** Suppliers of type hotel the customer is interested in. */
+    public function hotels(): BelongsToMany
+    {
+        return $this->belongsToMany(Supplier::class, 'enquiry_hotel')->orderBy('name');
     }
 
     public function lead(): BelongsTo

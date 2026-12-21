@@ -1,6 +1,6 @@
 {{--
     One side of the Money page. Expects $id, $title, $icon, $tone, $rows (paginated: id, name, uses and the column named by $amount),
-    $uses (what is counted), $route, $sort, $key (prefix of the query parameters) and $none. Optional $foot.
+    $uses (what is counted), $route and $model (the record a row opens), $sort, $key (prefix of the query parameters) and $none. Optional $foot.
 --}}
 <section class="dash-panel {{ $tone }}" id="{{ $id }}" aria-labelledby="{{ $id }}-title">
     <x-dash.panel-head :id="$id.'-title'" :icon="$icon" :title="$title"
@@ -15,7 +15,7 @@
     </x-dash.panel-head>
     <div class="cust-scroll money-list">
         @forelse ($rows as $row)
-            <a href="{{ route($route, $row->id) }}" class="cust-row">
+            <a href="{{ route($route, $model::keyFor($row->id)) }}" class="cust-row">
                 <x-avatar :name="$row->name" size="sm" />
                 <span class="bk-pay-main">
                     <span class="desk-title">{{ $row->name }}</span>

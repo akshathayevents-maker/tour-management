@@ -20,7 +20,7 @@
             <x-avatar :name="$supplier->name" size="lg" />
             <div class="bk-hero-title">
                 <div class="bk-badges">
-                    <span class="dep-countdown">{{ $supplier->type?->label() ?? 'Supplier' }}</span>
+                    <span class="dep-countdown">{{ $supplier->type?->label() ?? 'Supplier' }}{{ $supplier->hotel_category ? ' · '.$supplier->hotel_category : '' }}</span>
                     @unless ($supplier->is_active) <x-status-badge color="slate" label="Inactive" /> @endunless
                     @if ($today['notice']) <span class="dep-countdown is-near">Not available today</span> @endif
                 </div>

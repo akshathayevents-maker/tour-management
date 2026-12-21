@@ -12,7 +12,7 @@
             <div class="fm-grid">
                 <x-fm.field name="name" label="Name" required :value="$customer?->name" :autofocus="! $customer" autocomplete="off" autocapitalize="words" maxlength="255" enterkeyhint="next" placeholder="Full name" />
                 <x-fm.field name="phone" label="Phone" type="tel" inputmode="tel" required :value="$customer?->phone" autocomplete="off" maxlength="30"
-                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'customer', 'except' => $customer?->id]) }}" />
+                    data-fm-duplicates="{{ route('duplicates.lookup', ['kind' => 'customer', 'except' => $customer?->getRouteKey()]) }}" />
                 <x-fm.field name="whatsapp" label="WhatsApp" :value="$customer?->whatsapp" type="tel" inputmode="tel" autocomplete="off" maxlength="30">
                     <label class="fm-same"><input type="checkbox" data-fm-same="phone" data-target="whatsapp"> Same as phone</label>
                 </x-fm.field>

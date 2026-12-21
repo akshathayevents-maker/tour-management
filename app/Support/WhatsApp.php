@@ -73,7 +73,7 @@ class WhatsApp
             'Guests' => $trip->travellers_count ?: ($trip->travellers->count() ?: null),
             'Guest name' => $guest,
             'Your confirmation number' => $confirmed ? $item->confirmation_number : null,
-            'Our reference' => "Booking #{$booking->id}",
+            'Our reference' => "Booking #{$booking->number}",
         ]);
 
         return implode("\n\n", [

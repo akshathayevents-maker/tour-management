@@ -10,7 +10,7 @@
 
     <x-fm.form :title="$enquiry ? 'Edit enquiry' : 'New enquiry'" :action="$enquiry ? route('enquiries.update', $enquiry) : route('enquiries.store')" :method="$enquiry ? 'PUT' : null"
         :back="$enquiry ? route('enquiries.show', $enquiry) : route('enquiries.index')" :back-label="$enquiry ? 'Back to enquiry' : 'All enquiries'" :submit="$enquiry ? 'Save changes' : 'Create enquiry'"
-        :summary="[...($enquiry ? ['status' => 'Status'] : ['customer_id' => 'Customer']), 'destination' => 'Destination', 'dates' => 'Dates', 'people' => 'Travellers', 'budget' => 'Budget', 'hotel_category' => 'Hotel', 'meal_plan' => 'Meals', 'follow_up_on' => 'Reminder']">
+        :summary="[...($enquiry ? ['status' => 'Status'] : ['customer_id' => 'Customer']), 'destination' => 'Destination', 'dates' => 'Dates', 'people' => 'Travellers', 'rooms' => 'Rooms', 'budget' => 'Budget', 'hotel_ids' => 'Hotels', 'meal_plan' => 'Meals', 'follow_up_on' => 'Reminder']">
         <x-slot:intro>{{ $enquiry ? "Changing what {$enquiry->customer->name} asked for." : 'Customer and destination are enough to save. New customers can be added right here.' }}</x-slot:intro>
 
         <x-fm.cols>
@@ -52,33 +52,47 @@
             </div>
         </x-fm.panel>
 
-        <x-fm.panel tone="is-money" icon="payments" title="Group and budget" optional>
+        <x-fm.panel tone="is-money" icon="payments" title="Group, rooms and budget" optional>
             <div class="fm-grid is-three">
                 <div class="is-wide">
-                    <p class="fm-sub">Usual groups</p>
-                    <div class="fm-chips" role="group" aria-label="Usual groups">
+                    <p class="fm-sub">Who is travelling</p>
+                    {{-- Hidden rather than a checkbox: the buttons below are the control. --}}
+                    <input type="hidden" name="is_group" value="{{ old('is_group', (int) ($enquiry?->is_group ?? false)) ? 1 : 0 }}" data-off="0">
+                    <div class="fm-chips" role="group" aria-label="Who is travelling">
                         @foreach (['Solo' => [1, 0], 'Couple' => [2, 0], 'Family of 3' => [2, 1], 'Family of 4' => [2, 2]] as $label => [$adults, $children])
-                            <button type="button" class="fm-chip" data-fm-set='@json(['adults' => $adults, 'children' => $children])' aria-pressed="false">{{ $label }}</button>
+                            <button type="button" class="fm-chip" data-fm-set='@json(['is_group' => 0, 'adults' => $adults, 'children' => $children])' aria-pressed="false">{{ $label }}</button>
+                        @endforeach
+                        <button type="button" class="fm-chip" data-fm-set='@json(['is_group' => 1])' aria-pressed="false">Group</button>
+                    </div>
+                </div>
+                <div class="is-wide" data-fm-when="is_group" data-show="1" @unless (old('is_group', $enquiry?->is_group)) hidden @endunless>
+                    <p class="fm-sub">How big is the group? Pick one or type the exact number below.</p>
+                    <div class="fm-chips" role="group" aria-label="Group size">
+                        @foreach ([10, 15, 20, 25, 30, 40, 50] as $size)
+                            <button type="button" class="fm-chip" data-fm-set='@json(['adults' => $size])' aria-pressed="false">{{ $size }}</button>
                         @endforeach
                     </div>
                 </div>
-                <x-fm.stepper name="adults" label="Adults" :max="50" :value="$enquiry?->adults" />
-                <x-fm.stepper name="children" label="Children" :max="50" :value="$enquiry?->children" />
-                <x-fm.budget people="adults,children" :value="$enquiry?->budget" />
+                <x-fm.stepper name="adults" label="Adults" :max="200" :value="$enquiry?->adults" />
+                <x-fm.stepper name="children" label="Children" :max="200" :value="$enquiry?->children" />
+                <x-fm.stepper name="rooms" label="Rooms" :min="1" :max="200" :value="$enquiry?->rooms" />
+                <div class="is-wide"><x-fm.budget people="adults,children" :value="$enquiry?->budget" /></div>
             </div>
         </x-fm.panel>
 
         <x-slot:side>
         <x-fm.panel tone="is-invoices" icon="services" title="Stay, food and transport" optional>
             <div class="fm-grid">
-                <x-fm.field name="hotel_category" label="Hotel" :value="$enquiry?->hotel_category" wide autocomplete="off" maxlength="100" placeholder="Pick one below or describe it">
-                    <x-fm.chips for="hotel_category" label="Hotel categories" :options="$pick('3 star', '4 star', '5 star', 'Resort', 'Villa', 'Homestay')" />
-                </x-fm.field>
+                <x-fm.hotels :chosen="$hotels" />
                 <x-fm.field name="meal_plan" label="Meals" :value="$enquiry?->meal_plan" wide autocomplete="off" maxlength="100" placeholder="Pick one below or describe it">
                     <x-fm.chips for="meal_plan" label="Meal plans" :options="$pick('Room only', 'Breakfast', 'Breakfast and dinner', 'All meals')" />
                 </x-fm.field>
                 <x-fm.choices name="transport_required" label="Transport" :options="['1' => 'Needed', '0' => 'Not needed', '' => 'Not known']"
                     :value="$enquiry?->transport_required === null ? null : (int) $enquiry->transport_required" />
+                <fieldset class="is-wide" data-fm-when="transport_required" data-show="1" @unless ((string) old('transport_required', $enquiry?->transport_required ? '1' : '') === '1') hidden @endunless>
+                    <legend class="bk-label">What do they need?</legend>
+                    <x-fm.rides :value="$enquiry?->transport_needs" />
+                </fieldset>
             </div>
         </x-fm.panel>
 

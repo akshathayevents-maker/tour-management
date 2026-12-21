@@ -12,36 +12,8 @@
     $toGo = $stage === 'upcoming' ? (int) today()->diffInDays($start->copy()->startOfDay(), false) : null;
     $whatsApp = \App\Support\WhatsApp::link($customer->whatsapp ?: $customer->phone, "Hello {$customer->name}, about your trip to {$trip->destination}:");
 
-    $planned = $days->filter(fn ($day) => $day->items->isNotEmpty())->count();
-    $toPlan = max($length ?? 0, $days->count());
-    $named = $trip->travellers->count();
-    $version = $trip->quotation?->acceptedVersion() ?? $trip->quotation?->latestVersion();
     $live = $trip->bookings->filter->isBillable();
     $cancelledOnly = $live->isEmpty() && $trip->bookings->isNotEmpty();
-    $services = $live->flatMap->items->where('status', '!=', \App\Enums\BookingItemStatus::Cancelled);
-    $sure = $services->where('status', \App\Enums\BookingItemStatus::Confirmed)->count();
-    $due = $live->sum(fn ($booking) => max(0, $booking->amountRemaining()));
-    $priced = $live->sum(fn ($booking) => $booking->totalCharged()) > 0;
-
-    // label, value, and whether it is settled (null: not judged)
-    $checks = [
-        ['Day plan', $planned === 0 ? 'Not started' : ($planned < $toPlan ? "{$planned} of {$toPlan} days planned" : "{$planned} ".Str::plural('day', $planned).' planned'), $planned > 0 && $planned >= $toPlan],
-        ['Traveller names', $named === 0 ? 'None added' : ($trip->travellers_count > $named ? "{$named} of {$trip->travellers_count} added" : "{$named} added"), $named > 0 && $named >= ($trip->travellers_count ?? 0)],
-        ['Quotation', match (true) {
-            $version !== null => "V{$version->version_number} ".mb_strtolower($version->isExpired() ? 'Expired' : $version->status->label()),
-            $live->isNotEmpty() => 'Not needed',
-            default => 'Not made',
-        }, match (true) {
-            $version?->status === \App\Enums\QuotationVersionStatus::Accepted => true,
-            $live->isNotEmpty(), $version?->status === \App\Enums\QuotationVersionStatus::Sent && ! $version->isExpired() => null,
-            default => false,
-        }],
-        ['Booking', $live->isNotEmpty() ? $live->first()->status->label() : ($cancelledOnly ? 'Cancelled' : 'Not booked'), $live->isNotEmpty()],
-    ];
-    if ($live->isNotEmpty()) {
-        $checks[] = ['Suppliers', $services->isEmpty() ? 'None added' : ($sure < $services->count() ? "{$sure} of {$services->count()} confirmed" : 'All confirmed'), $services->isNotEmpty() && $sure === $services->count()];
-        $checks[] = ['Customer balance', $due > 0 ? number_format($due, 2).' due' : ($priced ? 'Paid in full' : 'Not priced'), $due > 0 ? false : ($priced ? true : null)];
-    }
 @endphp
 
 <div class="dash bk">
@@ -78,7 +50,7 @@
                     ])->filter()->join(' · ') }}
                 </p>
                 <p class="bk-hero-meta">
-                    Trip #{{ $trip->id }} &middot; Planned {{ $trip->created_at->format('j M Y') }}
+                    Trip #{{ $trip->number }} &middot; Planned {{ $trip->created_at->format('j M Y') }}
                     @if ($trip->enquiry) &middot; <a href="{{ route('enquiries.show', $trip->enquiry) }}">From their enquiry</a> @endif
                 </p>
             </div>
@@ -95,16 +67,41 @@
 
     <x-owner-bar :record="$trip" type="trip" />
 
-    <x-dash.journey :journey="$journey" />
-
-    <section class="bk-ready" aria-label="What is ready">
-        @foreach ($checks as [$label, $value, $ok])
-            <div class="dep-check {{ $ok === null ? '' : ($ok ? 'is-ok' : 'is-open') }}">
-                <span class="dep-label">{{ $label }}</span>
-                <span class="dep-value">{{ $ok ? '✓ ' : '' }}{{ $value }}</span>
+    {{-- Not booked yet: one button starts it, and everything else happens on this same page. --}}
+    @php
+        $closed = in_array($trip->status, [\App\Enums\TripStatus::Cancelled, \App\Enums\TripStatus::Completed], true);
+        $accepted = $trip->quotation?->acceptedVersion();
+    @endphp
+    @unless ($closed)
+        <section class="next start-trip" aria-labelledby="start-title">
+            <p class="next-label">{{ $cancelledOnly ? 'The booking was cancelled' : 'Not booked yet' }}</p>
+            <h3 id="start-title" class="next-title">{{ $cancelledOnly ? 'Book again if they still want to go' : 'Start booking when they say yes' }}</h3>
+            <p class="next-why">You add the hotel, cab, prices and payments right here on this page. Nothing is sent to anyone.</p>
+            <div class="next-acts">
+                @if ($accepted)
+                    <form method="POST" action="{{ route('quotation-versions.booking.store', $accepted) }}">
+                        @csrf
+                        <button type="submit" class="bk-btn is-main is-big">Start booking with quotation V{{ $accepted->version_number }}</button>
+                    </form>
+                @elseif ($trip->enquiry)
+                    <a href="{{ route('enquiries.book', $trip->enquiry) }}" class="bk-btn is-main is-big">Start booking</a>
+                @else
+                    <form method="POST" action="{{ route('bookings.store') }}">
+                        @csrf
+                        <input type="hidden" name="customer_id" value="{{ $trip->customer_id }}">
+                        <input type="hidden" name="trip_id" value="{{ $trip->id }}">
+                        <button type="submit" class="bk-btn is-main is-big">Start booking</button>
+                    </form>
+                @endif
+                @unless ($trip->quotation)
+                    <form method="POST" action="{{ route('trips.quotation.store', $trip) }}">
+                        @csrf
+                        <button type="submit" class="bk-btn">Or send them a price first</button>
+                    </form>
+                @endunless
             </div>
-        @endforeach
-    </section>
+        </section>
+    @endunless
 
     <div class="bk-grid">
         <div class="bk-col">
@@ -112,7 +109,10 @@
             @include('travellers._panel')
         </div>
         <div class="bk-col">
-            @include('trips._price', ['budget' => $trip->enquiry?->budget])
+            @if ($trip->enquiry) <x-enquiry-wishes :enquiry="$trip->enquiry" /> @endif
+            @if ($trip->quotation || $trip->bookings->isNotEmpty())
+                @include('trips._price', ['budget' => $trip->enquiry?->budget])
+            @endif
             @include('follow_ups._panel', ['subjectType' => 'trip', 'subjectId' => $trip->id, 'hideSubject' => true])
             <x-dash.activity-log :activities="$activities" :total="$activityTotal" />
         </div>

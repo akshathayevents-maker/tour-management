@@ -93,10 +93,10 @@ class SearchTest extends TestCase
         $this->trip($this->customer(['phone' => '9000000000']));
         $booking = $this->booking($trip);
 
-        foreach (["booking {$booking->id}", "Booking #{$booking->id}"] as $typed) {
+        foreach (["booking {$booking->number}", "Booking #{$booking->number}"] as $typed) {
             $this->get(route('search', ['q' => $typed]))->assertRedirect(route('bookings.show', $booking));
         }
-        $this->get(route('search', ['q' => "trip {$trip->id}"]))->assertRedirect(route('trips.show', $trip));
+        $this->get(route('search', ['q' => "trip {$trip->number}"]))->assertRedirect(route('trips.show', $trip));
         $this->assertSame('booking', $this->find((string) $booking->id)->keys()->first());
         $this->assertSame('booking', $this->find("#{$booking->id}")->keys()->first());
     }
@@ -147,7 +147,7 @@ class SearchTest extends TestCase
         Supplier::factory()->create([...$this->own, 'name' => 'Meera Cabs']);
 
         $this->actingAs($this->staff(Company::factory()->create()->id));
-        foreach (['meera', '9845012345', 'munnar', "booking {$booking->id}"] as $typed) {
+        foreach (['meera', '9845012345', 'munnar', "booking {$booking->number}"] as $typed) {
             $this->assertCount(0, $this->find($typed), $typed);
         }
 

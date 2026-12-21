@@ -16,11 +16,7 @@
     $live = $trip?->bookings->first(fn ($booking) => $booking->isBillable());
     $price = $live?->totalSellPrice() ?: $latest?->totalSellPrice();
     $overBudget = $enquiry->budget && $price ? $price - (float) $enquiry->budget : null;
-    $facts = [
-        'Hotel' => $enquiry->hotel_category,
-        'Meals' => $enquiry->meal_plan,
-        'Transport' => $enquiry->transport_required === null ? null : ($enquiry->transport_required ? 'Needed' : 'Not needed'),
-    ];
+    $facts = $enquiry->wishes();
     $missing = collect([
         'travel dates' => $start, 'number of travellers' => $people, 'budget' => $enquiry->budget,
         'hotel' => $facts['Hotel'], 'meals' => $facts['Meals'], 'transport' => $facts['Transport'],
@@ -56,7 +52,7 @@
                     <p>{{ $enquiry->travel_month ? $enquiry->travel_month->format('F Y').', dates not fixed' : 'Travel dates not known yet' }}</p>
                 @endunless
                 <p class="bk-hero-meta">
-                    Enquiry #{{ $enquiry->id }} &middot; Asked {{ $enquiry->created_at->format('j M Y') }}
+                    Enquiry #{{ $enquiry->number }} &middot; Asked {{ $enquiry->created_at->format('j M Y') }}
                     @if ($enquiry->lead) &middot; <a href="{{ route('leads.show', $enquiry->lead) }}">Came from a lead</a> @endif
                 </p>
             </div>
@@ -95,7 +91,7 @@
         <div class="hue-navy">
             <dt>Travellers</dt>
             <dd class="{{ $people ? '' : 'is-text' }}">{{ $people ?: 'Not known' }}</dd>
-            <dd class="cust-sub">{{ $people ? collect([$enquiry->adults ? $enquiry->adults.' '.Str::plural('adult', $enquiry->adults) : null, $enquiry->children ? $enquiry->children.' '.Str::plural('child', $enquiry->children) : null])->filter()->join(', ') : 'Ask how many people' }}</dd>
+            <dd class="cust-sub">{{ $enquiry->peopleLabel() ?? 'Ask how many people' }}</dd>
         </div>
         <div class="hue-green">
             <dt>Their budget</dt>
@@ -105,7 +101,7 @@
         <div class="{{ $overBudget > 0 ? 'hue-red' : 'hue-purple' }}">
             <dt>{{ $live ? 'Booked for' : 'Your price' }}</dt>
             <dd class="{{ $price ? '' : 'is-text' }}">{{ $price ? number_format($price, 0) : 'Not priced' }}</dd>
-            <dd class="cust-sub">{{ match (true) { ! $price => 'No quotation yet', $overBudget === null => $live ? 'Booking #'.$live->id : "Quotation V{$latest->version_number}", $overBudget > 0 => number_format($overBudget, 0).' over budget', default => 'Within budget' } }}</dd>
+            <dd class="cust-sub">{{ match (true) { ! $price => 'No quotation yet', $overBudget === null => $live ? 'Booking #'.$live->number : "Quotation V{$latest->version_number}", $overBudget > 0 => number_format($overBudget, 0).' over budget', default => 'Within budget' } }}</dd>
         </div>
     </dl>
 

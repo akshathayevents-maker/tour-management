@@ -136,13 +136,13 @@ class EditFormsTest extends TestCase
         $lead = Lead::factory()->create([...$this->own, 'phone' => '9845012345']);
         $supplier = Supplier::factory()->create([...$this->own, 'name' => 'Blue Cabs', 'phone' => '9000000001']);
 
-        $lookup(['kind' => 'customer', 'phone' => '9845012345', 'except' => $this->customer->id])->assertJsonCount(1, 'items')->assertJsonPath('items.0.kind', 'Lead');
-        $lookup(['kind' => 'lead', 'phone' => '9845012345', 'except' => $lead->id])->assertJsonCount(1, 'items')->assertJsonPath('items.0.kind', 'Customer');
-        $lookup(['kind' => 'supplier', 'name' => 'Blue Cabs', 'phone' => '9000000001', 'except' => $supplier->id])->assertJsonCount(0, 'items');
+        $lookup(['kind' => 'customer', 'phone' => '9845012345', 'except' => $this->customer->getRouteKey()])->assertJsonCount(1, 'items')->assertJsonPath('items.0.kind', 'Lead');
+        $lookup(['kind' => 'lead', 'phone' => '9845012345', 'except' => $lead->getRouteKey()])->assertJsonCount(1, 'items')->assertJsonPath('items.0.kind', 'Customer');
+        $lookup(['kind' => 'supplier', 'name' => 'Blue Cabs', 'phone' => '9000000001', 'except' => $supplier->getRouteKey()])->assertJsonCount(0, 'items');
 
         // A converted lead and its own customer share a number on purpose.
         $lead->forceFill(['customer_id' => $this->customer->id])->save();
-        $lookup(['kind' => 'lead', 'phone' => '9845012345', 'except' => $lead->id])->assertJsonCount(0, 'items');
+        $lookup(['kind' => 'lead', 'phone' => '9845012345', 'except' => $lead->getRouteKey()])->assertJsonCount(0, 'items');
     }
 
     public function test_trip_page_says_the_booking_is_not_changed(): void
@@ -151,6 +151,6 @@ class EditFormsTest extends TestCase
         $this->get(route('trips.edit', $trip))->assertOk()->assertDontSee('This changes the trip only');
 
         $booking = Booking::factory()->create([...$this->own, 'customer_id' => $this->customer->id, 'trip_id' => $trip->id, 'status' => BookingStatus::Confirmed]);
-        $this->get(route('trips.edit', $trip))->assertOk()->assertSee(['This changes the trip only', "Booking #{$booking->id}"]);
+        $this->get(route('trips.edit', $trip))->assertOk()->assertSee(['This changes the trip only', "Booking #{$booking->number}"]);
     }
 }
