@@ -32,6 +32,6 @@
 
     @if ($due['unplanned'] > 0)
         <p class="money-due-foot">{{ $due['unplanned'] }} {{ Str::plural('booking', $due['unplanned']) }} with money owed {{ $due['unplanned'] === 1 ? 'has' : 'have' }} no due dates, so {{ $due['unplanned'] === 1 ? 'it is' : 'they are' }} not counted here.
-            <a href="{{ route('bookings.index', ['status' => 'confirmed', 'balance' => 'outstanding']) }}" class="dash-link">See bookings with a balance</a></p>
+            <a href="{{ route('trips.index', ['show' => 'owes']) }}" class="dash-link">See trips that still owe you</a></p>
     @endif
 </section>

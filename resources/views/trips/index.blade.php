@@ -6,7 +6,7 @@
 @inject('ownership', 'App\Services\OwnershipService')
 @php
     $staff = $ownership->staff();
-    $keys = ['q', 'status', 'readiness', 'owner'];
+    $keys = ['q', 'status', 'show', 'owner'];
     $link = fn (array $query) => route('trips.index', array_filter([...request()->only($keys), ...$query]));
     $filtered = request()->anyFilled($keys);
 @endphp
@@ -14,13 +14,16 @@
 <div class="dash bk">
     <x-ix.head title="Trips">
         @if ($totalTrips === 0)
-            Every journey you are planning, from first dates to the day they leave.
+            Every trip, from the first dates to the day they come back: hotels, cabs, prices and payments.
         @else
             <strong>{{ number_format($activeTrips) }}</strong> in progress.
-            @if ($departingSoonCount > 0)
-                <strong>{{ number_format($departingSoonCount) }}</strong> {{ $departingSoonCount === 1 ? 'leaves' : 'leave' }} in the next 7 days.
+            @if ($counts['departing_soon'] > 0)
+                <strong>{{ number_format($counts['departing_soon']) }}</strong> {{ $counts['departing_soon'] === 1 ? 'leaves' : 'leave' }} in the next 7 days.
             @else
                 Nobody leaves in the next 7 days.
+            @endif
+            @if ($outstandingBalanceCount > 0)
+                <strong>{{ number_format($outstandingBalanceTotal, 0) }}</strong> still to collect from {{ number_format($outstandingBalanceCount) }} {{ Str::plural('trip', $outstandingBalanceCount) }}.
             @endif
         @endif
         <x-slot:actions>
@@ -42,37 +45,38 @@
 
     <section class="dash-panel is-action {{ $attentionTotal === 0 ? 'is-clear' : '' }}" aria-labelledby="trip-attention">
         <x-dash.panel-head id="trip-attention" :icon="$attentionTotal === 0 ? 'clear' : 'action'"
-            :title="$attentionTotal === 0 ? 'All journeys are on track' : 'Needs your attention ('.$attentionTotal.')'"
-            :sub="$attentionTotal === 0 ? 'No missing itineraries or overdue follow-ups.' : 'Ready trips without an itinerary, then overdue follow-ups'">
+            :title="$attentionTotal === 0 ? 'Nothing waiting on you' : 'Needs your attention ('.$attentionTotal.')'"
+            :sub="$attentionTotal === 0 ? 'No money owed and no overdue follow-ups.' : 'Customers who still owe you, largest first, then overdue follow-ups'">
             @if ($attentionTotal > $attentionShown)
                 <span class="desk-hint">Showing {{ $attentionShown }} of {{ number_format($attentionTotal) }}</span>
             @endif
         </x-dash.panel-head>
         @if ($attentionItems->isNotEmpty())
-            <ul class="desk-list">
+            <ul class="desk-list ix-attention">
                 @foreach ($attentionItems as $row)
-                    @php $trip = $row['trip']; $missing = $row['type'] === 'missing_itinerary'; @endphp
-                    <li class="desk-row is-plain relative {{ $missing ? 'is-soon' : 'is-late' }}">
-                        <span><span class="ix-tag {{ $missing ? 'hue-amber' : 'hue-red' }}">{{ $missing ? 'Itinerary' : 'Follow-up' }}</span></span>
+                    @php $trip = $row['trip']; $owes = $row['type'] === 'owes'; $start = $trip->start_date; @endphp
+                    <li class="desk-row is-plain relative {{ $owes && ! ($start && $start->lte(today())) ? 'is-soon' : 'is-late' }}">
+                        <span><span class="ix-tag {{ $owes ? 'hue-amber' : 'hue-red' }}">{{ $owes ? 'Collect' : 'Follow-up' }}</span></span>
                         <span class="desk-main">
                             <a href="{{ route('trips.show', $trip) }}" class="desk-title ix-link">{{ $trip->customer->name }}, {{ $trip->destination }}</a>
-                            <span class="desk-context">{{ $missing ? 'No itinerary yet' : ($row['followUp']->reason ?: 'Overdue follow-up, no reason noted') }}</span>
+                            <span class="desk-context">{{ $owes ? number_format($row['booking']->totalPaid(), 0).' of '.number_format($row['booking']->totalCharged(), 0).' paid' : ($row['followUp']->reason ?: 'Overdue follow-up, no reason noted') }}</span>
                         </span>
                         <span class="desk-when desk-relative">
-                            @if (! $missing)
+                            @if (! $owes)
                                 {{ $row['followUp']->due_at->diffForHumans(null, true) }} late
-                            @elseif (! $trip->start_date)
+                            @elseif (! $start)
                                 Dates not set
                             @else
-                                {{ $trip->start_date->lt(today()) ? 'Left' : 'Leaves' }} {{ $trip->start_date->isToday() ? 'today' : $trip->start_date->format('j M Y') }}
+                                {{ $start->lt(today()) ? 'Left' : 'Leaves' }} {{ $start->isToday() ? 'today' : $start->format('j M Y') }}
                             @endif
                         </span>
+                        @if ($owes) <span class="desk-amount">{{ number_format($row['booking']->amountRemaining(), 0) }}</span> @endif
                         <span class="desk-go" aria-hidden="true">&rsaquo;</span>
                     </li>
                 @endforeach
             </ul>
-            @if ($missingItineraryCount > 8)
-                <div class="desk-more"><a href="{{ route('trips.index', ['readiness' => 'missing_itinerary']) }}">See all {{ number_format($missingItineraryCount) }} trips without an itinerary</a></div>
+            @if ($owingCount > 8)
+                <div class="desk-more"><a href="{{ route('trips.index', ['show' => 'owes']) }}">See all {{ number_format($owingCount) }} trips that still owe you</a></div>
             @endif
         @endif
     </section>
@@ -84,13 +88,15 @@
         </x-dash.panel-head>
 
         @if ($totalTrips > 0)
-            <x-ix.tools :action="route('trips.index')" placeholder="Customer, phone or destination" :keep="['status']" :filters="['readiness', 'owner']">
+            <x-ix.tools :action="route('trips.index')" placeholder="Customer, phone, destination or number" :keep="['status']" :filters="['show', 'owner']">
                 <label class="bk-label">Show
-                    <select name="readiness" class="bk-input" data-auto-submit>
+                    <select name="show" class="bk-input" data-auto-submit>
                         <option value="">Every trip</option>
-                        <option value="customer_answered" @selected(request('readiness') === 'customer_answered')>Customer answered ({{ $answeredCount }})</option>
-                        <option value="departing_soon" @selected(request('readiness') === 'departing_soon')>Leaving in 7 days ({{ $departingSoonCount }})</option>
-                        <option value="missing_itinerary" @selected(request('readiness') === 'missing_itinerary')>No itinerary ({{ $missingItineraryCount }})</option>
+                        <option value="owes" @selected(request('show') === 'owes')>Customer still owes ({{ $counts['owes'] }})</option>
+                        <option value="to_confirm" @selected(request('show') === 'to_confirm')>Waiting on suppliers ({{ $counts['to_confirm'] }})</option>
+                        <option value="not_booked" @selected(request('show') === 'not_booked')>Not booked yet ({{ $counts['not_booked'] }})</option>
+                        <option value="departing_soon" @selected(request('show') === 'departing_soon')>Leaving in 7 days ({{ $counts['departing_soon'] }})</option>
+                        <option value="customer_answered" @selected(request('show') === 'customer_answered')>Answered a quotation ({{ $counts['customer_answered'] }})</option>
                     </select>
                 </label>
                 <x-ix.owner-filter :staff="$staff" />
@@ -99,7 +105,7 @@
 
         @if ($trips->isEmpty())
             <x-ix.empty :filtered="$filtered" :clear="route('trips.index')" title="No trips yet">
-                <p>Create a trip to set dates, build the itinerary and send a quotation.</p>
+                <p>Start a trip from an enquiry, or create one here. Hotels, cabs, prices and payments are all added on the trip page.</p>
                 @can('create', \App\Models\Trip::class)
                     <a href="{{ route('trips.create') }}" class="bk-btn is-main">Create your first trip</a>
                 @endcan
@@ -123,10 +129,12 @@
                             $days === 1 => 'Tomorrow',
                             default => "In {$days} days",
                         };
-                        $version = $trip->quotation?->latestVersion();
-                        $accepted = $trip->quotation?->acceptedVersion();
-                        $booking = $trip->activeBooking();
-                        $booked = $booking && $booking->status !== \App\Enums\BookingStatus::Cancelled;
+                        $booking = $trip->bookings->first(fn ($b) => $b->isBillable());
+                        $services = $booking?->items->reject(fn ($i) => $i->status === \App\Enums\BookingItemStatus::Cancelled) ?? collect();
+                        $sure = $services->where('status', \App\Enums\BookingItemStatus::Confirmed)->count();
+                        $charged = $booking?->totalCharged() ?? 0;
+                        $owes = $booking?->amountRemaining() ?? 0;
+                        $quoted = $trip->quotation?->latestVersion();
                     @endphp
                     <article class="dep-card {{ $closed || $ended ? 'is-past' : '' }}">
                         <div class="dep-top">
@@ -141,17 +149,22 @@
                             <span class="dep-countdown {{ ! $closed && ! $ended && $days !== null ? ($days < 0 ? 'is-live' : ($days <= 7 ? 'is-near' : '')) : '' }}">{{ $countdown }}</span>
                         </div>
                         <div class="dep-checks">
-                            <span class="dep-check {{ $trip->itinerary ? 'is-ok' : ($closed ? '' : 'is-open') }}">
-                                <span class="dep-label">Itinerary</span>
-                                <span class="dep-value">{{ $trip->itinerary ? 'Ready' : ($closed ? 'None' : 'Not started') }}</span>
+                            <span class="dep-check {{ $booking ? 'is-ok' : ($closed ? '' : 'is-open') }}">
+                                <span class="dep-label">Booked</span>
+                                <span class="dep-value">{{ $booking ? 'Yes, #'.$booking->number : ($quoted ? 'Quotation '.mb_strtolower($quoted->status->label()) : 'Not yet') }}</span>
                             </span>
-                            <span class="dep-check {{ $accepted ? 'is-ok' : '' }}">
-                                <span class="dep-label">Quotation</span>
-                                <span class="dep-value">{{ $accepted ? 'Accepted' : ($version?->status->label() ?? 'None yet') }}</span>
+                            <span class="dep-check {{ $services->isEmpty() ? '' : ($sure === $services->count() ? 'is-ok' : ($closed ? '' : 'is-open')) }}">
+                                <span class="dep-label">Suppliers</span>
+                                <span class="dep-value">{{ $services->isEmpty() ? 'None yet' : ($sure === $services->count() ? 'All confirmed' : "{$sure} of {$services->count()} confirmed") }}</span>
                             </span>
-                            <span class="dep-check {{ $booked ? 'is-ok' : ($closed ? '' : 'is-open') }}">
-                                <span class="dep-label">Booking</span>
-                                <span class="dep-value">{{ $booking ? $booking->status->label() : 'Not booked' }}</span>
+                            <span class="dep-check {{ $charged <= 0 ? '' : ($owes > 0 ? 'is-open' : 'is-ok') }}">
+                                <span class="dep-label">Customer paid</span>
+                                <span class="dep-value">
+                                    @if ($charged <= 0) No price yet
+                                    @elseif ($owes > 0) {{ number_format($booking->totalPaid(), 0) }} of {{ number_format($charged, 0) }}
+                                    @else In full
+                                    @endif
+                                </span>
                             </span>
                             <span class="dep-check">
                                 <span class="dep-label">Length</span>

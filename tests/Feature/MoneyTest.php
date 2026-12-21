@@ -545,7 +545,7 @@ class MoneyTest extends TestCase
         $this->get(route('dashboard'))->assertOk()
             ->assertViewHas('actionDesk', fn ($desk) => $desk['categories']['collect']['amount'] === 1500.0
                 && $desk['categories']['collect']['count'] === 1);
-        $this->get(route('bookings.index'))->assertOk()->assertViewHas('outstandingBalanceTotal', 1500.0);
+        $this->get(route('trips.index'))->assertOk()->assertViewHas('outstandingBalanceTotal', 1500.0);
         $this->get(route('customers.index'))->assertOk()
             ->assertViewHas('stats', fn ($stats) => $stats['outstandingTotal'] === 1500.0 && $stats['withBalance'] === 1);
         $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee('1,500.00 due');
@@ -568,11 +568,11 @@ class MoneyTest extends TestCase
 
         $money = $this->get(route('money'))->assertOk();
         $desk = $this->get(route('dashboard'))->assertOk()->viewData('actionDesk')['categories'];
-        $bookings = $this->get(route('bookings.index', ['balance' => 'outstanding']))->assertOk();
+        $bookings = $this->get(route('trips.index', ['show' => 'owes']))->assertOk();
 
         $this->assertSame([1400.0, 850.0], [$money->viewData('customerTotal'), $money->viewData('supplierTotal')]);
         $this->assertSame([2, 1400.0, 2, 850.0], [$desk['collect']['count'], $desk['collect']['amount'], $desk['pay']['count'], $desk['pay']['amount']]);
-        $this->assertSame([2, 1400.0], [$bookings->viewData('bookings')->total(), $bookings->viewData('outstandingBalanceTotal')]);
+        $this->assertSame([2, 1400.0], [$bookings->viewData('trips')->total(), $bookings->viewData('outstandingBalanceTotal')]);
         // A finished trip cannot be given a payment plan, so nobody is nagged to add one.
         $this->assertSame(1, $money->viewData('due')['unplanned']);
     }

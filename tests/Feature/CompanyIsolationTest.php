@@ -226,8 +226,8 @@ class CompanyIsolationTest extends TestCase
             $this->followingRedirects()->get(route('bookings.show', $booking))->assertOk()->assertSee("Booking #{$number}");
         }
 
-        $this->get(route('bookings.index', ['q' => '#2']))->assertOk()
-            ->assertViewHas('bookings', fn ($found) => $found->pluck('id')->all() === [$booking->id]);
+        $this->get(route('trips.index', ['q' => '#2']))->assertOk()
+            ->assertViewHas('trips', fn ($found) => $found->pluck('id')->contains($booking->trip_id));
 
         // A deleted record keeps its number, so papers never point at a different trip.
         $trip->delete();

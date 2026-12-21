@@ -16,8 +16,7 @@
         ];
 
         $groups['Travel Operations'] = [
-            ['route' => 'trips.index', 'match' => ['trips.*', 'itineraries.*', 'quotation-versions.*'], 'label' => 'Trips', 'icon' => 'map'],
-            ['route' => 'bookings.index', 'match' => ['bookings.*', 'invoices.*'], 'label' => 'Bookings', 'icon' => 'check'],
+            ['route' => 'trips.index', 'match' => ['trips.*', 'itineraries.*', 'quotation-versions.*', 'bookings.*', 'invoices.*'], 'label' => 'Trips', 'icon' => 'map'],
             ['route' => 'itinerary-templates.index', 'match' => ['itinerary-templates.*'], 'label' => 'Itinerary templates', 'icon' => 'map'],
             ['route' => 'suppliers.index', 'match' => ['suppliers.*'], 'label' => 'Suppliers', 'icon' => 'truck'],
         ];

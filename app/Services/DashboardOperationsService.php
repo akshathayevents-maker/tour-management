@@ -62,7 +62,7 @@ class DashboardOperationsService
                 'clear' => 'No customer answers waiting',
                 'count' => (clone $answers)->count(),
                 'amount' => null,
-                'more' => ['answer', route('trips.index', ['readiness' => 'customer_answered', ...$mine])],
+                'more' => ['answer', route('trips.index', ['show' => 'customer_answered', ...$mine])],
                 'rows' => $answers->with(['lineItems', 'quotation.trip.customer'])
                     ->orderByRaw('coalesce(customer_accepted_at, change_requested_at)')
                     ->limit(self::ROWS_PER_CATEGORY)->get()->map(fn (QuotationVersion $v) => [
@@ -80,7 +80,7 @@ class DashboardOperationsService
                 'clear' => 'Nothing to collect',
                 'count' => (clone $balances)->count(),
                 'amount' => (float) (clone $balances)->toBase()->sum(Booking::balanceDueExpression()),
-                'more' => ['booking', route('bookings.index', ['balance' => 'outstanding', ...$mine])],
+                'more' => ['trip', route('trips.index', ['show' => 'owes', ...$mine])],
                 'rows' => $this->orderByPaymentDue($balances)->with(['customer', 'trip', 'items', 'payments', 'invoices', 'instalments'])
                     ->limit(self::ROWS_PER_CATEGORY)->get()->map($this->balanceRow(...)),
             ],
@@ -104,7 +104,7 @@ class DashboardOperationsService
                 'clear' => 'All services confirmed',
                 'count' => (clone $unconfirmed)->count(),
                 'amount' => null,
-                'more' => ['service', route('bookings.index', ['status' => 'confirmed', ...$mine])],
+                'more' => ['service', route('trips.index', ['show' => 'to_confirm', ...$mine])],
                 'rows' => $this->orderByService($unconfirmed)->with(['supplier', 'booking.trip'])
                     ->limit(self::ROWS_PER_CATEGORY)->get()->map(fn (BookingItem $i) => [
                         'title' => "Confirm {$i->description}",

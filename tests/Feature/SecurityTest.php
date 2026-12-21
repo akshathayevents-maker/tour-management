@@ -36,7 +36,7 @@ class SecurityTest extends TestCase
     public static function listPages(): array
     {
         return collect([
-            'leads.index', 'enquiries.index', 'customers.index', 'follow-ups.index', 'trips.index', 'bookings.index',
+            'leads.index', 'enquiries.index', 'customers.index', 'follow-ups.index', 'trips.index',
             'itinerary-templates.index', 'suppliers.index', 'money', 'supplier-calendar', 'admin.users.index',
             'leads.create', 'suppliers.create', 'enquiries.create', 'trips.create', 'search', 'dashboard',
         ])->mapWithKeys(fn (string $name) => [$name => [$name]])->all();

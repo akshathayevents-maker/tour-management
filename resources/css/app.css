@@ -2296,3 +2296,11 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
         .money-suppliers, .money-record { padding-inline: 1rem; }
     }
 }
+
+@layer components {
+    /* Trips attention list: money rows carry an amount column. */
+    @media (min-width: 1024px) {
+        .ix-attention .desk-row.is-plain { grid-template-columns: 6.5rem minmax(0, 1fr) auto 6.5rem 1rem; }
+        .ix-attention .desk-row.is-plain .desk-go { grid-column: 5; }
+    }
+}

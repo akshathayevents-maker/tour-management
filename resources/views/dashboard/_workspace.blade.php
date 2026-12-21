@@ -35,7 +35,7 @@
 
         <section class="dash-panel is-bookings" aria-labelledby="bookings-title">
             <x-dash.panel-head id="bookings-title" icon="bookings" title="Recent bookings" sub="Value and what is still owed">
-                <a href="{{ route('bookings.index') }}" class="dash-link">View all</a>
+                <a href="{{ route('trips.index') }}" class="dash-link">View all</a>
             </x-dash.panel-head>
             <div>
                 @forelse ($recentBookings as $booking)

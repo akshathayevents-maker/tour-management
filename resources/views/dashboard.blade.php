@@ -131,7 +131,7 @@
                     </div>
                 </a>
 
-                <a href="{{ route('bookings.index') }}" class="dash-metric group">
+                <a href="{{ route('money') }}" class="dash-metric group">
                     <div class="dash-metric-top">
                         <span class="dash-metric-label">Payments today</span>
                         <span class="dash-metric-link">View &rarr;</span>

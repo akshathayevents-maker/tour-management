@@ -60,7 +60,7 @@ class InvoiceTaxBalanceTest extends TestCase
     {
         $this->assertSame($amount, $this->booking->fresh()->amountRemaining());
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('money'))->assertOk()->viewData('customerTotal'));
-        $this->assertSame(max(0.0, $amount), (float) $this->get(route('bookings.index'))->assertOk()->viewData('outstandingBalanceTotal'));
+        $this->assertSame(max(0.0, $amount), (float) $this->get(route('trips.index'))->assertOk()->viewData('outstandingBalanceTotal'));
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.index'))->assertOk()->viewData('stats')['outstandingTotal']);
         $this->assertSame(max(0.0, $amount), (float) $this->get(route('customers.show', $this->booking->customer))->assertOk()->viewData('outstandingBalance'));
     }

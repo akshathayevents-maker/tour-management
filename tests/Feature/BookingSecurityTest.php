@@ -110,7 +110,7 @@ class BookingSecurityTest extends TestCase
         Booking::factory()->create(['company_id' => $companyA->id, 'trip_id' => $tripA->id, 'customer_id' => $tripA->customer_id]);
         Booking::factory()->create(['company_id' => $companyB->id, 'trip_id' => $tripB->id, 'customer_id' => $tripB->customer_id]);
 
-        $this->actingAs($userA)->get(route('bookings.index'))
+        $this->actingAs($userA)->get(route('trips.index'))
             ->assertSee('Own Trip')
             ->assertDontSee('Other Trip');
     }

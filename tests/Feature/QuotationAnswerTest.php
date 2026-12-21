@@ -235,7 +235,7 @@ class QuotationAnswerTest extends TestCase
         $this->assertSame(2, $desk()['count']);
         $this->get(route('dashboard'))->assertSee(['Meera accepted, create the booking', 'Meera wants a change', 'accepted online']);
         $this->get(route('activity.index'))->assertOk()->assertSee('accepted online');
-        $listed = $this->get(route('trips.index', ['readiness' => 'customer_answered']))->assertOk()->viewData('trips');
+        $listed = $this->get(route('trips.index', ['show' => 'customer_answered']))->assertOk()->viewData('trips');
         $this->assertEqualsCanonicalizing([$accepted->quotation->trip_id, $change->quotation->trip_id], $listed->modelKeys());
         $this->assertNotContains($byStaff->quotation->trip_id, $listed->modelKeys());
 

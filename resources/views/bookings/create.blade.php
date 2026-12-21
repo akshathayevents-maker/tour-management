@@ -7,7 +7,7 @@
 @endphp
 
 @section('content')
-    <x-fm.form title="New booking" :action="route('bookings.store')" :back="route('bookings.index')" back-label="All bookings" submit="Create booking" saving="Creating booking…"
+    <x-fm.form title="New booking" :action="route('bookings.store')" :back="route('trips.index')" back-label="All trips" submit="Create booking" saving="Creating booking…"
         :summary="['trip_customer' => 'Customer', 'trip_title' => 'Trip', 'dates' => 'Dates', 'people' => 'Travellers']">
         <x-slot:intro>Confirm a trip you have planned, or enter customer and trip together. It is saved as confirmed, with no quotation needed.</x-slot:intro>
 

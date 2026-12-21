@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\BookingItemStatus;
+use App\Enums\BookingStatus;
 use App\Enums\TripStatus;
 use App\Http\Requests\Trip\StoreTripRequest;
 use App\Http\Requests\Trip\UpdateTripRequest;
@@ -32,21 +34,34 @@ class TripController extends Controller
         $today = now()->toDateString();
 
         // Shared by each count and by the filter that count links to.
-        $readiness = [
-            'missing_itinerary' => fn ($query) => $query->where('status', TripStatus::Ready)->doesntHave('itinerary'),
+        $show = [
+            'owes' => fn ($query) => $query->whereHas('bookings', fn ($bookings) => $bookings->billable()->withBalanceDue()),
+            'to_confirm' => fn ($query) => $query->whereHas('bookings', fn ($bookings) => $bookings
+                ->where('status', BookingStatus::Confirmed)
+                ->whereHas('items', fn ($items) => $items->whereIn('status', [BookingItemStatus::Pending, BookingItemStatus::Requested]))),
+            'not_booked' => fn ($query) => $query
+                ->whereIn('status', [TripStatus::Planning, TripStatus::Ready])
+                ->whereDoesntHave('bookings', fn ($bookings) => $bookings->billable()),
             'customer_answered' => fn ($query) => $query->whereHas('quotation.versions', fn ($versions) => $versions->waitingForTeam()),
             'departing_soon' => fn ($query) => $query
                 ->whereIn('status', [TripStatus::Planning, TripStatus::Ready])
                 ->whereDate('start_date', '>=', $today)
                 ->whereDate('start_date', '<=', now()->addDays(7)->toDateString()),
         ];
+        // "show" may arrive as a list (other pages use it that way): only one word counts here.
+        $chosen = is_string($request->query('show')) ? $request->query('show') : '';
 
         $trips = Trip::query()
-            ->with(['customer', 'owner', 'itinerary', 'quotation.versions', 'bookings'])
+            // Bookings with their services and money: the cards sum loaded
+            // collections, so each row would otherwise run its own queries.
+            ->with(['customer', 'owner', 'quotation.versions', 'bookings.items', 'bookings.payments', 'bookings.invoices'])
             ->when($request->filled('q'), function ($query) use ($request) {
-                $search = $request->string('q');
-                $query->where(function ($query) use ($search) {
+                $search = trim($request->string('q'));
+                $number = preg_match('/^#?\s*(\d{1,9})$/', $search, $found) ? (int) $found[1] : -1;
+                $query->where(function ($query) use ($search, $number) {
                     $query->whereLike('destination', "%{$search}%")
+                        ->orWhere('number', $number)
+                        ->orWhereHas('bookings', fn ($q) => $q->where('number', $number))
                         ->orWhereHas('customer', fn ($q) => $q
                             ->whereLike('name', "%{$search}%")
                             ->orWhereLike('phone', "%{$search}%"));
@@ -54,7 +69,7 @@ class TripController extends Controller
             })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
             ->ownedBy($request->string('owner')->value())
-            ->tap($readiness[$request->string('readiness')->value()] ?? fn () => null)
+            ->tap($show[$chosen] ?? fn () => null)
             // Next to leave first, then trips without dates, then finished
             // and cancelled ones with the most recent on top.
             ->orderByRaw("case when status in ('completed', 'cancelled') or coalesce(end_date, start_date) < ? then 2 when start_date is null then 1 else 0 end", [$today])
@@ -68,15 +83,12 @@ class TripController extends Controller
             ->selectRaw('status, count(*) as aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status');
-        $totalTrips = $statusCounts->sum();
+        $counts = collect($show)->map(fn ($filter) => Trip::query()->tap($filter)->count());
 
-        $activeTrips = Trip::query()->whereIn('status', [TripStatus::Planning, TripStatus::Ready])->count();
-
-        $departingSoonCount = Trip::query()->tap($readiness['departing_soon'])->count();
-
-        // "Ready to travel" but no itinerary built yet — a real operational
-        // gap (not fabricated), since Itinerary is a genuine hasOne on Trip.
-        $missingItineraryCount = Trip::query()->tap($readiness['missing_itinerary'])->count();
+        // Only positive balances: an overpaid booking must not hide what
+        // other bookings still owe.
+        $owing = Booking::query()->billable()->withBalanceDue();
+        $outstandingBalanceTotal = (float) (clone $owing)->toBase()->sum(Booking::balanceDueExpression());
 
         // Cancelled trips need no more calls, and deleted ones cannot be opened.
         $overdueFollowUps = fn () => FollowUp::query()
@@ -84,37 +96,33 @@ class TripController extends Controller
             ->whereHasMorph('followupable', [Trip::class], fn ($q) => $q->where('status', '!=', TripStatus::Cancelled));
         $overdueFollowUpCount = $overdueFollowUps()->count();
 
-        // Needs attention: the same two conditions the counts above measure,
-        // so the panel can never claim "on track" while the total says
-        // otherwise. Missing itineraries first, nearest departure on top.
-        $attentionItems = Trip::query()
-            ->tap($readiness['missing_itinerary'])
-            ->with('customer')
-            ->orderByRaw('case when start_date is null then 2 when start_date < ? then 1 else 0 end', [$today])
-            ->orderBy('start_date')
+        // Needs attention: money still owed (largest first), then overdue
+        // follow-ups. Both counted in full, so a capped list never looks complete.
+        $owingCount = (clone $owing)->count();
+        $attentionItems = (clone $owing)
+            ->with(['customer', 'trip', 'items', 'payments', 'invoices'])
+            ->orderByDesc(Booking::balanceDueExpression())
             ->limit(8)
             ->get()
-            ->map(fn (Trip $t) => ['type' => 'missing_itinerary', 'trip' => $t])
+            ->map(fn (Booking $booking) => ['type' => 'owes', 'booking' => $booking, 'trip' => $booking->trip])
             ->concat($overdueFollowUps()->with('followupable.customer')->orderBy('due_at')->limit(8)->get()
                 ->map(fn (FollowUp $f) => ['type' => 'overdue_follow_up', 'followUp' => $f, 'trip' => $f->followupable]))
             ->take(8)
             ->values();
-        $attentionTotal = $missingItineraryCount + $overdueFollowUpCount;
-        $attentionShown = $attentionItems->count();
 
         return view('trips.index', [
             'trips' => $trips,
             'statuses' => TripStatus::cases(),
             'statusCounts' => $statusCounts,
-            'totalTrips' => $totalTrips,
-            'activeTrips' => $activeTrips,
-            'departingSoonCount' => $departingSoonCount,
-            'missingItineraryCount' => $missingItineraryCount,
-            'answeredCount' => Trip::query()->tap($readiness['customer_answered'])->count(),
-            'overdueFollowUpCount' => $overdueFollowUpCount,
+            'totalTrips' => $statusCounts->sum(),
+            'activeTrips' => Trip::query()->whereIn('status', [TripStatus::Planning, TripStatus::Ready])->count(),
+            'counts' => $counts,
+            'outstandingBalanceTotal' => $outstandingBalanceTotal,
+            'outstandingBalanceCount' => $owingCount,
             'attentionItems' => $attentionItems,
-            'attentionTotal' => $attentionTotal,
-            'attentionShown' => $attentionShown,
+            'attentionTotal' => $owingCount + $overdueFollowUpCount,
+            'attentionShown' => $attentionItems->count(),
+            'owingCount' => $owingCount,
         ]);
     }
 
