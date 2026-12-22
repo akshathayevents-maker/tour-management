@@ -6,6 +6,8 @@ use App\Enums\BookingItemStatus;
 use App\Enums\QuotationLineCategory;
 use App\Models\Booking;
 use App\Models\BookingItem;
+use App\Models\Company;
+use App\Models\Supplier;
 
 /**
  * Builds wa.me links, which open a ready-typed chat in the staff member's
@@ -116,6 +118,27 @@ class WhatsApp
             $confirmed ? 'Please reply to confirm.' : 'Please reply with your rate and, if you can hold it, a confirmation number.',
             "Thank you,\n{$booking->company->name}",
         ]);
+    }
+
+    /** A short account for the supplier: totals and the open services, no customer prices or contacts. */
+    public static function supplierStatement(Supplier $supplier, array $statement, Company $company): string
+    {
+        $open = $statement['rows']->filter(fn (array $row) => ! $row['cancelled'] && ($row['left'] === null || $row['left'] > 0))->take(10);
+        $lines = $open->map(fn (array $row) => '- '.collect([
+            $row['date']?->format('j M'),
+            $row['service'],
+            $row['guest'],
+            $row['left'] === null ? 'amount to confirm' : number_format($row['left'], 2).' to pay',
+        ])->filter()->join(', '))->all();
+
+        return implode("\n\n", array_filter([
+            "Hello {$supplier->name},",
+            'Our account with you as of '.now()->format('j M Y').':',
+            'Charged: '.number_format($statement['charged'], 2)."\nPaid: ".number_format($statement['paid'], 2)."\nStill to pay: ".number_format($statement['left'], 2),
+            $lines ? "Still open:\n".implode("\n", $lines).($statement['rows']->count() > count($lines) ? "\n…and more" : '') : null,
+            'Please tell us if anything does not match your records.',
+            "Thank you,\n{$company->name}",
+        ]));
     }
 
     public static function link(?string $phone, string $message): ?string

@@ -169,6 +169,48 @@ class Booking extends Model
         return round($this->totalSellPrice() * $this->taxRate() / 100, 2);
     }
 
+    /** What the suppliers charge for the services still on the booking. */
+    public function supplierCost(): float
+    {
+        return (float) $this->items->where('status', '!=', BookingItemStatus::Cancelled)->sum('cost');
+    }
+
+    /**
+     * Why the profit cannot be worked out yet, or null when it can.
+     * Tax is the government's, so profit is always before tax.
+     */
+    public function profitUnknownReason(): ?string
+    {
+        $active = $this->items->where('status', '!=', BookingItemStatus::Cancelled);
+        $noSell = $active->whereNull('sell_price')->count();
+        $noCost = $active->whereNotNull('supplier_id')->whereNull('cost')->count();
+
+        return match (true) {
+            $active->isEmpty() => 'No services yet',
+            $noSell > 0 => $noSell.' '.str('service')->plural($noSell).' without a customer price',
+            $noCost > 0 => $noCost.' '.str('supplier price')->plural($noCost).' not known yet',
+            $this->supplierCost() <= 0 => 'No supplier costs added yet',
+            default => null,
+        };
+    }
+
+    /** Customer price minus supplier cost, before tax. Null until every price is known. */
+    public function profit(): ?float
+    {
+        return $this->profitUnknownReason() === null
+            ? round($this->totalSellPrice() - $this->supplierCost(), 2)
+            : null;
+    }
+
+    /** Profit as a share of the customer price, e.g. 18.5. */
+    public function profitPercent(): ?float
+    {
+        $profit = $this->profit();
+        $sell = $this->totalSellPrice();
+
+        return $profit !== null && $sell > 0 ? round($profit / $sell * 100, 1) : null;
+    }
+
     /** Everything the customer has to pay: services plus invoiced tax. */
     public function totalCharged(): float
     {

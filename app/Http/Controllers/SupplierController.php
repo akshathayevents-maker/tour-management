@@ -11,6 +11,8 @@ use App\Models\Supplier;
 use App\Rules\NotAlreadyASupplier;
 use App\Services\FormSuggestionService;
 use App\Services\SupplierAvailabilityService;
+use App\Services\SupplierStatementService;
+use App\Support\WhatsApp;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -250,6 +252,24 @@ class SupplierController extends Controller
             ->mapWithKeys(fn (string $stage) => [$stage => (in_array($stage, ['now', 'upcoming'], true)
                 ? $groups[$stage]->sortBy($starts)
                 : $groups[$stage]->sortByDesc($starts))->values()]);
+    }
+
+    /** A printable statement of what the supplier charged, was paid and is still owed. */
+    public function statement(Request $request, Supplier $supplier, SupplierStatementService $statements): View
+    {
+        $this->authorize('view', $supplier);
+
+        $everything = $request->query('show') === 'all';
+        $statement = $statements->for($supplier, $everything);
+        $company = $request->user()->company;
+
+        return view('suppliers.statement', [
+            'supplier' => $supplier,
+            'company' => $company,
+            'statement' => $statement,
+            'everything' => $everything,
+            'whatsApp' => WhatsApp::link($supplier->whatsapp ?: $supplier->phone, WhatsApp::supplierStatement($supplier, $statement, $company)),
+        ]);
     }
 
     public function edit(Supplier $supplier, FormSuggestionService $suggestions): View

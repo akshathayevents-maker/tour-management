@@ -2270,6 +2270,10 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
     .money-keep small { flex-basis: 100%; font-size: 12px; color: var(--dash-muted); }
     .money-keep.is-loss { background: color-mix(in srgb, var(--dash-late) 10%, var(--dash-surface)); border-color: color-mix(in srgb, var(--dash-late) 30%, transparent); }
     .money-keep.is-loss b { color: var(--dash-late); }
+    .money-keep .money-keep-pct { font-weight: 500; color: var(--dash-muted); }
+    .money-keep.is-unknown { background: var(--dash-surface-2); border-color: var(--dash-border); }
+    .bk-profit { background: rgba(21, 155, 114, .22); color: #bdf2dc; }
+    .bk-profit.is-loss { background: rgba(214, 69, 69, .25); color: #ffd2d2; }
 
     .money-suppliers { display: grid; gap: 0.7rem; padding: 0 1.25rem 1.2rem; }
     .money-supplier { padding: 0.9rem 1rem; border: 1px solid var(--dash-border); border-radius: 12px; }
@@ -2376,4 +2380,12 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
     .money-qr-box p { flex: 1 1 12rem; margin: 0; font-size: 13px; color: var(--dash-text); }
     .money-ask > .bk-fold { width: auto; margin: 0; }
     .money-qr[open] { flex-basis: 100%; }
+}
+
+@layer components {
+    /* Monthly report */
+    .rep-title { margin: 1.25rem 0 0.6rem; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--dash-muted); }
+    .reg-scroll.is-short { max-height: 24rem; }
+    .reg-table .is-num small { display: block; }
+    .rep-loss { color: var(--dash-late); }
 }

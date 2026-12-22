@@ -42,6 +42,7 @@
         </div>
         <div class="bk-actions">
             @if ($whatsApp) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn is-main">WhatsApp</a> @endif
+            <a href="{{ route('suppliers.statement', $supplier) }}" class="bk-hero-btn">Statement</a>
             <a href="{{ route('suppliers.edit', $supplier) }}" class="bk-hero-btn">Edit</a>
         </div>
         @if ($supplier->notes) <p class="cust-note"><b>Note</b> {{ $supplier->notes }}</p> @endif

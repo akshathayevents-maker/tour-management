@@ -179,7 +179,7 @@ class BookingNextStepsTest extends TestCase
         $this->get(route('trips.show', $this->booking->trip))->assertOk()
             ->assertSeeInOrder(['Trip price', '10,000.00', 'paid', '4,000.00', 'Still to get', '6,000.00', 'paid you? Record it'])
             ->assertSeeInOrder(['They charge you', '7,000.00', 'You paid them', '2,000.00', 'Still to pay', '5,000.00'])
-            ->assertSeeInOrder(['You keep from this trip', '3,000.00'])
+            ->assertSeeInOrder(['Your profit on this trip', '3,000.00'])
             ->assertSeeInOrder(['Lake Hotel', '5,000.00 left to pay', 'Paid Lake Hotel? Record it']);
     }
 }

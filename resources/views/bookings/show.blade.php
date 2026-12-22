@@ -53,6 +53,9 @@
                 <div class="bk-hero-title">
                     <div class="bk-badges">
                         <x-status-badge :color="$badge[0]" :label="$badge[1]" />
+                        @if ($booking->isBillable() && ($profit = $booking->profit()) !== null)
+                            <a href="#profit" class="dep-countdown bk-profit {{ $profit < 0 ? 'is-loss' : '' }}">{{ $profit < 0 ? 'Loss' : 'Profit' }} {{ number_format(abs($profit), 0) }}@if ($booking->profitPercent() !== null) &middot; {{ abs($booking->profitPercent()) }}%@endif</a>
+                        @endif
                         @if ($booking->isInProgress())
                             <span class="dep-countdown is-live">Travelling now</span>
                         @elseif ($isConfirmed && $daysToGo !== null && $daysToGo >= 0)

@@ -7,8 +7,8 @@
 @php
     $withSupplier = $activeItems->whereNotNull('supplier_id');
     $noPrice = $withSupplier->whereNull('cost');
-    $keep = $sellTotal - $supplierCost;
-    $canTellKeep = $sellTotal > 0 && $supplierCost > 0 && $noPrice->isEmpty() && $activeItems->whereNull('sell_price')->isEmpty();
+    $keep = $booking->profit();
+    $keepWhy = $booking->profitUnknownReason();
     $pct = $paidPct($supplierPaid, $supplierCost);
     $failedFor = old('_money') === 'out' ? (int) old('_item') : null;
 @endphp
@@ -42,11 +42,17 @@
         </div>
     @endif
 
-    @if ($canTellKeep)
-        <p class="money-keep {{ $keep < 0 ? 'is-loss' : '' }}">
-            <span>{{ $keep < 0 ? 'You lose on this trip' : 'You keep from this trip' }}</span>
+    @if ($keep !== null)
+        <p class="money-keep {{ $keep < 0 ? 'is-loss' : '' }}" id="profit">
+            <span>{{ $keep < 0 ? 'You lose on this trip' : 'Your profit on this trip' }}</span>
             <b>{{ number_format(abs($keep), 2) }}</b>
-            <small>{{ $name ?? $booking->customer->name }} pays {{ number_format($sellTotal, 2) }} &minus; suppliers charge {{ number_format($supplierCost, 2) }}</small>
+            @if ($booking->profitPercent() !== null) <span class="money-keep-pct">{{ $booking->profitPercent() }}% of the price</span> @endif
+            <small>{{ $name ?? $booking->customer->name }} pays {{ number_format($sellTotal, 2) }} &minus; suppliers charge {{ number_format($supplierCost, 2) }}{{ $tax > 0 ? '. Tax is left out: it goes to the government.' : '' }}</small>
+        </p>
+    @elseif ($sellTotal > 0)
+        <p class="money-keep is-unknown" id="profit">
+            <span>Profit not known yet</span>
+            <small>{{ $keepWhy }}. It shows here once every price is in.</small>
         </p>
     @endif
 

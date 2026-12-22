@@ -32,6 +32,7 @@ use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\QuotationLineItemController;
 use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\QuotationVersionController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SupplierAvailabilityController;
 use App\Http\Controllers\SupplierCalendarController;
@@ -169,6 +170,7 @@ Route::middleware('auth')->group(function () {
         Route::patch('itinerary-templates/{itineraryTemplate}/toggle-active', [ItineraryTemplateController::class, 'toggleActive'])->name('itinerary-templates.toggle-active');
         Route::delete('itinerary-templates/{itineraryTemplate}', [ItineraryTemplateController::class, 'destroy'])->name('itinerary-templates.destroy');
 
+        Route::get('suppliers/{supplier}/statement', [SupplierController::class, 'statement'])->name('suppliers.statement');
         Route::resource('suppliers', SupplierController::class)->except(['destroy']);
         Route::post('suppliers/{supplier}/availabilities', [SupplierAvailabilityController::class, 'store'])->name('supplier-availabilities.store');
         Route::delete('supplier-availabilities/{supplierAvailability}', [SupplierAvailabilityController::class, 'destroy'])->name('supplier-availabilities.destroy');
@@ -236,6 +238,8 @@ Route::middleware('auth')->group(function () {
         Route::get('credit-notes/{creditNote}', [InvoiceController::class, 'creditNote'])->name('credit-notes.show');
         Route::get('money/sales-register', [GstRegisterController::class, 'index'])->name('gst-register.index');
         Route::get('money/sales-register.csv', [GstRegisterController::class, 'export'])->name('gst-register.export');
+        Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
+        Route::get('reports/monthly.csv', [ReportController::class, 'export'])->name('reports.monthly.export');
 
         Route::post('booking-items/{bookingItem}/supplier-payments', [SupplierPaymentController::class, 'store'])->name('supplier-payments.store');
         Route::post('supplier-payments/{supplierPayment}/void', [SupplierPaymentController::class, 'void'])->name('supplier-payments.void');
