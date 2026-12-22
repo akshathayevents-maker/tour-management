@@ -14,6 +14,9 @@
                         <p class="fm-note">Use a number that has WhatsApp: customers' WhatsApp buttons open a chat with it. Without a country code, +{{ config('services.whatsapp.dial_code') }} is used.</p>
                     </x-fm.field>
                     <x-fm.field name="email" label="Email" type="email" inputmode="email" wide :value="$company->email" autocomplete="email" autocapitalize="off" maxlength="255" />
+                    <x-fm.field name="upi_id" label="UPI ID for payments (optional)" wide :value="$company->upi_id" autocomplete="off" autocapitalize="off" maxlength="100" placeholder="e.g. smoketravels@okhdfcbank">
+                        <p class="fm-note">Customers get a QR code to scan and pay, with the amount filled in: on their trip page, invoices and payment reminders. Money goes straight to this UPI ID.</p>
+                    </x-fm.field>
                     <x-fm.field name="address" label="Address" type="textarea" wide :value="$company->address" autocomplete="street-address" maxlength="500" placeholder="Street, city, PIN code" />
                     <div class="fm-field is-wide"><p class="fm-note">Shown on quotations, vouchers, trip pages, invoices and receipts. Anything left empty is left out.</p></div>
                 </div>

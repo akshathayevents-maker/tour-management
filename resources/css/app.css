@@ -2360,3 +2360,20 @@ body { background-color: var(--shell-canvas); transition: background-color .15s 
     .reg-table tr.is-off td { color: var(--dash-muted); text-decoration: line-through; }
     .reg-table tr.is-off td small { text-decoration: none; }
 }
+
+@layer components {
+    /* UPI: a QR code to scan, plus a button that opens the UPI app on a phone. */
+    .tp-pay { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; margin-top: 1rem; padding: 1rem; border: 1px solid #dcd6c8; border-radius: 12px; background: #fff; }
+    .tp-pay > div:last-child { flex: 1 1 14rem; }
+    .tp-pay .tp-sub { margin-top: 0; }
+    .tp-pay .qp-btn { flex: none; margin: 0.6rem 0; }
+    .tp-qr, .money-qr-code { flex: none; width: 10rem; height: 10rem; padding: 0.4rem; border-radius: 10px; background: #fff; }
+    .tp-qr svg, .money-qr-code svg { display: block; width: 100%; height: 100%; }
+    .money-ask { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem; padding: 0 1.25rem 0.75rem; }
+    .money-qr > summary { list-style: none; }
+    .money-qr > summary::-webkit-details-marker { display: none; }
+    .money-qr-box { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 0.75rem; padding: 0.9rem; border: 1px solid var(--dash-border); border-radius: 12px; }
+    .money-qr-box p { flex: 1 1 12rem; margin: 0; font-size: 13px; color: var(--dash-text); }
+    .money-ask > .bk-fold { width: auto; margin: 0; }
+    .money-qr[open] { flex-basis: 100%; }
+}

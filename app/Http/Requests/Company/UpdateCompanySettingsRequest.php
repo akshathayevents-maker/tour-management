@@ -5,6 +5,7 @@ namespace App\Http\Requests\Company;
 use App\Http\Requests\Concerns\CollectsBillingDetails;
 use App\Rules\Gstin;
 use App\Support\Gst;
+use App\Support\Upi;
 use App\Support\WhatsApp;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,17 +37,25 @@ class UpdateCompanySettingsRequest extends FormRequest
             'state_code' => ['nullable', 'string', Rule::in(array_keys(Gst::STATES))],
             'default_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'sac_code' => ['nullable', 'string', 'regex:/^[0-9]{4,8}$/'],
+            'upi_id' => ['nullable', 'string', 'max:100', 'regex:'.Upi::PATTERN],
         ];
     }
 
     public function messages(): array
     {
-        return ['sac_code.regex' => 'A SAC code is 4 to 8 digits, like 998555.'];
+        return [
+            'sac_code.regex' => 'A SAC code is 4 to 8 digits, like 998555.',
+            'upi_id.regex' => 'A UPI ID looks like yourname@okhdfcbank: no spaces, one @.',
+        ];
     }
 
     protected function prepareForValidation(): void
     {
         $this->prepareBillingDetails();
+
+        if (is_string($upi = $this->input('upi_id'))) {
+            $this->merge(['upi_id' => trim($upi) === '' ? null : trim($upi)]);
+        }
     }
 
     protected function getRedirectUrl(): string

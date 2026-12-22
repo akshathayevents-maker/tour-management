@@ -46,8 +46,41 @@ class WhatsApp
 
         return self::link(
             $booking->customer->whatsapp ?: $booking->customer->phone,
-            "Hello {$booking->customer->name}, a friendly reminder that the payment of {$amount} for your {$booking->trip->destination} trip {$when}. If you have already paid, please ignore this. Thank you, {$booking->company->name}",
+            "Hello {$booking->customer->name}, a friendly reminder that the payment of {$amount} for your {$booking->trip->destination} trip {$when}.".self::howToPay($booking)
+                ."\nIf you have already paid, please ignore this. Thank you, {$booking->company->name}",
         );
+    }
+
+    /** For a booking that still owes money but has no agreed due dates. */
+    public static function balanceReminder(Booking $booking): ?string
+    {
+        $due = $booking->amountRemaining();
+
+        if (! $booking->isBillable() || $due <= 0) {
+            return null;
+        }
+
+        return self::link(
+            $booking->customer->whatsapp ?: $booking->customer->phone,
+            "Hello {$booking->customer->name}, a friendly reminder that ".number_format($due, 2)." is still to be paid for your {$booking->trip->destination} trip.".self::howToPay($booking)
+                ."\nIf you have already paid, please ignore this. Thank you, {$booking->company->name}",
+        );
+    }
+
+    /** UPI ID and the customer's trip page, where a QR code fills in the amount. */
+    private static function howToPay(Booking $booking): string
+    {
+        $lines = [];
+
+        if (Upi::isValid($booking->company->upi_id)) {
+            $lines[] = "You can pay by UPI to {$booking->company->upi_id}.";
+        }
+
+        if ($booking->trip_token) {
+            $lines[] = 'Your trip page'.(Upi::isValid($booking->company->upi_id) ? ', with a QR code to pay' : '').': '.route('trip-page.public', $booking->trip_token);
+        }
+
+        return $lines ? "\n\n".implode("\n", $lines)."\n" : '';
     }
 
     /**

@@ -16,6 +16,8 @@
     $refundFailed = $errors->hasAny(['refund_amount', 'refunded_at', 'refund_method', 'refund_reference', 'refund_reason']);
     // Most often everything paid goes back after a cancellation, or only the extra after overpaying.
     $refundSuggest = $cancelled ? $paidTotal : ($balance < 0 ? abs($balance) : null);
+    $upi = $balance > 0 ? \App\Support\Upi::forBooking($booking, $suggest > 0 ? $suggest : $balance) : null;
+    $remind = $balance > 0 ? ($nextDue ? \App\Support\WhatsApp::paymentReminder($booking, $nextDue) : \App\Support\WhatsApp::balanceReminder($booking)) : null;
 @endphp
 
 <section class="dash-panel is-money bk-sec money" id="payments" aria-labelledby="payments-title">
@@ -120,6 +122,21 @@
         @endif
 
         @if ($booking->isBillable() && $balance > 0)
+            {{-- Ask for it: a WhatsApp reminder, or a QR code they scan here and now. --}}
+            <div class="money-ask">
+                @if ($remind) <a href="{{ $remind }}" target="_blank" rel="noopener" class="bk-btn">Remind {{ $name }} on WhatsApp</a> @endif
+                @if ($upi)
+                    <details class="bk-fold money-qr">
+                        <summary class="bk-btn">Show UPI QR for {{ number_format($suggest > 0 ? $suggest : $balance, 2) }}</summary>
+                        <div class="money-qr-box">
+                            <div class="money-qr-code" role="img" aria-label="UPI QR code">{!! \App\Support\Upi::qr($upi, 200) !!}</div>
+                            <p>Let {{ $name }} scan this with any UPI app. Money goes to <b>{{ $booking->company->upi_id }}</b>. Note the payment below once it arrives.</p>
+                        </div>
+                    </details>
+                @elseif (auth()->user()->can('updateSettings', $booking->company))
+                    <a href="{{ route('company-settings.edit') }}#upi_id" class="bk-text-btn">Add your UPI ID to show a QR code</a>
+                @endif
+            </div>
             <details class="bk-fold money-record" id="record-payment" @if ($paymentFailed) open @endif>
                 <summary class="bk-btn is-main is-big">{{ $name }} paid you? Record it</summary>
                 <form method="POST" action="{{ route('customer-payments.store', $booking) }}" class="money-form">

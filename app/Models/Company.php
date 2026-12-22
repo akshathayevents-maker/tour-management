@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'email', 'phone', 'address', 'quotation_terms', 'is_active', 'gstin', 'state_code', 'default_tax_rate', 'sac_code'])]
+#[Fillable(['name', 'email', 'phone', 'address', 'quotation_terms', 'is_active', 'gstin', 'state_code', 'default_tax_rate', 'sac_code', 'upi_id'])]
 class Company extends Model
 {
     use HasFactory, HasRecordKey, SoftDeletes;

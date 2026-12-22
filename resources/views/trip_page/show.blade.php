@@ -20,6 +20,9 @@
     $plan = $booking->paymentPlan();
     $payments = $booking->payments->whereNull('voided_at');
     $showMoney = $total > 0 || $payments->isNotEmpty();
+    // Pay the next agreed amount, or everything left when no dates were agreed.
+    $payNow = $left > 0 ? min($left, $booking->nextPaymentDue()['open'] ?? $left) : 0;
+    $upi = $payNow > 0 ? \App\Support\Upi::forBooking($booking, $payNow) : null;
 
     $parts = collect([
         'plan' => $days->isNotEmpty() ? 'Day plan' : null,
@@ -121,6 +124,17 @@
                     </dl>
                     @if ($total > 0 && $booking->items->where('status', '!=', BookingItemStatus::Cancelled)->whereNull('sell_price')->isNotEmpty())
                         <p class="tp-small">Some services have no price yet, so the total may still change.</p>
+                    @endif
+                    @if ($upi)
+                        <div class="tp-pay">
+                            <div class="tp-qr" role="img" aria-label="QR code to pay {{ number_format($payNow, 2) }} by UPI">{!! \App\Support\Upi::qr($upi, 180) !!}</div>
+                            <div>
+                                <h3 class="tp-sub">Pay {{ number_format($payNow, 2) }} by UPI</h3>
+                                <p class="tp-text">Scan with GPay, PhonePe, Paytm or your bank app. On this phone, tap the button.</p>
+                                <a href="{{ $upi }}" class="qp-btn is-main">Pay with a UPI app</a>
+                                <p class="tp-small">UPI ID: <b>{{ $company->upi_id }}</b>. Payments show here once {{ $company->name }} notes them.</p>
+                            </div>
+                        </div>
                     @endif
                     @if ($total > 0 && $left < 0) <p class="tp-text">You paid {{ number_format(abs($left), 2) }} more than the price. Please contact {{ $company->name }} about it.</p> @endif
 

@@ -11,7 +11,7 @@ use Illuminate\View\View;
 class CompanySettingsController extends Controller
 {
     private const LABELS = ['phone' => 'phone', 'email' => 'email', 'address' => 'address', 'quotation_terms' => 'quotation terms',
-        'gstin' => 'GST number', 'state_code' => 'state', 'default_tax_rate' => 'usual tax %', 'sac_code' => 'SAC code'];
+        'gstin' => 'GST number', 'state_code' => 'state', 'default_tax_rate' => 'usual tax %', 'sac_code' => 'SAC code', 'upi_id' => 'UPI ID'];
 
     public function edit(Request $request): View
     {
