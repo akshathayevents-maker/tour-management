@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\InvoiceStatus;
 use App\Http\Requests\Invoice\CancelInvoiceRequest;
 use App\Http\Requests\Invoice\StoreInvoiceRequest;
 use App\Models\Booking;
+use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Services\InvoiceService;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +47,7 @@ class InvoiceController extends Controller
     {
         $this->authorize('view', $invoice->booking);
 
-        $invoice->load('lineItems', 'creator', 'booking.customer', 'booking.trip', 'booking.company', 'booking.items', 'booking.payments', 'booking.refunds', 'booking.invoices');
+        $invoice->load('lineItems', 'creator', 'creditNote', 'booking.customer', 'booking.trip', 'booking.company', 'booking.items', 'booking.payments', 'booking.refunds', 'booking.invoices');
 
         return view('invoices.show', compact('invoice'));
     }
@@ -68,23 +68,29 @@ class InvoiceController extends Controller
         return view('invoices.print', compact('invoice'));
     }
 
-    public function cancel(CancelInvoiceRequest $request, Invoice $invoice): RedirectResponse
+    public function cancel(CancelInvoiceRequest $request, Invoice $invoice, InvoiceService $invoices): RedirectResponse
     {
         if ($invoice->isCancelled()) {
             abort(422, 'This invoice is already cancelled.');
         }
 
-        $invoice->update([
-            'status' => InvoiceStatus::Cancelled,
-            'cancelled_at' => now(),
-            'cancellation_reason' => $request->string('cancellation_reason')->value() ?: null,
-        ]);
+        $note = $invoices->cancel($invoice, $request->string('cancellation_reason')->value() ?: null);
 
         activity()->performedOn($invoice->booking)->causedBy($request->user())
-            ->log("Invoice {$invoice->invoice_number} cancelled.");
+            ->log("Invoice {$invoice->invoice_number} cancelled.".($note ? " Credit note {$note->credit_note_number} issued." : ''));
 
         return redirect()
             ->route('invoices.show', $invoice)
-            ->with('status', 'Invoice cancelled.');
+            ->with('status', $note ? "Invoice cancelled. Credit note {$note->credit_note_number} issued." : 'Invoice cancelled.');
+    }
+
+    /** Printable credit note that reverses a cancelled GST invoice. */
+    public function creditNote(CreditNote $creditNote): View
+    {
+        $this->authorize('view', $creditNote->invoice->booking);
+
+        $creditNote->load('invoice.lineItems', 'invoice.booking.trip', 'invoice.booking.company');
+
+        return view('invoices.credit_note', ['note' => $creditNote, 'invoice' => $creditNote->invoice]);
     }
 }

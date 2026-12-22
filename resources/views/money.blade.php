@@ -20,6 +20,9 @@
             @else
                 Nothing to collect and nothing to pay.
             @endif
+            <x-slot:actions>
+                <a href="{{ route('gst-register.index') }}" class="bk-hero-btn">Sales register (GST)</a>
+            </x-slot:actions>
         </x-ix.head>
 
         <dl class="cust-stats">

@@ -95,11 +95,12 @@
                 @foreach ($booking->refunds as $refund)
                     <div class="bk-pay {{ $refund->isVoided() ? 'is-void' : '' }}">
                         <div class="bk-pay-main">
-                            <span class="desk-title">{{ $refund->refunded_at->format('j M Y') }} &middot; {{ $refund->method->label() }}</span>
+                            <span class="desk-title">{{ $refund->refunded_at->format('j M Y') }} &middot; {{ $refund->method->label() }}@if ($refund->refund_number) &middot; {{ $refund->refund_number }}@endif</span>
                             @if ($refund->reason || $refund->reference) <span class="desk-context">{{ collect([$refund->reason, $refund->reference ? 'Ref: '.$refund->reference : null])->filter()->join(' · ') }}</span> @endif
                             @if ($refund->isVoided()) <span class="desk-context">Removed: {{ $refund->voided_reason }}</span> @endif
                         </div>
                         <b class="bk-amount">&minus;{{ number_format($refund->amount, 2) }}</b>
+                        <a href="{{ route('customer-refunds.print', $refund) }}" target="_blank" class="dash-link">Refund note</a>
                         @unless ($refund->isVoided())
                             <details class="bk-fold">
                                 <summary class="bk-text-btn is-danger">Entered by mistake?</summary>

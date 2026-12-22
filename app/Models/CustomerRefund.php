@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Money given back to the customer. It lowers what they have paid on the booking. */
-#[Fillable(['booking_id', 'amount', 'method', 'refunded_at', 'reference', 'reason'])]
+#[Fillable(['booking_id', 'refund_number', 'amount', 'method', 'refunded_at', 'reference', 'reason'])]
 class CustomerRefund extends Model
 {
     use BelongsToCompany, HasFactory;

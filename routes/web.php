@@ -17,6 +17,7 @@ use App\Http\Controllers\EnquiryBookingController;
 use App\Http\Controllers\EnquiryController;
 use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\FormLookupController;
+use App\Http\Controllers\GstRegisterController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\ItineraryBuilderController;
 use App\Http\Controllers\ItineraryController;
@@ -226,11 +227,15 @@ Route::middleware('auth')->group(function () {
         Route::get('customer-payments/{customerPayment}/print', [CustomerPaymentController::class, 'print'])->name('customer-payments.print');
         Route::post('bookings/{booking}/refunds', [CustomerRefundController::class, 'store'])->name('customer-refunds.store');
         Route::post('customer-refunds/{customerRefund}/void', [CustomerRefundController::class, 'void'])->name('customer-refunds.void');
+        Route::get('customer-refunds/{customerRefund}/print', [CustomerRefundController::class, 'print'])->name('customer-refunds.print');
 
         Route::post('bookings/{booking}/invoice', [InvoiceController::class, 'store'])->name('invoices.store');
         Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
         Route::get('invoices/{invoice}/print', [InvoiceController::class, 'print'])->name('invoices.print');
         Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
+        Route::get('credit-notes/{creditNote}', [InvoiceController::class, 'creditNote'])->name('credit-notes.show');
+        Route::get('money/sales-register', [GstRegisterController::class, 'index'])->name('gst-register.index');
+        Route::get('money/sales-register.csv', [GstRegisterController::class, 'export'])->name('gst-register.export');
 
         Route::post('booking-items/{bookingItem}/supplier-payments', [SupplierPaymentController::class, 'store'])->name('supplier-payments.store');
         Route::post('supplier-payments/{supplierPayment}/void', [SupplierPaymentController::class, 'void'])->name('supplier-payments.void');

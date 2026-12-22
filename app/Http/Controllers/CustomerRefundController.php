@@ -6,8 +6,10 @@ use App\Http\Requests\CustomerRefund\StoreCustomerRefundRequest;
 use App\Http\Requests\CustomerRefund\VoidCustomerRefundRequest;
 use App\Models\Booking;
 use App\Models\CustomerRefund;
+use App\Support\CompanyCounter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 /** Money given back to a customer: after a cancellation, or when they paid too much. */
 class CustomerRefundController extends Controller
@@ -22,7 +24,10 @@ class CustomerRefundController extends Controller
                 return null;
             }
 
-            return $booking->refunds()->create($request->refund());
+            return $booking->refunds()->create([
+                ...$request->refund(),
+                'refund_number' => 'RF-'.str_pad((string) CompanyCounter::next($booking->company_id, 'refunds'), 4, '0', STR_PAD_LEFT),
+            ]);
         });
 
         if (! $refund) {
@@ -54,5 +59,15 @@ class CustomerRefundController extends Controller
             ->route('trips.show', [$booking->trip, 'booking' => $booking])
             ->withFragment('payments')
             ->with('status', 'Refund removed.');
+    }
+
+    /** Printable note the customer can keep, like a payment receipt. */
+    public function print(CustomerRefund $customerRefund): View
+    {
+        $this->authorize('view', $customerRefund->booking);
+
+        $customerRefund->load('booking.customer', 'booking.trip', 'booking.company');
+
+        return view('customer_refunds.print', ['refund' => $customerRefund]);
     }
 }

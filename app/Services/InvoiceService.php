@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BookingItemStatus;
 use App\Enums\InvoiceStatus;
 use App\Models\Booking;
+use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Support\CompanyCounter;
 use App\Support\Gst;
@@ -73,6 +74,32 @@ class InvoiceService
             }
 
             return $invoice;
+        });
+    }
+
+    /**
+     * Cancels an invoice. A GST tax invoice is reversed by a credit note
+     * for the full amount; a plain invoice is only marked cancelled.
+     */
+    public function cancel(Invoice $invoice, ?string $reason): ?CreditNote
+    {
+        return DB::transaction(function () use ($invoice, $reason) {
+            $invoice->update([
+                'status' => InvoiceStatus::Cancelled,
+                'cancelled_at' => now(),
+                'cancellation_reason' => $reason,
+            ]);
+
+            if (! $invoice->isGst() || $invoice->creditNote()->exists()) {
+                return null;
+            }
+
+            return $invoice->creditNote()->create([
+                'credit_note_number' => 'CN-'.str_pad((string) CompanyCounter::next($invoice->company_id, 'credit_notes'), 4, '0', STR_PAD_LEFT),
+                'issued_at' => now()->toDateString(),
+                'reason' => $reason,
+                ...$invoice->only(['subtotal', 'tax_rate', 'tax_amount', 'cgst_amount', 'sgst_amount', 'igst_amount', 'total']),
+            ]);
         });
     }
 

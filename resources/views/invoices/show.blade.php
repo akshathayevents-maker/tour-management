@@ -20,7 +20,7 @@
     $whatsApp = $cancelled ? null : \App\Support\WhatsApp::link($customer->whatsapp ?: $customer->phone,
         "Hello {$customer->name}, invoice {$invoice->invoice_number} for your {$trip->destination} trip is ".number_format($invoice->total, 2).'. Thank you, '.$booking->company->name);
     [$title, $text] = match (true) {
-        $cancelled => ['This invoice was cancelled', $invoice->cancellation_reason ?: 'No reason was noted. You can issue a new one from the booking.'],
+        $cancelled => ['This invoice was cancelled', collect([$invoice->cancellation_reason ?: 'No reason was noted.', $invoice->creditNote ? 'Credit note '.$invoice->creditNote->credit_note_number.' reverses it.' : null, 'You can issue a new one from the booking.'])->filter()->join(' ')],
         ! $booking->isBillable() => ['The booking was cancelled', 'This invoice is still active. Cancel it if the customer does not have to pay.'],
         $outdated => ['The booking price has changed', 'It is '.number_format($bookingPrice, 2).' now, but this invoice was made for '.number_format($invoice->subtotal, 2).'. Cancel this one and issue a new one from the booking.'],
         $due > 0 => [number_format($due, 2).' still to collect', 'Payments are added on the booking.'],
@@ -53,6 +53,9 @@
         <div class="bk-actions">
             <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="bk-hero-btn is-main">Print</a>
             @if ($whatsApp) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn">WhatsApp</a> @endif
+            @if ($invoice->creditNote)
+                <a href="{{ route('credit-notes.show', $invoice->creditNote) }}" target="_blank" class="bk-hero-btn">Credit note {{ $invoice->creditNote->credit_note_number }}</a>
+            @endif
             @unless ($cancelled)
                 <details class="bk-fold" @if ($errors->has('cancellation_reason')) open @endif>
                     <summary class="bk-hero-btn is-danger">Cancel invoice</summary>
@@ -61,6 +64,9 @@
                         <label class="bk-label">Reason (optional)
                             <input name="cancellation_reason" value="{{ old('cancellation_reason') }}" maxlength="500" class="bk-input">
                         </label>
+                        @if ($invoice->isGst())
+                            <p class="fm-note">A credit note for the full {{ number_format($invoice->total, 2) }} is issued with it, as GST needs.</p>
+                        @endif
                         <button type="submit" class="bk-btn is-danger">Confirm cancellation</button>
                     </form>
                 </details>

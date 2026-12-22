@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'booking_id', 'invoice_number', 'issued_at', 'status',
@@ -55,6 +56,11 @@ class Invoice extends Model
     public function lineItems(): HasMany
     {
         return $this->hasMany(InvoiceLineItem::class)->orderBy('sort_order');
+    }
+
+    public function creditNote(): HasOne
+    {
+        return $this->hasOne(CreditNote::class);
     }
 
     public function creator(): BelongsTo

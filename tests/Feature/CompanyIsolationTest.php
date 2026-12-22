@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\BookingChecklistItem;
 use App\Models\BookingItem;
 use App\Models\Company;
+use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
 use App\Models\CustomerRefund;
@@ -102,7 +103,8 @@ class CompanyIsolationTest extends TestCase
             'customerPayment' => $make(CustomerPayment::class, ['booking_id' => $booking->id]),
             'customerRefund' => $make(CustomerRefund::class, ['booking_id' => $booking->id]),
             'tripDocument' => tap($make(TripDocument::class, ['trip_id' => $trip->id]), fn (TripDocument $document) => Storage::disk(TripDocument::DISK)->put($document->path, '%PDF-1.4')),
-            'invoice' => $make(Invoice::class, ['booking_id' => $booking->id]),
+            'invoice' => $invoice = $make(Invoice::class, ['booking_id' => $booking->id]),
+            'creditNote' => $make(CreditNote::class, ['invoice_id' => $invoice->id]),
             'bookingChecklistItem' => $make(BookingChecklistItem::class, ['booking_id' => $booking->id]),
             'traveller' => $make(Traveller::class, ['trip_id' => $trip->id]),
             'followUp' => $make(FollowUp::class, ['followupable_type' => Customer::class, 'followupable_id' => $customer->id]),
