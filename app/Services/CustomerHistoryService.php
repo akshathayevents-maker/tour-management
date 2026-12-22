@@ -30,7 +30,7 @@ class CustomerHistoryService
         $trips = $customer->trips()
             ->with([
                 'enquiry', 'itinerary', 'travellers', 'quotation.versions.lineItems',
-                'bookings.items.supplier', 'bookings.payments', 'bookings.invoices',
+                'bookings.items.supplier', 'bookings.payments', 'bookings.refunds', 'bookings.invoices',
             ])
             ->latest('start_date')->latest('id')
             ->get();
@@ -178,6 +178,12 @@ class CustomerHistoryService
                 $add($payment->paid_at, 'Payment', $payment->isVoided() ? 'slate' : 'green', $payment->isVoided() ? "Payment voided for {$place}" : "Paid for {$place}",
                     $this->join([$payment->method?->label(), $payment->reference, $payment->isVoided() ? $payment->voided_reason : null]),
                     (float) $payment->amount, $url, $payment->isVoided());
+            }
+
+            foreach ($booking->refunds->sortBy('id') as $refund) {
+                $add($refund->refunded_at, 'Refund', $refund->isVoided() ? 'slate' : 'amber', $refund->isVoided() ? "Refund removed for {$place}" : "Given back for {$place}",
+                    $this->join([$refund->method?->label(), $refund->reason, $refund->isVoided() ? $refund->voided_reason : null]),
+                    (float) $refund->amount, $url, $refund->isVoided());
             }
         }
 

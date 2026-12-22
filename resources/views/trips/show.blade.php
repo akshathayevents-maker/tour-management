@@ -107,6 +107,7 @@
         <div class="bk-col">
             @include('itineraries._panel')
             @include('travellers._panel')
+            @include('trip_documents._panel')
         </div>
         <div class="bk-col">
             @if ($trip->enquiry) <x-enquiry-wishes :enquiry="$trip->enquiry" /> @endif

@@ -12,6 +12,7 @@ use App\Models\Trip;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class InvoicePrintTest extends TestCase
@@ -196,7 +197,7 @@ class InvoicePrintTest extends TestCase
 
         $this->actingAs($user)->get(route('invoices.print', $invoice))
             ->assertOk()
-            ->assertSee('18.00%')
+            ->assertSee('Tax 18%')
             ->assertSee(number_format($invoice->tax_amount, 2));
     }
 
@@ -211,7 +212,7 @@ class InvoicePrintTest extends TestCase
 
         $this->actingAs($user)->get(route('invoices.print', $invoice))
             ->assertOk()
-            ->assertDontSee('Tax (');
+            ->assertDontSee('Tax ')->assertDontSee('GST');
     }
 
     public function test_final_total_appears_correctly(): void
@@ -353,15 +354,15 @@ class InvoicePrintTest extends TestCase
         $fiveItemInvoice = $this->invoiceFor($company, $fiveItemBooking);
 
         $this->actingAs($user);
-        \Illuminate\Support\Facades\DB::flushQueryLog();
-        \Illuminate\Support\Facades\DB::enableQueryLog();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
         $this->get(route('invoices.print', $oneItemInvoice));
-        $oneItemQueryCount = count(\Illuminate\Support\Facades\DB::getQueryLog());
+        $oneItemQueryCount = count(DB::getQueryLog());
 
-        \Illuminate\Support\Facades\DB::flushQueryLog();
+        DB::flushQueryLog();
         $this->get(route('invoices.print', $fiveItemInvoice));
-        $fiveItemQueryCount = count(\Illuminate\Support\Facades\DB::getQueryLog());
-        \Illuminate\Support\Facades\DB::disableQueryLog();
+        $fiveItemQueryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
 
         // Fixed regardless of line-item count — no per-item query.
         $this->assertLessThan(20, $fiveItemQueryCount, "one={$oneItemQueryCount} five={$fiveItemQueryCount}");

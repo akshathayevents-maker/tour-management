@@ -54,7 +54,7 @@ class TripController extends Controller
         $trips = Trip::query()
             // Bookings with their services and money: the cards sum loaded
             // collections, so each row would otherwise run its own queries.
-            ->with(['customer', 'owner', 'quotation.versions', 'bookings.items', 'bookings.payments', 'bookings.invoices'])
+            ->with(['customer', 'owner', 'quotation.versions', 'bookings.items', 'bookings.payments', 'bookings.refunds', 'bookings.invoices'])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = trim($request->string('q'));
                 $number = preg_match('/^#?\s*(\d{1,9})$/', $search, $found) ? (int) $found[1] : -1;
@@ -100,7 +100,7 @@ class TripController extends Controller
         // follow-ups. Both counted in full, so a capped list never looks complete.
         $owingCount = (clone $owing)->count();
         $attentionItems = (clone $owing)
-            ->with(['customer', 'trip', 'items', 'payments', 'invoices'])
+            ->with(['customer', 'trip', 'items', 'payments', 'refunds', 'invoices'])
             ->orderByDesc(Booking::balanceDueExpression())
             ->limit(8)
             ->get()
@@ -166,7 +166,7 @@ class TripController extends Controller
             }
 
             $trip = Trip::create([
-                ...$request->safe()->except(['new_customer_name', 'new_customer_phone']),
+                ...$request->safe()->except(StoreTripRequest::NEW_CUSTOMER_FIELDS),
                 'customer_id' => $enquiry->customer_id ?? $request->resolveCustomerId(),
             ]);
             $sales->tripPlanned($trip);
@@ -216,7 +216,7 @@ class TripController extends Controller
             'customer', 'enquiry.hotels', 'owner', 'travellers',
             'itinerary.days.items',
             'quotation.versions.lineItems',
-            'bookings.items', 'bookings.payments', 'bookings.invoices',
+            'bookings.items', 'bookings.payments', 'bookings.refunds', 'bookings.invoices',
         ]);
 
         $stage = $history->stage($trip);

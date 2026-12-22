@@ -21,7 +21,7 @@ class TripPageController extends Controller
 {
     private const NEEDED = [
         'company', 'customer', 'trip', 'trip.travellers', 'trip.itinerary', 'trip.itinerary.days', 'trip.itinerary.days.items',
-        'items', 'items.supplier', 'payments', 'instalments', 'invoices',
+        'items', 'items.supplier', 'payments', 'refunds', 'instalments', 'invoices',
     ];
 
     /** What the customer will see, before anything is sent. */

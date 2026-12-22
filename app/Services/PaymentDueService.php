@@ -42,7 +42,7 @@ class PaymentDueService
 
         $rows = (clone $bookings)
             ->whereRaw(Booking::plannedBeforeSql().' > '.Booking::paidSql(), [$this->soonLimit()])
-            ->with(['customer', 'trip', 'company', 'items', 'payments', 'invoices', 'instalments'])
+            ->with(['customer', 'trip', 'company', 'items', 'payments', 'refunds', 'invoices', 'instalments'])
             ->orderByRaw(Booking::nextDueSql())
             ->limit(self::ROWS)
             ->get();

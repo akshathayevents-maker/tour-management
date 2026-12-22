@@ -10,7 +10,8 @@ use Illuminate\View\View;
 /** A company's admin keeps their own contact details and standard terms up to date. */
 class CompanySettingsController extends Controller
 {
-    private const LABELS = ['phone' => 'phone', 'email' => 'email', 'address' => 'address', 'quotation_terms' => 'quotation terms'];
+    private const LABELS = ['phone' => 'phone', 'email' => 'email', 'address' => 'address', 'quotation_terms' => 'quotation terms',
+        'gstin' => 'GST number', 'state_code' => 'state', 'default_tax_rate' => 'usual tax %', 'sac_code' => 'SAC code'];
 
     public function edit(Request $request): View
     {

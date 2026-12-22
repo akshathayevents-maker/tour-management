@@ -81,7 +81,7 @@ class DashboardOperationsService
                 'count' => (clone $balances)->count(),
                 'amount' => (float) (clone $balances)->toBase()->sum(Booking::balanceDueExpression()),
                 'more' => ['trip', route('trips.index', ['show' => 'owes', ...$mine])],
-                'rows' => $this->orderByPaymentDue($balances)->with(['customer', 'trip', 'items', 'payments', 'invoices', 'instalments'])
+                'rows' => $this->orderByPaymentDue($balances)->with(['customer', 'trip', 'items', 'payments', 'refunds', 'invoices', 'instalments'])
                     ->limit(self::ROWS_PER_CATEGORY)->get()->map($this->balanceRow(...)),
             ],
             'pay' => [
@@ -177,7 +177,7 @@ class DashboardOperationsService
         $total = (clone $query)->count();
         $ordered = $this->orderByTripStart($query);
         $bookings = (clone $ordered)
-            ->with(['customer', 'trip.itinerary', 'items', 'payments', 'invoices', 'checklistItems'])
+            ->with(['customer', 'trip.itinerary', 'items', 'payments', 'refunds', 'invoices', 'checklistItems'])
             ->limit($limit)->get();
 
         $next = $bookings->first(fn (Booking $b) => $b->trip->start_date->toDateString() >= $today);

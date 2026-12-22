@@ -35,7 +35,7 @@ class CustomerController extends Controller
                 // financial summary can reuse Booking::totalCharged() /
                 // totalPaid() / amountRemaining() instead of re-deriving
                 // the arithmetic in the view.
-                'bookings.items', 'bookings.payments', 'bookings.invoices',
+                'bookings.items', 'bookings.payments', 'bookings.refunds', 'bookings.invoices',
             ])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $search = $request->string('q');

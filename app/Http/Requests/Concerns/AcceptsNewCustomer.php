@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Concerns;
 
 use App\Models\Customer;
+use App\Rules\Gstin;
+use App\Support\Gst;
 use Illuminate\Validation\Rule;
 
 /**
@@ -11,11 +13,16 @@ use Illuminate\Validation\Rule;
  */
 trait AcceptsNewCustomer
 {
+    /** Inputs that belong to the new customer, never to the record the form creates. */
+    public const NEW_CUSTOMER_FIELDS = ['new_customer_name', 'new_customer_phone', 'new_customer_billing_name', 'new_customer_gstin'];
+
     protected function prepareForValidation(): void
     {
         // A chosen customer always wins over leftover "new customer" text.
         if ($this->filled('customer_id')) {
-            $this->merge(['new_customer_name' => null, 'new_customer_phone' => null]);
+            $this->merge(array_fill_keys(self::NEW_CUSTOMER_FIELDS, null));
+        } elseif (is_string($this->input('new_customer_gstin'))) {
+            $this->merge(['new_customer_gstin' => Gst::normalize($this->input('new_customer_gstin'))]);
         }
     }
 
@@ -31,6 +38,9 @@ trait AcceptsNewCustomer
             ],
             'new_customer_name' => ['nullable', 'required_with:new_customer_phone', 'string', 'max:255'],
             'new_customer_phone' => ['nullable', 'required_with:new_customer_name', 'string', 'max:30'],
+            // Optional: only business customers who want a GST bill.
+            'new_customer_billing_name' => ['nullable', 'string', 'max:255'],
+            'new_customer_gstin' => ['nullable', 'string', 'max:20', new Gstin],
         ];
     }
 
@@ -50,9 +60,14 @@ trait AcceptsNewCustomer
             return $this->integer('customer_id');
         }
 
+        $gstin = $this->validated('new_customer_gstin');
+
         $customer = Customer::create([
             'name' => $this->validated('new_customer_name'),
             'phone' => $this->validated('new_customer_phone'),
+            'billing_name' => $this->validated('new_customer_billing_name'),
+            'gstin' => $gstin,
+            'state_code' => Gst::stateOf($gstin),
         ]);
 
         activity()->performedOn($customer)->causedBy($this->user())

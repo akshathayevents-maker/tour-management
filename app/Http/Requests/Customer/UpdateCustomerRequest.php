@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Customer;
 
+use App\Http\Requests\Concerns\CollectsBillingDetails;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateCustomerRequest extends FormRequest
 {
+    use CollectsBillingDetails;
+
     public function authorize(): bool
     {
         return $this->user()->can('update', $this->route('customer'));
@@ -21,6 +24,12 @@ class UpdateCustomerRequest extends FormRequest
             'city' => ['nullable', 'string', 'max:255'],
             'country' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            ...$this->billingRules(),
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->prepareBillingDetails();
     }
 }

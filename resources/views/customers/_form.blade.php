@@ -36,6 +36,15 @@
             </div>
         </x-fm.panel>
 
+        <x-fm.panel tone="is-invoices" icon="bookings" title="Billing and GST" sub="Only for business customers who need a GST bill" optional>
+            <div class="fm-grid">
+                <x-fm.field name="billing_name" label="Name on the bill" :value="$customer?->billing_name" wide autocomplete="off" maxlength="255" placeholder="Company name, if not their own name" />
+                <x-fm.field name="gstin" label="GST number" :value="$customer?->gstin" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="33ABCDE1234F1Z5" />
+                <x-fm.state :value="$customer?->state_code" empty="From GST number" />
+                <x-fm.field name="billing_address" label="Billing address" type="textarea" wide :value="$customer?->billing_address" maxlength="500" rows="2" placeholder="Printed on their invoices. You can still change it on each invoice." />
+            </div>
+        </x-fm.panel>
+
         <x-fm.panel class="is-grow" tone="is-activity" icon="checklist" title="Worth remembering" optional>
             <div class="fm-grid">
                 <x-fm.field name="notes" label="Notes" type="textarea" wide :value="$customer?->notes" maxlength="5000" placeholder="Food preferences, anniversaries, seat choice, who referred them" />

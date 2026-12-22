@@ -40,7 +40,8 @@
                     @if ($customer->email) &middot; <a href="mailto:{{ $customer->email }}">{{ $customer->email }}</a> @endif
                     @if ($customer->city || $customer->country) &middot; {{ collect([$customer->city, $customer->country])->filter()->map(fn ($part) => Str::ucfirst($part))->join(', ') }} @endif
                 </p>
-                <p class="bk-hero-meta">Customer #{{ $customer->number }} &middot; With you since {{ $customer->created_at->format('j M Y') }}</p>
+                <p class="bk-hero-meta">Customer #{{ $customer->number }} &middot; With you since {{ $customer->created_at->format('j M Y') }}
+                    @if ($customer->gstin) &middot; GST {{ $customer->gstin }}@if ($customer->billing_name) ({{ $customer->billing_name }})@endif @endif</p>
             </div>
         </div>
         <div class="bk-actions">

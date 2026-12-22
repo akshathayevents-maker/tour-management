@@ -18,13 +18,25 @@ class InvoiceController extends Controller
     {
         try {
             $taxRate = $request->filled('tax_rate') ? (float) $request->input('tax_rate') : null;
-            $invoice = $invoices->createForBooking($booking, $taxRate);
+            $billing = $request->billing();
+            $invoice = $invoices->createForBooking($booking, $taxRate, $billing);
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['invoice' => $e->getMessage()]);
         }
 
         activity()->performedOn($booking)->causedBy($request->user())
             ->log("Invoice {$invoice->invoice_number} issued.");
+
+        // The next invoice for this customer starts from the same details.
+        if ($billing !== null && $request->boolean('save_to_customer')) {
+            $customer = $booking->customer->fill($billing);
+
+            if ($customer->isDirty()) {
+                $customer->save();
+                activity()->performedOn($customer)->causedBy($request->user())
+                    ->log('Billing details saved from invoice '.$invoice->invoice_number.'.');
+            }
+        }
 
         return redirect()
             ->route('invoices.show', $invoice)
@@ -35,7 +47,7 @@ class InvoiceController extends Controller
     {
         $this->authorize('view', $invoice->booking);
 
-        $invoice->load('lineItems', 'creator', 'booking.customer', 'booking.trip', 'booking.company', 'booking.items', 'booking.payments', 'booking.invoices');
+        $invoice->load('lineItems', 'creator', 'booking.customer', 'booking.trip', 'booking.company', 'booking.items', 'booking.payments', 'booking.refunds', 'booking.invoices');
 
         return view('invoices.show', compact('invoice'));
     }
@@ -51,7 +63,7 @@ class InvoiceController extends Controller
     {
         $this->authorize('view', $invoice->booking);
 
-        $invoice->load('lineItems', 'booking.trip', 'booking.company');
+        $invoice->load('lineItems', 'booking.trip', 'booking.company', 'booking.customer');
 
         return view('invoices.print', compact('invoice'));
     }

@@ -8,6 +8,7 @@ use App\Models\BookingItem;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
+use App\Models\CustomerRefund;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
 use App\Models\Invoice;
@@ -24,6 +25,7 @@ use App\Models\SupplierAvailability;
 use App\Models\SupplierPayment;
 use App\Models\Traveller;
 use App\Models\Trip;
+use App\Models\TripDocument;
 use App\Models\User;
 use App\Services\OwnershipService;
 use App\Support\RecordKey;
@@ -33,6 +35,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RegisteredRoute;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** One company can never reach another company's records, by any address. */
@@ -50,6 +53,7 @@ class CompanyIsolationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(TripDocument::DISK);
 
         $this->seed(RolesAndPermissionsSeeder::class);
         [$this->mine, $this->theirs] = [Company::factory()->create(), Company::factory()->create()];
@@ -96,6 +100,8 @@ class CompanyIsolationTest extends TestCase
             'supplierAvailability' => $make(SupplierAvailability::class, ['supplier_id' => $supplier->id]),
             'supplierPayment' => $make(SupplierPayment::class, ['booking_item_id' => $service->id]),
             'customerPayment' => $make(CustomerPayment::class, ['booking_id' => $booking->id]),
+            'customerRefund' => $make(CustomerRefund::class, ['booking_id' => $booking->id]),
+            'tripDocument' => tap($make(TripDocument::class, ['trip_id' => $trip->id]), fn (TripDocument $document) => Storage::disk(TripDocument::DISK)->put($document->path, '%PDF-1.4')),
             'invoice' => $make(Invoice::class, ['booking_id' => $booking->id]),
             'bookingChecklistItem' => $make(BookingChecklistItem::class, ['booking_id' => $booking->id]),
             'traveller' => $make(Traveller::class, ['trip_id' => $trip->id]),

@@ -20,6 +20,20 @@
             </x-fm.panel>
 
             <x-slot:side>
+                <x-fm.panel tone="is-invoices" icon="bookings" title="GST on invoices" optional>
+                    <div class="fm-grid">
+                        <x-fm.field name="gstin" label="Your GST number" :value="$company->gstin" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="33ABCDE1234F1Z5" />
+                        <x-fm.state :value="$company->state_code" label="Your state" empty="From GST number" />
+                        <x-fm.field name="default_tax_rate" label="Usual tax %" type="number" inputmode="decimal" step="0.01" min="0" max="100" :value="$company->default_tax_rate" placeholder="e.g. 5">
+                            <p class="fm-note">Filled in on new invoices. Staff can change it.</p>
+                        </x-fm.field>
+                        <x-fm.field name="sac_code" label="SAC code" inputmode="numeric" :value="$company->sac_code" maxlength="8" placeholder="{{ \App\Support\Gst::TOUR_OPERATOR_SAC }}">
+                            <p class="fm-note">{{ \App\Support\Gst::TOUR_OPERATOR_SAC }} is tour operator services.</p>
+                        </x-fm.field>
+                        <div class="fm-field is-wide"><p class="fm-note">With a GST number, invoices show CGST and SGST for customers in your state and IGST for other states. Without one, invoices show one plain tax line.</p></div>
+                    </div>
+                </x-fm.panel>
+
                 <x-fm.panel tone="is-opportunities" icon="checklist" title="Standard quotation terms" optional>
                     <div class="fm-grid">
                         <x-fm.field name="quotation_terms" label="Terms" type="textarea" wide rows="10" :value="$company->quotation_terms" maxlength="5000"

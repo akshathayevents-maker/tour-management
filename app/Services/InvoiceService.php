@@ -7,6 +7,7 @@ use App\Enums\InvoiceStatus;
 use App\Models\Booking;
 use App\Models\Invoice;
 use App\Support\CompanyCounter;
+use App\Support\Gst;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -18,7 +19,8 @@ use InvalidArgumentException;
  */
 class InvoiceService
 {
-    public function createForBooking(Booking $booking, ?float $taxRate = null): Invoice
+    /** $billing is who to bill (billing_name, gstin, state_code, billing_address); null uses the customer's saved details. */
+    public function createForBooking(Booking $booking, ?float $taxRate = null, ?array $billing = null): Invoice
     {
         $items = $booking->items()
             ->whereNotNull('sell_price')
@@ -29,10 +31,18 @@ class InvoiceService
             throw new InvalidArgumentException('This booking has no priced services to invoice.');
         }
 
-        return DB::transaction(function () use ($booking, $items, $taxRate) {
+        $customer = $booking->customer;
+        $company = $booking->company;
+        $billing ??= $customer->only(['billing_name', 'gstin', 'state_code', 'billing_address']);
+        $gstin = filled($company->gstin) ? $company->gstin : null;
+        // Where the service is billed to: the customer's state, else the company's own.
+        $placeOfSupply = $gstin ? ($billing['state_code'] ?? Gst::stateOf($billing['gstin'] ?? null) ?? $company->state_code) : null;
+
+        return DB::transaction(function () use ($booking, $items, $taxRate, $billing, $company, $gstin, $placeOfSupply, $customer) {
             $subtotal = (float) $items->sum('sell_price');
             $taxAmount = $taxRate !== null ? round($subtotal * $taxRate / 100, 2) : null;
             $total = $subtotal + ($taxAmount ?? 0);
+            $split = Gst::split($taxAmount, $gstin, $company->state_code, $placeOfSupply);
 
             $invoice = $booking->invoices()->create([
                 'invoice_number' => $this->nextInvoiceNumber($booking->company_id),
@@ -42,7 +52,16 @@ class InvoiceService
                 'tax_rate' => $taxRate,
                 'tax_amount' => $taxAmount,
                 'total' => $total,
-                'customer_name_snapshot' => $booking->customer->name,
+                'customer_name_snapshot' => $billing['billing_name'] ?? $customer->name,
+                'billing_address_snapshot' => $billing['billing_address'] ?? null,
+                'customer_gstin' => $billing['gstin'] ?? null,
+                'company_gstin' => $gstin,
+                'company_state_code' => $gstin ? $company->state_code : null,
+                'place_of_supply' => $placeOfSupply,
+                'sac_code' => $gstin ? ($company->sac_code ?: Gst::TOUR_OPERATOR_SAC) : null,
+                'cgst_amount' => $split['cgst'],
+                'sgst_amount' => $split['sgst'],
+                'igst_amount' => $split['igst'],
             ]);
 
             foreach ($items as $index => $item) {

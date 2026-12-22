@@ -103,7 +103,7 @@ class BookingNextSteps
         $due = $booking->amountRemaining();
 
         if ($due < 0) {
-            return $this->step('Overpaid by '.number_format(abs($due), 2), 'The customer paid more than the services cost now. Refund the difference or add the missing service.', false, link: ['See payments', '#payments']);
+            return $this->step('Overpaid by '.number_format(abs($due), 2), 'The customer paid more than the services cost now. Refund the difference or add the missing service.', false, link: ['Give it back', '#give-back']);
         }
 
         return $this->step(

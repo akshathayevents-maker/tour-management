@@ -106,7 +106,7 @@ class LeadController extends Controller
     {
         $this->authorize('view', $lead);
 
-        $lead->load('customer', 'owner', 'enquiries.trip.bookings.items', 'enquiries.trip.bookings.payments', 'enquiries.trip.bookings.invoices', 'enquiries.trip.quotation.versions.lineItems');
+        $lead->load('customer', 'owner', 'enquiries.trip.bookings.items', 'enquiries.trip.bookings.payments', 'enquiries.trip.bookings.refunds', 'enquiries.trip.bookings.invoices', 'enquiries.trip.quotation.versions.lineItems');
 
         $sameNumber = $lead->isConverted() ? collect() : $suggestions->customersWithPhone($lead->phone);
         $followUps = $lead->followUps()->pending();

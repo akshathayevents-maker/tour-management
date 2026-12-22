@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'email', 'phone', 'address', 'quotation_terms', 'is_active'])]
+#[Fillable(['name', 'email', 'phone', 'address', 'quotation_terms', 'is_active', 'gstin', 'state_code', 'default_tax_rate', 'sac_code'])]
 class Company extends Model
 {
     use HasFactory, HasRecordKey, SoftDeletes;
@@ -20,6 +20,7 @@ class Company extends Model
         return [
             'is_active' => 'boolean',
             'trial_ends_at' => 'datetime',
+            'default_tax_rate' => 'decimal:2',
         ];
     }
 

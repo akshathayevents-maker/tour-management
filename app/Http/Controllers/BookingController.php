@@ -143,7 +143,7 @@ class BookingController extends Controller
     {
         $this->authorize('view', $booking);
 
-        $booking->load(['customer', 'trip', 'company', 'items.supplier', 'payments', 'invoices']);
+        $booking->load(['customer', 'trip', 'company', 'items.supplier', 'payments', 'refunds', 'invoices']);
 
         return view('bookings.print', compact('booking'));
     }

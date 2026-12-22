@@ -49,6 +49,11 @@ class Trip extends Model
     }
 
     /** Lead traveller first, then in the order they were added. */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(TripDocument::class)->latest('id');
+    }
+
     public function travellers(): HasMany
     {
         return $this->hasMany(Traveller::class)->orderByDesc('is_lead')->orderBy('id');

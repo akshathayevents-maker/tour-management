@@ -11,6 +11,7 @@ use App\Http\Controllers\BookingItemController;
 use App\Http\Controllers\CompanySettingsController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPaymentController;
+use App\Http\Controllers\CustomerRefundController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnquiryBookingController;
 use App\Http\Controllers\EnquiryController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\SupplierSuggestionController;
 use App\Http\Controllers\TravellerController;
 use App\Http\Controllers\TripController;
 use App\Http\Controllers\TripCopyController;
+use App\Http\Controllers\TripDocumentController;
 use App\Http\Controllers\TripPageController;
 use App\Http\Controllers\VoucherController;
 use App\Services\OwnershipService;
@@ -138,6 +140,9 @@ Route::middleware('auth')->group(function () {
         Route::post('trips/{trip}/travellers/copy', [TravellerController::class, 'copy'])->name('travellers.copy');
         Route::patch('travellers/{traveller}', [TravellerController::class, 'update'])->name('travellers.update');
         Route::delete('travellers/{traveller}', [TravellerController::class, 'destroy'])->name('travellers.destroy');
+        Route::post('trips/{trip}/documents', [TripDocumentController::class, 'store'])->middleware('throttle:30,1')->name('trip-documents.store');
+        Route::get('trip-documents/{tripDocument}', [TripDocumentController::class, 'show'])->name('trip-documents.show');
+        Route::delete('trip-documents/{tripDocument}', [TripDocumentController::class, 'destroy'])->name('trip-documents.destroy');
         Route::post('trips/{trip}/itinerary', [ItineraryController::class, 'store'])->name('trips.itinerary.store');
         Route::get('trips/{trip}/itinerary/print', [ItineraryController::class, 'print'])->name('trips.itinerary.print');
         Route::patch('itineraries/{itinerary}', [ItineraryController::class, 'update'])->name('itineraries.update');
@@ -219,6 +224,8 @@ Route::middleware('auth')->group(function () {
         Route::post('customer-payments/{customerPayment}/void', [CustomerPaymentController::class, 'void'])->name('customer-payments.void');
         Route::get('customer-payments/{customerPayment}/receipt', [CustomerPaymentController::class, 'receipt'])->name('customer-payments.receipt');
         Route::get('customer-payments/{customerPayment}/print', [CustomerPaymentController::class, 'print'])->name('customer-payments.print');
+        Route::post('bookings/{booking}/refunds', [CustomerRefundController::class, 'store'])->name('customer-refunds.store');
+        Route::post('customer-refunds/{customerRefund}/void', [CustomerRefundController::class, 'void'])->name('customer-refunds.void');
 
         Route::post('bookings/{booking}/invoice', [InvoiceController::class, 'store'])->name('invoices.store');
         Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');

@@ -26,7 +26,7 @@ class BookingWorkspace
             'acceptedQuotationVersion.lineItems',
             'items.supplier', 'items.supplierPayments',
             'checklistItems.doneBy',
-            'payments', 'instalments', 'invoices', 'company',
+            'payments', 'refunds', 'instalments', 'invoices', 'company',
         ]);
 
         // Grouped once here, not per service, so the supplier lists can put

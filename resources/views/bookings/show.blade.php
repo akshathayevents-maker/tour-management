@@ -217,6 +217,7 @@
                 @endif
 
                 @include('travellers._panel', ['trip' => $trip, 'step' => $costedItems->isNotEmpty() ? 4 : 3])
+                @include('trip_documents._panel')
 
                 {{-- Optional: many trips are only a hotel, so the day plan starts folded away. --}}
                 <details class="bk-optional" id="day-plan" @if ($trip->itinerary?->days->isNotEmpty()) open @endif>
@@ -242,19 +243,53 @@
 
                 {{-- ============ Invoices ============ --}}
                 @if ($sellTotal > 0 || $booking->invoices->isNotEmpty())
-                <section class="dash-panel is-invoices bk-sec" aria-labelledby="invoices-title">
+                <section class="dash-panel is-invoices bk-sec" id="invoices" aria-labelledby="invoices-title">
                     <x-dash.panel-head id="invoices-title" icon="bookings" title="Invoices" tag="Optional"
                         :sub="$booking->invoices->isEmpty() ? 'Only if the customer needs a bill' : null" />
                     @if ($activeItems->whereNotNull('sell_price')->isNotEmpty())
-                        {{-- Starts from the last rate used, so replacing an invoice does not lose the tax. --}}
-                        <details class="bk-fold bk-foot" @error('tax_rate') open @enderror>
+                        {{-- Starts from the last rate used (or the company's usual one), so replacing an invoice does not lose the tax. --}}
+                        @php
+                            $billTo = $booking->customer;
+                            $gstErrors = $errors->hasAny(['billing_name', 'gstin', 'state_code', 'billing_address']);
+                            $companyGst = filled($booking->company->gstin);
+                        @endphp
+                        <details class="bk-fold bk-foot" @if ($errors->hasAny(['tax_rate', 'billing_name', 'gstin', 'state_code', 'billing_address'])) open @endif>
                             <summary class="bk-btn is-small">Create invoice</summary>
                             <form method="POST" action="{{ route('invoices.store', $booking) }}" id="new-invoice" class="inv-new">
                                 @csrf
                                 <label class="bk-label">Tax % (leave empty for no tax)
-                                    <input type="number" inputmode="decimal" step="0.01" min="0" max="100" name="tax_rate" value="{{ old('tax_rate', $booking->invoices->sortByDesc('id')->first()?->tax_rate) }}" placeholder="No tax" class="bk-input">
+                                    <input type="number" inputmode="decimal" step="0.01" min="0" max="100" name="tax_rate" value="{{ old('tax_rate', $booking->invoices->sortByDesc('id')->first()?->tax_rate ?? $booking->company->default_tax_rate) }}" placeholder="No tax" class="bk-input">
                                 </label>
-                                <p>Tax is added to what the customer owes.</p>
+                                @error('tax_rate') <p class="fm-error">{{ $message }}</p> @enderror
+                                <p>Tax is added to what the customer owes.@if ($companyGst) It is split into CGST + SGST, or IGST for another state.@endif</p>
+
+                                {{-- Who the bill is for. Filled from the customer; open only when it needs changing. --}}
+                                <details class="inv-billto" @if ($gstErrors) open @endif>
+                                    <summary class="bk-text-btn">Billed to: <b>{{ $billTo->billing_name ?: $billTo->name }}</b>{{ $billTo->gstin ? ' · GST '.$billTo->gstin : '' }} <span>(change)</span></summary>
+                                    <label class="bk-label">Name on the bill
+                                        <input name="billing_name" value="{{ old('billing_name', $billTo->billing_name) }}" maxlength="255" placeholder="{{ $billTo->name }}" class="bk-input">
+                                    </label>
+                                    @error('billing_name') <p class="fm-error">{{ $message }}</p> @enderror
+                                    <label class="bk-label">Their GST number (optional)
+                                        <input name="gstin" value="{{ old('gstin', $billTo->gstin) }}" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="e.g. 33ABCDE1234F1Z5" class="bk-input">
+                                    </label>
+                                    @error('gstin') <p class="fm-error">{{ $message }}</p> @enderror
+                                    <label class="bk-label">Their state (place of supply)
+                                        <select name="state_code" class="bk-input">
+                                            <option value="">{{ $companyGst && $booking->company->state_code ? 'Same as yours ('.\App\Support\Gst::stateName($booking->company->state_code).')' : 'Not chosen' }}</option>
+                                            @foreach (\App\Support\Gst::STATES as $code => $state)
+                                                <option value="{{ $code }}" @selected(old('state_code', $billTo->state_code) === $code)>{{ $state }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                    @error('state_code') <p class="fm-error">{{ $message }}</p> @enderror
+                                    <label class="bk-label">Billing address (optional)
+                                        <textarea name="billing_address" rows="2" maxlength="500" class="bk-input">{{ old('billing_address', $billTo->billing_address) }}</textarea>
+                                    </label>
+                                    @error('billing_address') <p class="fm-error">{{ $message }}</p> @enderror
+                                    <input type="hidden" name="save_to_customer" value="0">
+                                    <label class="inv-save"><input type="checkbox" name="save_to_customer" value="1" @checked(old('save_to_customer', '1') === '1')> Remember for {{ $billTo->name }}'s next invoices</label>
+                                </details>
                                 <button type="submit" class="bk-btn is-main">Create invoice</button>
                             </form>
                         </details>

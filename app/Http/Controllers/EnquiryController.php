@@ -141,7 +141,7 @@ class EnquiryController extends Controller
     {
         $enquiry = DB::transaction(function () use ($request, $sales) {
             $enquiry = Enquiry::create([
-                ...$request->enquiryFields(except: ['new_customer_name', 'new_customer_phone', 'follow_up_on']),
+                ...$request->enquiryFields(except: [...StoreEnquiryRequest::NEW_CUSTOMER_FIELDS, 'follow_up_on']),
                 'customer_id' => $request->resolveCustomerId(),
             ]);
             $enquiry->hotels()->sync($request->hotelIds() ?? []);
@@ -165,7 +165,7 @@ class EnquiryController extends Controller
 
         $enquiry->load([
             'customer', 'owner', 'lead', 'hotels', 'trip.travellers', 'trip.itinerary.days.items',
-            'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments', 'trip.bookings.invoices',
+            'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments', 'trip.bookings.refunds', 'trip.bookings.invoices',
         ]);
 
         $followUps = $enquiry->followUps()->pending();

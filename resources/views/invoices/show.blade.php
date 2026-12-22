@@ -107,18 +107,24 @@
                 <x-dash.panel-head id="billed-title" icon="bookings" title="What was billed"
                     :sub="$invoice->lineItems->count().' '.Str::plural('service', $invoice->lineItems->count()).', as printed for the customer'" />
                 <dl class="want-facts">
-                    <div><dt>From</dt><dd>{{ $booking->company->name }}</dd></div>
-                    <div><dt>Billed to</dt><dd>{{ $invoice->customer_name_snapshot }}</dd></div>
+                    <div><dt>From</dt><dd>{{ $booking->company->name }}@if ($invoice->company_gstin)<br><small>GST {{ $invoice->company_gstin }}</small>@endif</dd></div>
+                    <div><dt>Billed to</dt><dd>{{ $invoice->customer_name_snapshot }}
+                        @if ($invoice->customer_gstin)<br><small>GST {{ $invoice->customer_gstin }}</small>@endif
+                        @if ($invoice->billing_address_snapshot)<br><small>{{ $invoice->billing_address_snapshot }}</small>@endif</dd></div>
                     <div><dt>Trip</dt><dd>{{ Str::ucfirst($trip->destination) }}</dd></div>
+                    @if ($invoice->isGst())
+                        <div><dt>Place of supply</dt><dd>{{ \App\Support\Gst::stateLabel($invoice->place_of_supply) ?? 'Not given' }}</dd></div>
+                        <div><dt>SAC</dt><dd>{{ $invoice->sac_code }}</dd></div>
+                    @endif
                 </dl>
                 <div class="inv-lines">
                     @foreach ($invoice->lineItems as $line)
                         <p class="inv-line"><span>{{ $line->description }}</span><b>{{ number_format($line->amount, 2) }}</b></p>
                     @endforeach
                     <p class="inv-line is-sum"><span>Subtotal</span><b>{{ number_format($invoice->subtotal, 2) }}</b></p>
-                    @if ($invoice->tax_amount !== null)
-                        <p class="inv-line is-sum"><span>Tax ({{ number_format($invoice->tax_rate, 2) }}%)</span><b>{{ number_format($invoice->tax_amount, 2) }}</b></p>
-                    @endif
+                    @foreach ($invoice->taxLines() as [$taxLabel, $taxValue])
+                        <p class="inv-line is-sum"><span>{{ $taxLabel }}</span><b>{{ number_format($taxValue, 2) }}</b></p>
+                    @endforeach
                 </div>
                 <p class="qt-total"><span>Total</span><b>{{ number_format($invoice->total, 2) }}</b></p>
             </section>

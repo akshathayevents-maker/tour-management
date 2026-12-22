@@ -42,10 +42,13 @@
         <div class="flex items-start justify-between border-b border-slate-200 pb-6 mb-6">
             <x-print-company :company="$company" />
             <div class="text-right">
-                <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Invoice</p>
+                <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400">{{ $invoice->isGst() ? 'Tax invoice' : 'Invoice' }}</p>
                 <p class="text-lg font-semibold text-slate-900">{{ $invoice->invoice_number }}</p>
                 <p class="text-xs text-slate-500 mt-0.5">Issued {{ $invoice->issued_at->format('d M Y') }}</p>
                 <p class="text-xs text-slate-500">{{ $invoice->status->label() }}</p>
+                @if ($invoice->company_gstin)
+                    <p class="text-xs text-slate-700 mt-1.5">GSTIN <span class="font-medium">{{ $invoice->company_gstin }}</span></p>
+                @endif
             </div>
         </div>
 
@@ -63,12 +66,22 @@
             <div>
                 <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5">Billed to</p>
                 <p class="text-sm font-medium text-slate-900">{{ $invoice->customer_name_snapshot }}</p>
+                @if ($invoice->billing_address_snapshot)
+                    <p class="text-xs text-slate-600 mt-0.5 whitespace-pre-line">{{ $invoice->billing_address_snapshot }}</p>
+                @endif
+                @if ($invoice->customer_gstin)
+                    <p class="text-xs text-slate-700 mt-1">GSTIN <span class="font-medium">{{ $invoice->customer_gstin }}</span></p>
+                @endif
             </div>
             <div>
                 <p class="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-1.5">Reference</p>
                 <dl class="text-xs text-slate-600 space-y-1">
                     <div class="flex justify-between gap-4"><dt class="text-slate-400">Booking</dt><dd class="font-medium text-slate-900">#{{ $invoice->booking->number }}</dd></div>
                     <div class="flex justify-between gap-4"><dt class="text-slate-400">Trip</dt><dd class="font-medium text-slate-900">{{ $invoice->booking->trip->destination }}</dd></div>
+                    @if ($invoice->isGst())
+                        <div class="flex justify-between gap-4"><dt class="text-slate-400">Place of supply</dt><dd class="font-medium text-slate-900">{{ \App\Support\Gst::stateLabel($invoice->place_of_supply) ?? '—' }}</dd></div>
+                        <div class="flex justify-between gap-4"><dt class="text-slate-400">SAC</dt><dd class="font-medium text-slate-900">{{ $invoice->sac_code }}</dd></div>
+                    @endif
                 </dl>
             </div>
         </div>
@@ -98,12 +111,12 @@
                     <dt class="text-slate-500">Subtotal</dt>
                     <dd class="font-medium text-slate-900 tabular-nums">{{ number_format((float) $invoice->subtotal, 2) }}</dd>
                 </div>
-                @if ($invoice->tax_amount !== null)
+                @foreach ($invoice->taxLines() as [$taxLabel, $taxValue])
                     <div class="flex justify-between">
-                        <dt class="text-slate-500">Tax ({{ number_format((float) $invoice->tax_rate, 2) }}%)</dt>
-                        <dd class="font-medium text-slate-900 tabular-nums">{{ number_format((float) $invoice->tax_amount, 2) }}</dd>
+                        <dt class="text-slate-500">{{ $taxLabel }}</dt>
+                        <dd class="font-medium text-slate-900 tabular-nums">{{ number_format($taxValue, 2) }}</dd>
                     </div>
-                @endif
+                @endforeach
                 <div class="flex justify-between border-t border-slate-200 pt-1.5 mt-1.5">
                     <dt class="font-semibold text-slate-900">Total</dt>
                     <dd class="font-semibold text-slate-900 tabular-nums">{{ number_format((float) $invoice->total, 2) }}</dd>

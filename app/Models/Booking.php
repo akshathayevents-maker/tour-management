@@ -88,6 +88,11 @@ class Booking extends Model
         return $this->hasMany(CustomerPayment::class)->chaperone()->orderByDesc('paid_at');
     }
 
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(CustomerRefund::class)->chaperone()->orderByDesc('refunded_at');
+    }
+
     public function instalments(): HasMany
     {
         return $this->hasMany(PaymentInstalment::class)->orderBy('due_on')->orderBy('id');
@@ -129,12 +134,24 @@ class Booking extends Model
     }
 
     /**
-     * Sum of valid (non-voided) customer payments — derived, never
-     * stored, so it can never drift from the actual payment records.
+     * What the customer has paid and not been given back: valid payments
+     * less valid refunds. Derived, never stored, so it can never drift
+     * from the actual payment records.
      */
     public function totalPaid(): float
     {
+        return round($this->totalReceived() - $this->totalRefunded(), 2);
+    }
+
+    /** Every valid payment, before refunds. */
+    public function totalReceived(): float
+    {
         return (float) $this->payments->whereNull('voided_at')->sum('amount');
+    }
+
+    public function totalRefunded(): float
+    {
+        return (float) $this->refunds->whereNull('voided_at')->sum('amount');
     }
 
     /**
@@ -204,7 +221,8 @@ class Booking extends Model
     /** Received so far, in SQL. */
     public static function paidSql(): string
     {
-        return '(select coalesce(sum(cp.amount), 0) from customer_payments cp where cp.booking_id = bookings.id and cp.voided_at is null)';
+        return '((select coalesce(sum(cp.amount), 0) from customer_payments cp where cp.booking_id = bookings.id and cp.voided_at is null)'
+            .' - (select coalesce(sum(cr.amount), 0) from customer_refunds cr where cr.booking_id = bookings.id and cr.voided_at is null))';
     }
 
     /** Planned to be paid before one bound date, in SQL. */

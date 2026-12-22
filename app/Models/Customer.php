@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'phone', 'email', 'whatsapp', 'city', 'country', 'notes', 'owner_id'])]
+#[Fillable(['name', 'phone', 'email', 'whatsapp', 'city', 'country', 'notes', 'owner_id', 'billing_name', 'gstin', 'state_code', 'billing_address'])]
 class Customer extends Model
 {
     use BelongsToCompany, HasCompanyNumber, HasFactory, HasOwner, SoftDeletes;
