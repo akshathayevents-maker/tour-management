@@ -7,8 +7,10 @@ use App\Models\TripDocument;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** ID proofs, tickets and confirmations kept with a trip. */
@@ -35,8 +37,10 @@ class TripDocumentController extends Controller
         }
 
         $file = $validated['document'];
-        // A random name inside the company's own folder: the original name is only ever shown, never used as a path.
-        $path = $file->store("trip-documents/{$trip->company_id}/{$trip->id}", TripDocument::DISK);
+        // Encrypted, under a random name inside the company's own folder: the
+        // original name is only ever shown, never used as a path.
+        $contents = file_get_contents($file->getRealPath());
+        $path = $contents === false ? null : TripDocument::storeEncrypted($contents, "trip-documents/{$trip->company_id}/{$trip->id}");
 
         if (! $path) {
             throw ValidationException::withMessages(['document' => 'The file could not be saved. Please try again.']);
@@ -45,10 +49,11 @@ class TripDocumentController extends Controller
         $document = $trip->documents()->create([
             'kind' => $validated['kind'],
             'label' => $validated['label'] ?? null,
-            'original_name' => mb_substr(basename($file->getClientOriginalName()), 0, 255) ?: 'file',
+            'original_name' => mb_substr(preg_replace('/[\x00-\x1F\x7F\/\\\\]+/u', '_', basename($file->getClientOriginalName())), 0, 255) ?: 'file',
             'path' => $path,
             'mime' => $file->getMimeType() ?: 'application/octet-stream',
             'size' => $file->getSize(),
+            'encrypted' => true,
         ]);
 
         // Never log the file name: ID proofs carry people's names and numbers.
@@ -65,13 +70,27 @@ class TripDocumentController extends Controller
 
         abort_unless(Storage::disk(TripDocument::DISK)->exists($tripDocument->path), 404);
 
-        $inline = $tripDocument->opensInBrowser();
+        $contents = $tripDocument->contents();
+        abort_if($contents === null, 404);
 
-        return Storage::disk(TripDocument::DISK)->response($tripDocument->path, $tripDocument->original_name, [
+        // Who opened which ID proof is worth knowing; the file name is not logged.
+        activity()->performedOn($tripDocument->trip)->causedBy(request()->user())
+            ->log("Document opened: {$tripDocument->kindLabel()}.");
+
+        $inline = $tripDocument->opensInBrowser();
+        $name = str_replace(['/', '\\'], '_', $tripDocument->original_name);
+        $fallback = preg_replace('/[^A-Za-z0-9._ -]/', '_', Str::ascii($name)) ?: 'file';
+        $disposition = HeaderUtils::makeDisposition($inline ? 'inline' : 'attachment', $name, $fallback);
+
+        return response()->stream(function () use ($contents) {
+            echo $contents;
+        }, 200, [
             'Content-Type' => $inline ? $tripDocument->mime : 'application/octet-stream',
+            'Content-Length' => strlen($contents),
+            'Content-Disposition' => $disposition,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
-        ], $inline ? 'inline' : 'attachment');
+        ]);
     }
 
     public function destroy(TripDocument $tripDocument): RedirectResponse

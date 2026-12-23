@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Company;
 
 use App\Http\Requests\Concerns\CollectsBillingDetails;
+use App\Models\TripDocument;
 use App\Rules\Gstin;
 use App\Support\Gst;
 use App\Support\Upi;
@@ -38,6 +39,7 @@ class UpdateCompanySettingsRequest extends FormRequest
             'default_tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'sac_code' => ['nullable', 'string', 'regex:/^[0-9]{4,8}$/'],
             'upi_id' => ['nullable', 'string', 'max:100', 'regex:'.Upi::PATTERN],
+            'document_retention_days' => ['nullable', 'integer', Rule::in(TripDocument::RETENTION_CHOICES)],
         ];
     }
 

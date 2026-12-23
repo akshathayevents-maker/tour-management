@@ -94,6 +94,7 @@
                         <svg class="h-4 w-4 shrink-0 app-nav-label" style="color: #6E7A9E;" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" /></svg>
                     </summary>
                     <div class="absolute left-0 bottom-full mb-2 w-full bg-white rounded-lg shadow-lg border border-slate-200 py-1.5 text-sm z-20">
+                        <a href="{{ route('account.edit') }}" class="block px-3.5 py-2 text-slate-600 hover:bg-slate-50">My account</a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="block w-full text-left px-3.5 py-2 text-slate-600 hover:bg-slate-50">Log out</button>
@@ -146,6 +147,7 @@
                                 <p class="text-sm font-medium text-slate-700 truncate">{{ auth()->user()->name }}</p>
                                 <p class="text-xs text-slate-400 truncate">{{ $brand }}</p>
                             </div>
+                            <a href="{{ route('account.edit') }}" class="block px-3.5 py-2 text-slate-600 hover:bg-slate-50">My account</a>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
                                 <button type="submit" class="block w-full text-left px-3.5 py-2 text-slate-600 hover:bg-slate-50">Log out</button>

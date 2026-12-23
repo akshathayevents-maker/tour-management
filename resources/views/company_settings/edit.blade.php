@@ -37,6 +37,23 @@
                     </div>
                 </x-fm.panel>
 
+                <x-fm.panel tone="is-neutral" icon="checklist" title="Trip files (ID proofs, tickets)" optional>
+                    <div class="fm-grid">
+                        @php $keep = old('document_retention_days', $company->document_retention_days); @endphp
+                        <div class="fm-field is-wide">
+                            <label for="document_retention_days" class="bk-label">Delete them automatically</label>
+                            <select id="document_retention_days" name="document_retention_days" class="bk-input">
+                                <option value="">Never: keep until someone removes them</option>
+                                @foreach (\App\Models\TripDocument::RETENTION_CHOICES as $days)
+                                    <option value="{{ $days }}" @selected((string) $keep === (string) $days)>{{ $days }} days after the trip ends</option>
+                                @endforeach
+                            </select>
+                            <x-fm.error name="document_retention_days" />
+                            <p class="fm-note">ID proofs carry people's personal details. Keeping them only as long as you need them protects your customers. Files are stored encrypted either way.</p>
+                        </div>
+                    </div>
+                </x-fm.panel>
+
                 <x-fm.panel tone="is-opportunities" icon="checklist" title="Standard quotation terms" optional>
                     <div class="fm-grid">
                         <x-fm.field name="quotation_terms" label="Terms" type="textarea" wide rows="10" :value="$company->quotation_terms" maxlength="5000"

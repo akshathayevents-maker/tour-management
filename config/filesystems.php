@@ -38,6 +38,16 @@ return [
             'report' => false,
         ],
 
+        // Where backups go. On the live server point BACKUP_DISKS at an
+        // off-site disk (such as s3) as well, so a dead server takes no backup with it.
+        'backups' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_PATH', storage_path('app/backups')),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

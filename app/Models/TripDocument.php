@@ -7,10 +7,12 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** A file kept with a trip. Stored on the private disk and only served to the trip's own company. */
-#[Fillable(['kind', 'label', 'original_name', 'path', 'mime', 'size'])]
+#[Fillable(['kind', 'label', 'original_name', 'path', 'mime', 'size', 'encrypted'])]
 class TripDocument extends Model
 {
     use BelongsToCompany, HasFactory;
@@ -31,6 +33,35 @@ class TripDocument extends Model
     public const MAX_KB = 10240;
 
     public const MAX_PER_TRIP = 60;
+
+    /** How long a company may keep files after the trip ends. Null keeps them until removed. */
+    public const RETENTION_CHOICES = [30, 90, 180, 365];
+
+    protected function casts(): array
+    {
+        return ['encrypted' => 'boolean', 'size' => 'integer'];
+    }
+
+    /** Saves the file's bytes encrypted with the app key, under a random name. */
+    public static function storeEncrypted(string $contents, string $folder): string
+    {
+        $path = trim($folder, '/').'/'.Str::random(40).'.enc';
+        Storage::disk(self::DISK)->put($path, Crypt::encryptString($contents));
+
+        return $path;
+    }
+
+    /** The original bytes, whether the file was saved encrypted or, before encryption came in, as it was. */
+    public function contents(): ?string
+    {
+        $stored = Storage::disk(self::DISK)->get($this->path);
+
+        if ($stored === null) {
+            return null;
+        }
+
+        return $this->encrypted ? Crypt::decryptString($stored) : $stored;
+    }
 
     protected static function booted(): void
     {

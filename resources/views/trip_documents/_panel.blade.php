@@ -9,7 +9,8 @@
 <details class="bk-optional" id="documents" @if ($documents->isNotEmpty() || $uploadFailed) open @endif>
     <summary><b>Documents</b> <span class="bk-pill-tag">Optional</span> <small>{{ $documents->isNotEmpty() ? $documents->count().' '.Str::plural('file', $documents->count()).' kept' : 'ID proofs, tickets, hotel confirmations' }}</small></summary>
 <section class="dash-panel is-neutral bk-sec doc-panel" aria-label="Documents">
-    <p class="fm-note doc-private">Only people in your company can open these files.</p>
+    @php $keepDays = $trip->company?->document_retention_days; @endphp
+    <p class="fm-note doc-private">Only people in your company can open these files. They are stored encrypted{{ $keepDays ? ' and deleted '.$keepDays.' days after the trip ends' : '' }}.</p>
 
     @if ($documents->isEmpty())
         <p class="dash-none">No files yet.</p>

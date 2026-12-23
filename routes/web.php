@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Admin\CompanyController;
 use App\Http\Controllers\Admin\UserController;
@@ -73,6 +74,8 @@ Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:10,1,login');
+    Route::get('login/two-factor', [AuthenticatedSessionController::class, 'twoFactorForm'])->name('login.two-factor');
+    Route::post('login/two-factor', [AuthenticatedSessionController::class, 'twoFactor'])->middleware('throttle:10,1,login-code');
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('reset-password', [NewPasswordController::class, 'store'])
@@ -84,6 +87,17 @@ Route::middleware('auth')->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    // Each person's own sign-in safety: password, two-step login, signed-in devices.
+    Route::get('account', [AccountController::class, 'edit'])->name('account.edit');
+    Route::middleware('throttle:10,1,account')->group(function () {
+        Route::put('account/password', [AccountController::class, 'password'])->name('account.password');
+        Route::post('account/two-factor', [AccountController::class, 'startTwoFactor'])->name('account.two-factor.start');
+        Route::post('account/two-factor/confirm', [AccountController::class, 'confirmTwoFactor'])->name('account.two-factor.confirm');
+        Route::delete('account/two-factor', [AccountController::class, 'disableTwoFactor'])->name('account.two-factor.disable');
+        Route::post('account/recovery-codes', [AccountController::class, 'recoveryCodes'])->name('account.recovery-codes');
+        Route::delete('account/sessions', [AccountController::class, 'signOutOthers'])->name('account.sessions.destroy');
+    });
     Route::get('activity', ActivityLogController::class)->name('activity.index');
     Route::get('money', MoneyController::class)->name('money');
 
