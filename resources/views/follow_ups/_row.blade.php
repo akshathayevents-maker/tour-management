@@ -6,10 +6,11 @@
         $subject instanceof \App\Models\Enquiry => ['Enquiry', 'amber'],
         $subject instanceof \App\Models\Trip => ['Trip', 'navy'],
         $subject instanceof \App\Models\Customer => ['Customer', 'green'],
+        $subject instanceof \App\Models\Contact => ['Contact', 'purple'],
         default => ['Removed record', 'slate'],
     };
     $person = $subject instanceof \App\Models\Enquiry || $subject instanceof \App\Models\Trip ? $subject->customer : $subject;
-    $destination = $subject instanceof \App\Models\Customer ? null : $subject?->destination;
+    $destination = $subject instanceof \App\Models\Customer || $subject instanceof \App\Models\Contact ? null : $subject?->destination;
     $tomorrow = $followUp->due_at->copy()->setDateFrom(now()->addDay());
 @endphp
 

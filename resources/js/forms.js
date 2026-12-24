@@ -156,6 +156,18 @@ function setUpForm(form) {
                 link.textContent = `${item.name} (${item.kind.toLowerCase()})`;
                 note.append(link);
 
+                const referrer = input.closest('[data-fm-referrer]');
+                if (referrer && item.choice) {
+                    const use = document.createElement('button');
+                    use.type = 'button';
+                    use.className = 'bk-btn is-small';
+                    use.textContent = `Use ${item.name}`;
+                    use.addEventListener('click', () => referrer.dispatchEvent(new CustomEvent('fm:use', {
+                        detail: { id: item.choice, title: item.name, meta: `${item.kind} · ${input.value}` },
+                    })));
+                    note.append(' ', use);
+                }
+
                 const customer = input.closest('[data-fm-customer]');
                 if (customer && item.kind === 'Customer') {
                     const use = document.createElement('button');
@@ -340,6 +352,49 @@ function setUpForm(form) {
         });
     });
 
+    // "Who referred them": a saved contact or customer, or a new contact typed in here.
+    form.querySelectorAll('[data-fm-referrer]').forEach((box) => {
+        const picker = box.querySelector('[data-fm-picker]');
+        const existing = box.querySelector('[data-referrer-existing]');
+        const fields = box.querySelector('[data-referrer-fields]');
+        const details = box.querySelector('[data-referrer-details]');
+        const name = box.querySelector('[name="new_referrer_name"]');
+        const phone = box.querySelector('[name="new_referrer_phone"]');
+        const value = picker.querySelector('[data-picker-value]');
+
+        // Type, campaign and notes only mean something once someone is named.
+        const sync = () => { if (details) details.hidden = !(value.value || !fields.hidden); };
+        const show = (adding) => {
+            existing.hidden = adding;
+            fields.hidden = !adding;
+            name.required = adding;
+            if (!adding) name.value = phone.value = '';
+            if (adding) picker.choose(null, false);
+            sync();
+            refresh();
+        };
+        name.required = !fields.hidden;
+
+        box.querySelector('[data-referrer-new]').addEventListener('click', () => {
+            const typed = picker.query();
+            show(true);
+            if (/^[+\d][\d\s()-]{3,}$/.test(typed)) setValue(phone, typed);
+            else if (typed) setValue(name, typed);
+            (name.value ? phone : name).focus();
+        });
+        box.querySelector('[data-referrer-back]').addEventListener('click', () => {
+            show(false);
+            picker.querySelector('[role="combobox"]').focus();
+        });
+        box.addEventListener('fm:use', (event) => {
+            show(false);
+            picker.choose(event.detail);
+        });
+        // The picker shows or hides its "chosen" card whenever the choice changes.
+        new MutationObserver(sync).observe(picker.querySelector('[data-picker-chosen]'), { attributes: true, attributeFilter: ['hidden'] });
+        sync();
+    });
+
     /* ---- Booking: planned trip or new trip ---- */
 
     const modes = form.querySelector('[data-fm-modes]');
@@ -451,7 +506,7 @@ function setUpForm(form) {
         });
         form.querySelectorAll('[data-fm-picker]').forEach((picker) => {
             const value = picker.querySelector('[data-picker-value]');
-            if (value.matches(':disabled') || value.value || picker.closest('[hidden]')) return;
+            if (value.matches(':disabled') || value.value || picker.closest('[hidden]') || picker.hasAttribute('data-optional')) return;
             bad.set(value.name, { el: picker.querySelector('[role="combobox"]'), message: `Choose a ${picker.dataset.noun} first.` });
         });
 

@@ -44,6 +44,14 @@
             @if ($whatsApp) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn is-main">WhatsApp</a> @endif
             <a href="{{ route('suppliers.statement', $supplier) }}" class="bk-hero-btn">Statement</a>
             <a href="{{ route('suppliers.edit', $supplier) }}" class="bk-hero-btn">Edit</a>
+            @if ($supplierContact = $supplier->contact)
+                <a href="{{ route('contacts.show', $supplierContact) }}" class="bk-hero-btn">Open in Contacts</a>
+            @else
+                <form method="POST" action="{{ route('contacts.from-supplier', $supplier) }}">
+                    @csrf
+                    <button class="bk-hero-btn" title="Track referrals and conversations with them">Add to Contacts</button>
+                </form>
+            @endif
         </div>
         @if ($supplier->notes) <p class="cust-note"><b>Note</b> {{ $supplier->notes }}</p> @endif
     </header>

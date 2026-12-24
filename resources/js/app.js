@@ -40,6 +40,24 @@ document.addEventListener('click', (event) => {
     if (button) button.form.elements[button.dataset.setName].value = button.dataset.setValue;
 });
 
+// A button names the dialog it opens; anything marked data-dialog-close inside shuts it.
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-dialog-open]');
+    if (opener) {
+        const dialog = document.getElementById(opener.dataset.dialogOpen);
+        if (dialog) {
+            event.preventDefault();
+            dialog.showModal();
+            dialog.querySelector('[autofocus], input:not([type="hidden"])')?.focus();
+        }
+        return;
+    }
+    if (event.target.closest('[data-dialog-close]')) event.target.closest('dialog')?.close();
+});
+
+// A dialog whose form came back with mistakes opens again, showing them.
+document.querySelectorAll('dialog[data-dialog-auto]').forEach((dialog) => dialog.showModal());
+
 // Global duplicate-submission guard: disables submit controls while a form
 // request is in flight, and restores them on back/forward-cache restore.
 // Skips forms that already had their submission cancelled (e.g. a dismissed

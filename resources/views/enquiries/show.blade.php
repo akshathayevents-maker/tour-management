@@ -146,6 +146,7 @@
         <div class="bk-col">
             {{-- The live booking is the trip page itself: only quotations and cancelled bookings need listing here. --}}
             @if ($trip && ($trip->quotation || $trip->bookings->contains(fn ($booking) => ! $booking->isBillable()))) @include('trips._price', ['budget' => $enquiry->budget]) @endif
+            @include('enquiries._referral')
             @include('follow_ups._panel', ['subjectType' => 'enquiry', 'subjectId' => $enquiry->id, 'hideSubject' => true])
         </div>
     </div>

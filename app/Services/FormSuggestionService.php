@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\BookingStatus;
 use App\Enums\SupplierType;
 use App\Enums\TripStatus;
+use App\Models\Contact;
 use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\Lead;
@@ -240,6 +241,24 @@ class FormSuggestionService
         $customerId = $kind === 'customer' ? $except : $lead?->customer_id;
         $found = collect();
         $digits = substr(preg_replace('/\D/', '', $phone), -10);
+
+        if ($kind === 'contact') {
+            if (strlen($digits) < 7) {
+                return $found;
+            }
+            $contacts = $this->byDigits(Contact::query()->when($except, fn (Builder $query) => $query->whereKeyNot($except)), $digits)->limit(2)->get();
+
+            // A customer or supplier with the number is the same person: link, do not copy.
+            return $contacts->map(fn (Contact $contact) => [
+                'kind' => $contact->is_active ? 'Contact' : 'Inactive contact', 'name' => $contact->name,
+                'url' => route('contacts.show', $contact), 'choice' => $contact->is_active ? 'contact:'.$contact->id : null,
+            ])
+                ->concat($this->byDigits(Customer::query()->whereNotIn('id', $contacts->pluck('customer_id')->filter()), $digits)->limit(2)->get()
+                    ->map(fn (Customer $customer) => ['kind' => 'Customer', 'id' => $customer->id, 'name' => $customer->name, 'url' => route('customers.show', $customer), 'choice' => 'customer:'.$customer->id]))
+                ->concat($this->byDigits(Supplier::query()->whereNotIn('id', $contacts->pluck('supplier_id')->filter()), $digits)->limit(1)->get()
+                    ->map(fn (Supplier $supplier) => ['kind' => 'Supplier', 'name' => $supplier->name, 'url' => route('suppliers.show', $supplier)]))
+                ->values();
+        }
 
         if ($kind === 'supplier') {
             if (strlen($digits) >= 7) {

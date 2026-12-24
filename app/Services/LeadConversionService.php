@@ -58,6 +58,7 @@ class LeadConversionService
                     'adults' => $lead->travellers_count,
                     'budget' => $lead->budget,
                     'notes' => $lead->notes,
+                    ...$this->attribution($lead, $customer),
                 ]);
 
                 activity()->performedOn($enquiry)->causedBy(request()->user())
@@ -66,5 +67,22 @@ class LeadConversionService
 
             return $customer;
         });
+    }
+
+    /**
+     * Where the lead came from travels with it: its source always, and who
+     * referred it, unless that was the customer themself.
+     */
+    private function attribution(Lead $lead, Customer $customer): array
+    {
+        $referrer = $lead->referrer;
+        $credited = $referrer && $referrer->customer_id !== $customer->id;
+
+        return [
+            'source' => $lead->source,
+            'campaign' => $lead->campaign,
+            'referred_by_contact_id' => $credited ? $referrer->id : null,
+            'referral_type' => $credited ? $referrer->category->referralType() : null,
+        ];
     }
 }

@@ -2,9 +2,9 @@
     Search-as-you-type picker. Opens with a short list so the common case is
     a single tap. `initial` is ['items' => …, 'total' => …].
 --}}
-@props(['name', 'label', 'url', 'initial', 'selected' => null, 'placeholder', 'noun', 'listTitle', 'emptyText'])
+@props(['name', 'label', 'url', 'initial', 'selected' => null, 'placeholder', 'noun', 'listTitle', 'emptyText', 'required' => true])
 
-<div class="fm-picker" data-fm-picker data-url="{{ $url }}" data-noun="{{ $noun }}" data-list-title="{{ $listTitle }}" data-empty="{{ $emptyText }}">
+<div class="fm-picker" data-fm-picker @unless ($required) data-optional @endunless data-url="{{ $url }}" data-noun="{{ $noun }}" data-list-title="{{ $listTitle }}" data-empty="{{ $emptyText }}">
     <input type="hidden" name="{{ $name }}" value="{{ $selected['id'] ?? '' }}" data-picker-value>
     <script type="application/json" data-picker-data>@json(['initial' => $initial, 'selected' => $selected])</script>
 
@@ -18,7 +18,7 @@
     <p class="fm-warn" data-picker-warn hidden></p>
 
     <div data-picker-search @if ($selected) hidden @endif>
-        <label for="{{ $name }}-search" class="bk-label">{{ $label }}<span class="fm-req" aria-hidden="true"> *</span></label>
+        <label for="{{ $name }}-search" class="bk-label">{{ $label }}@if ($required)<span class="fm-req" aria-hidden="true"> *</span>@endif</label>
         <input id="{{ $name }}-search" type="text" class="bk-input" placeholder="{{ $placeholder }}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
             role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="{{ $name }}-options" aria-describedby="{{ $name }}-error">
         <p class="fm-sub" data-picker-status aria-live="polite"></p>

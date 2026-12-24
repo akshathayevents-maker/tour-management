@@ -80,6 +80,10 @@
             </div>
         </x-fm.panel>
 
+        <x-fm.panel tone="is-departures" icon="people" title="How they found you" sub="Credit the contact or customer who sent them" optional>
+            <x-fm.referral :referral="$referral" :record="$enquiry" />
+        </x-fm.panel>
+
         <x-slot:side>
         <x-fm.panel tone="is-invoices" icon="services" title="Stay, food and transport" optional>
             <div class="fm-grid">

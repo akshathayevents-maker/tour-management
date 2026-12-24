@@ -6,6 +6,8 @@ use App\Models\Booking;
 use App\Models\BookingChecklistItem;
 use App\Models\BookingItem;
 use App\Models\Company;
+use App\Models\Contact;
+use App\Models\ContactInteraction;
 use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
@@ -21,6 +23,7 @@ use App\Models\Lead;
 use App\Models\Quotation;
 use App\Models\QuotationLineItem;
 use App\Models\QuotationVersion;
+use App\Models\ReferralCommission;
 use App\Models\Supplier;
 use App\Models\SupplierAvailability;
 use App\Models\SupplierPayment;
@@ -108,6 +111,9 @@ class CompanyIsolationTest extends TestCase
             'bookingChecklistItem' => $make(BookingChecklistItem::class, ['booking_id' => $booking->id]),
             'traveller' => $make(Traveller::class, ['trip_id' => $trip->id]),
             'followUp' => $make(FollowUp::class, ['followupable_type' => Customer::class, 'followupable_id' => $customer->id]),
+            'contact' => $contact = $make(Contact::class),
+            'contactInteraction' => $make(ContactInteraction::class, ['contact_id' => $contact->id]),
+            'referralCommission' => $make(ReferralCommission::class, ['contact_id' => $contact->id, 'enquiry_id' => $enquiry->id]),
         ];
     }
 

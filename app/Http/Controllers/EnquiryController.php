@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
 use App\Services\FormSuggestionService;
+use App\Services\ReferrerService;
 use App\Services\SalesStageService;
 use App\Services\SupplierAvailabilityService;
 use App\Services\TripJourneyService;
@@ -134,6 +135,7 @@ class EnquiryController extends Controller
             'customers' => $suggestions->customers(),
             'destinations' => $suggestions->destinations(),
             'hotels' => $suggestions->chosenHotels($request),
+            'referral' => app(ReferrerService::class)->formData($request->session()->hasOldInput() ? old('referrer') : $request->query('referrer')),
         ]);
     }
 
@@ -141,7 +143,8 @@ class EnquiryController extends Controller
     {
         $enquiry = DB::transaction(function () use ($request, $sales) {
             $enquiry = Enquiry::create([
-                ...$request->enquiryFields(except: [...StoreEnquiryRequest::NEW_CUSTOMER_FIELDS, 'follow_up_on']),
+                ...$request->enquiryFields(except: [...StoreEnquiryRequest::NEW_CUSTOMER_FIELDS, ...StoreEnquiryRequest::REFERRAL_INPUTS, ...StoreEnquiryRequest::REFERRAL_COLUMNS, 'follow_up_on']),
+                ...$request->referralFields($request->referrerContact()),
                 'customer_id' => $request->resolveCustomerId(),
             ]);
             $enquiry->hotels()->sync($request->hotelIds() ?? []);
@@ -153,6 +156,9 @@ class EnquiryController extends Controller
 
         activity()->performedOn($enquiry)->causedBy(request()->user())
             ->log("Enquiry for \"{$enquiry->destination}\" created.");
+        if ($enquiry->referrer) {
+            activity()->performedOn($enquiry)->causedBy(request()->user())->log("Referred by {$enquiry->referrer->name}.");
+        }
 
         return redirect()
             ->route('enquiries.show', $enquiry)
@@ -164,7 +170,7 @@ class EnquiryController extends Controller
         $this->authorize('view', $enquiry);
 
         $enquiry->load([
-            'customer', 'owner', 'lead', 'hotels', 'trip.travellers', 'trip.itinerary.days.items',
+            'customer', 'owner', 'lead', 'hotels', 'referrer', 'commission', 'trip.travellers', 'trip.itinerary.days.items',
             'trip.quotation.versions.lineItems', 'trip.bookings.items', 'trip.bookings.payments', 'trip.bookings.refunds', 'trip.bookings.invoices',
         ]);
 
@@ -197,13 +203,24 @@ class EnquiryController extends Controller
             'enquiry' => $enquiry->load('customer'),
             'destinations' => $suggestions->destinations(),
             'hotels' => $suggestions->chosenHotels($request, $enquiry),
+            'referral' => app(ReferrerService::class)->formData($request->session()->hasOldInput()
+                ? old('referrer')
+                : ($enquiry->referred_by_contact_id ? 'contact:'.$enquiry->referred_by_contact_id : null)),
         ]);
     }
 
     public function update(UpdateEnquiryRequest $request, Enquiry $enquiry, SalesStageService $sales): RedirectResponse
     {
         DB::transaction(function () use ($request, $enquiry, $sales) {
-            $this->saveWithStatus($enquiry, $request->enquiryFields(), $sales);
+            $fields = $request->enquiryFields(except: [...UpdateEnquiryRequest::REFERRAL_INPUTS, ...UpdateEnquiryRequest::REFERRAL_COLUMNS, 'referral_shown']);
+            $before = $enquiry->referred_by_contact_id;
+            $this->saveWithStatus($enquiry, $request->changesReferral() ? [...$fields, ...$request->referralFields($request->referrerContact())] : $fields, $sales);
+
+            if ($enquiry->referred_by_contact_id !== $before) {
+                activity()->performedOn($enquiry)->causedBy($request->user())->log($enquiry->referred_by_contact_id
+                    ? "Referral credited to {$enquiry->referrer()->first()?->name}."
+                    : 'Referral credit removed.');
+            }
 
             if (($hotels = $request->hotelIds()) !== null) {
                 $enquiry->hotels()->sync($hotels);

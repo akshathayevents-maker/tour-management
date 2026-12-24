@@ -65,6 +65,7 @@ class FollowUp extends Model
             $this->followupable instanceof Lead => "Lead: {$this->followupable->name}",
             $this->followupable instanceof Enquiry => "Enquiry: {$this->followupable->destination}",
             $this->followupable instanceof Trip => "Trip: {$this->followupable->destination}",
+            $this->followupable instanceof Contact => "Contact: {$this->followupable->name}",
             default => 'Unknown',
         };
     }
@@ -76,6 +77,7 @@ class FollowUp extends Model
             $this->followupable instanceof Lead => route('leads.show', $this->followupable),
             $this->followupable instanceof Enquiry => route('enquiries.show', $this->followupable),
             $this->followupable instanceof Trip => route('trips.show', $this->followupable),
+            $this->followupable instanceof Contact => route('contacts.show', $this->followupable),
             default => '#',
         };
     }
@@ -85,7 +87,7 @@ class FollowUp extends Model
     {
         return blank($owner) ? $query : $query->whereHasMorph(
             'followupable',
-            [Lead::class, Customer::class, Enquiry::class, Trip::class],
+            [Lead::class, Customer::class, Enquiry::class, Trip::class, Contact::class],
             fn (Builder $subject) => $subject->ownedBy($owner),
         );
     }

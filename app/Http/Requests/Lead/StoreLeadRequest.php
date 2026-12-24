@@ -3,16 +3,18 @@
 namespace App\Http\Requests\Lead;
 
 use App\Enums\LeadSource;
+use App\Http\Requests\Concerns\CollectsReferral;
 use App\Http\Requests\Concerns\SchedulesFirstFollowUp;
 use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Validator;
 
 class StoreLeadRequest extends FormRequest
 {
-    use SchedulesFirstFollowUp;
+    use CollectsReferral, SchedulesFirstFollowUp;
 
     public function authorize(): bool
     {
@@ -32,6 +34,27 @@ class StoreLeadRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:5000'],
             'owner_id' => ['nullable', Rule::exists(User::class, 'id')->where('company_id', $this->user()->company_id)->where('is_active', true)],
             ...$this->followUpRules(),
+            ...$this->referralRules(withSource: false),
+        ];
+    }
+
+    public function messages(): array
+    {
+        return $this->referralMessages();
+    }
+
+    public function after(): array
+    {
+        return [fn (Validator $validator) => $this->checkReferrer($validator, null)];
+    }
+
+    /** The lead's own columns, with the referral's. Call inside the save's transaction. */
+    public function leadFields(): array
+    {
+        return [
+            ...$this->safe()->except(['follow_up_on', ...self::REFERRAL_INPUTS, 'referral_type', 'referral_notes', 'campaign']),
+            'referred_by_contact_id' => $this->referrerContact()?->id,
+            'campaign' => $this->string('campaign')->squish()->value() ?: null,
         ];
     }
 }

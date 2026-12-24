@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'phone', 'source', 'destination', 'travel_month', 'travellers_count', 'budget', 'notes', 'status', 'lost_reason', 'owner_id'])]
+#[Fillable(['name', 'phone', 'source', 'destination', 'travel_month', 'travellers_count', 'budget', 'notes', 'status', 'lost_reason', 'owner_id', 'referred_by_contact_id', 'campaign'])]
 class Lead extends Model
 {
     use BelongsToCompany, HasCompanyNumber, HasFactory, HasOwner, SoftDeletes;
@@ -29,6 +29,11 @@ class Lead extends Model
             'converted_at' => 'datetime',
             'budget' => 'decimal:2',
         ];
+    }
+
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'referred_by_contact_id');
     }
 
     public function customer(): BelongsTo

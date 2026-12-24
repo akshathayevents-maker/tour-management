@@ -10,6 +10,7 @@ use App\Models\Lead;
 use App\Services\FormSuggestionService;
 use App\Services\LeadConversionService;
 use App\Services\OwnershipService;
+use App\Services\ReferrerService;
 use App\Services\TripJourneyService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -78,13 +79,17 @@ class LeadController extends Controller
     {
         $this->authorize('create', Lead::class);
 
-        return view('leads.create', ['destinations' => $suggestions->destinations(), 'staff' => $ownership->staff()]);
+        return view('leads.create', [
+            'destinations' => $suggestions->destinations(),
+            'staff' => $ownership->staff(),
+            'referral' => app(ReferrerService::class)->formData(old('referrer', request()->query('referrer'))),
+        ]);
     }
 
     public function store(StoreLeadRequest $request): RedirectResponse
     {
         $lead = DB::transaction(function () use ($request) {
-            $lead = Lead::create($request->safe()->except('follow_up_on'));
+            $lead = Lead::create($request->leadFields());
             $request->scheduleFirstFollowUp($lead, 'First call');
 
             return $lead;
@@ -127,14 +132,20 @@ class LeadController extends Controller
     {
         $this->authorize('update', $lead);
 
-        return view('leads.edit', ['lead' => $lead, 'destinations' => $suggestions->destinations()]);
+        $saved = $lead->referred_by_contact_id ? 'contact:'.$lead->referred_by_contact_id : null;
+
+        return view('leads.edit', [
+            'lead' => $lead,
+            'destinations' => $suggestions->destinations(),
+            'referral' => app(ReferrerService::class)->formData(session()->hasOldInput() ? old('referrer') : $saved),
+        ]);
     }
 
     public function update(UpdateLeadRequest $request, Lead $lead): RedirectResponse
     {
         $originalStatus = $lead->status;
 
-        $lead->update($request->validated());
+        DB::transaction(fn () => $lead->update($request->leadFields()));
 
         if ($lead->status === LeadStatus::Lost && $originalStatus !== LeadStatus::Lost) {
             activity()->performedOn($lead)->causedBy(request()->user())

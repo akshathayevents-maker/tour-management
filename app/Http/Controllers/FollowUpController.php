@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\FollowUpStatus;
 use App\Http\Requests\FollowUp\RescheduleFollowUpRequest;
 use App\Http\Requests\FollowUp\StoreFollowUpRequest;
+use App\Models\Contact;
 use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\FollowUp;
@@ -30,6 +31,7 @@ class FollowUpController extends Controller
                 Customer::class => ['owner'],
                 Enquiry::class => ['customer', 'owner'],
                 Trip::class => ['customer', 'owner'],
+                Contact::class => ['owner'],
             ])])
             ->when($request->filled('q'), fn ($q) => $q->where(function ($q) use ($request) {
                 $term = "%{$request->string('q')}%";
@@ -37,7 +39,7 @@ class FollowUpController extends Controller
 
                 $q->whereLike('reason', $term)
                     ->orWhereLike('notes', $term)
-                    ->orWhereHasMorph('followupable', [Customer::class], fn ($q) => $q->where($person))
+                    ->orWhereHasMorph('followupable', [Customer::class, Contact::class], fn ($q) => $q->where($person))
                     ->orWhereHasMorph('followupable', [Lead::class], fn ($q) => $q
                         ->where(fn ($q) => $q->where($person)->orWhereLike('destination', $term)))
                     ->orWhereHasMorph('followupable', [Enquiry::class, Trip::class], fn ($q) => $q

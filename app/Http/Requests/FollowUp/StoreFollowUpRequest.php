@@ -2,7 +2,12 @@
 
 namespace App\Http\Requests\FollowUp;
 
+use App\Models\Contact;
+use App\Models\Customer;
+use App\Models\Enquiry;
 use App\Models\FollowUp;
+use App\Models\Lead;
+use App\Models\Trip;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,10 +18,11 @@ class StoreFollowUpRequest extends FormRequest
      * string from the client (that would let a request name any model).
      */
     public const SUBJECT_TYPES = [
-        'lead' => \App\Models\Lead::class,
-        'customer' => \App\Models\Customer::class,
-        'enquiry' => \App\Models\Enquiry::class,
-        'trip' => \App\Models\Trip::class,
+        'lead' => Lead::class,
+        'customer' => Customer::class,
+        'enquiry' => Enquiry::class,
+        'trip' => Trip::class,
+        'contact' => Contact::class,
     ];
 
     public function authorize(): bool

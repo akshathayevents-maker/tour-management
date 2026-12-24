@@ -10,6 +10,9 @@ use App\Http\Controllers\BookingChecklistItemController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BookingItemController;
 use App\Http\Controllers\CompanySettingsController;
+use App\Http\Controllers\ContactController;
+use App\Http\Controllers\ContactInsightsController;
+use App\Http\Controllers\ContactInteractionController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerPaymentController;
 use App\Http\Controllers\CustomerRefundController;
@@ -33,6 +36,7 @@ use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\QuotationLineItemController;
 use App\Http\Controllers\QuotationShareController;
 use App\Http\Controllers\QuotationVersionController;
+use App\Http\Controllers\ReferralCommissionController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SupplierAvailabilityController;
@@ -137,6 +141,20 @@ Route::middleware('auth')->group(function () {
         Route::get('hotels/lookup', [FormLookupController::class, 'hotels'])->name('hotels.lookup');
         Route::post('hotels/quick', [SupplierController::class, 'quickHotel'])->name('hotels.quick')->middleware('throttle:30,1');
         Route::get('duplicates', [FormLookupController::class, 'duplicates'])->name('duplicates.lookup');
+
+        // Contacts: who sends the business work. Fixed addresses before the resource.
+        Route::get('contacts/overview', [ContactInsightsController::class, 'overview'])->name('contacts.overview');
+        Route::get('contacts/referrals', [ContactInsightsController::class, 'referrals'])->name('contacts.referrals');
+        Route::get('contacts/lookup', [ContactController::class, 'lookup'])->name('contacts.lookup');
+        Route::resource('contacts', ContactController::class)->except(['destroy']);
+        Route::patch('contacts/{contact}/active', [ContactController::class, 'toggleActive'])->name('contacts.toggle-active');
+        Route::post('customers/{customer}/contact', [ContactController::class, 'fromCustomer'])->name('contacts.from-customer');
+        Route::post('suppliers/{supplier}/contact', [ContactController::class, 'fromSupplier'])->name('contacts.from-supplier');
+        Route::post('contacts/{contact}/interactions', [ContactInteractionController::class, 'store'])->middleware('throttle:60,1')->name('contact-interactions.store');
+        Route::delete('contact-interactions/{contactInteraction}', [ContactInteractionController::class, 'destroy'])->name('contact-interactions.destroy');
+        Route::post('enquiries/{enquiry}/commission', [ReferralCommissionController::class, 'store'])->name('referral-commissions.store');
+        Route::patch('referral-commissions/{referralCommission}', [ReferralCommissionController::class, 'update'])->name('referral-commissions.update');
+        Route::delete('referral-commissions/{referralCommission}', [ReferralCommissionController::class, 'destroy'])->name('referral-commissions.destroy');
 
         Route::resource('customers', CustomerController::class)->except(['destroy']);
         Route::resource('leads', LeadController::class)->except(['destroy']);

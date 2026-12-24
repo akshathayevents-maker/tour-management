@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['name', 'type', 'hotel_category', 'operating_location', 'phone', 'whatsapp', 'email', 'payment_terms', 'notes', 'is_active'])]
@@ -45,5 +46,11 @@ class Supplier extends Model
         return $destination !== null
             && $this->operating_location !== null
             && mb_strtolower(trim($this->operating_location)) === mb_strtolower(trim($destination));
+    }
+
+    /** The same person in Contacts, when they send work or are worth keeping in touch with. */
+    public function contact(): HasOne
+    {
+        return $this->hasOne(Contact::class);
     }
 }

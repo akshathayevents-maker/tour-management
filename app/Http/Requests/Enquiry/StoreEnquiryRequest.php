@@ -3,17 +3,19 @@
 namespace App\Http\Requests\Enquiry;
 
 use App\Http\Requests\Concerns\AcceptsNewCustomer;
+use App\Http\Requests\Concerns\CollectsReferral;
 use App\Http\Requests\Concerns\CollectsTravelWishes;
 use App\Http\Requests\Concerns\SchedulesFirstFollowUp;
 use App\Models\Enquiry;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class StoreEnquiryRequest extends FormRequest
 {
     use AcceptsNewCustomer {
         messages as customerMessages;
     }
-    use CollectsTravelWishes, SchedulesFirstFollowUp;
+    use CollectsReferral, CollectsTravelWishes, SchedulesFirstFollowUp;
 
     public function authorize(): bool
     {
@@ -31,11 +33,20 @@ class StoreEnquiryRequest extends FormRequest
             ...$this->wishRules(),
             'notes' => ['nullable', 'string', 'max:5000'],
             ...$this->followUpRules(),
+            ...$this->referralRules(),
         ];
     }
 
     public function messages(): array
     {
-        return [...$this->customerMessages(), ...$this->wishMessages()];
+        return [...$this->customerMessages(), ...$this->wishMessages(), ...$this->referralMessages()];
+    }
+
+    public function after(): array
+    {
+        return [fn (Validator $validator) => $this->checkReferrer(
+            $validator,
+            $this->filled('new_customer_name') ? null : ($this->integer('customer_id') ?: null),
+        )];
     }
 }

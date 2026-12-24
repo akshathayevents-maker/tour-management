@@ -7,6 +7,7 @@ use App\Enums\EnquiryStatus;
 use App\Enums\LeadStatus;
 use App\Enums\TripStatus;
 use App\Models\Booking;
+use App\Models\Contact;
 use App\Models\Customer;
 use App\Models\Enquiry;
 use App\Models\Lead;
@@ -26,6 +27,7 @@ class OwnershipService
         'enquiry' => Enquiry::class,
         'trip' => Trip::class,
         'booking' => Booking::class,
+        'contact' => Contact::class,
     ];
 
     /** People work can be given to. */
@@ -137,6 +139,7 @@ class OwnershipService
             'trip' => $orPlanned([TripStatus::Planning, TripStatus::Ready]),
             'booking' => $query->where(fn (Builder $q) => $q->where('status', BookingStatus::Confirmed)
                 ->orWhere(fn (Builder $q) => $q->billable()->withBalanceDue())),
+            'contact' => $query->where('is_active', true),
             default => $query,
         };
     }

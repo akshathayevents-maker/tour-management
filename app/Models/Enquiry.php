@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\EnquiryStatus;
+use App\Enums\LeadSource;
+use App\Enums\ReferralType;
 use App\Enums\TransportNeed;
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasCompanyNumber;
@@ -23,6 +25,7 @@ use Illuminate\Support\Str;
     'adults', 'children', 'budget', 'hotel_category', 'transport_required',
     'meal_plan', 'notes', 'status', 'lost_reason', 'travel_month',
     'is_group', 'rooms', 'transport_needs',
+    'referred_by_contact_id', 'referral_type', 'source', 'campaign', 'referral_notes',
 ])]
 class Enquiry extends Model
 {
@@ -39,6 +42,8 @@ class Enquiry extends Model
             'transport_required' => 'boolean',
             'is_group' => 'boolean',
             'transport_needs' => AsEnumCollection::of(TransportNeed::class),
+            'referral_type' => ReferralType::class,
+            'source' => LeadSource::class,
         ];
     }
 
@@ -111,6 +116,17 @@ class Enquiry extends Model
     public function hotels(): BelongsToMany
     {
         return $this->belongsToMany(Supplier::class, 'enquiry_hotel')->orderBy('name');
+    }
+
+    /** Who sent this enquiry. Kept even after the contact is marked inactive. */
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'referred_by_contact_id');
+    }
+
+    public function commission(): HasOne
+    {
+        return $this->hasOne(ReferralCommission::class);
     }
 
     public function lead(): BelongsTo

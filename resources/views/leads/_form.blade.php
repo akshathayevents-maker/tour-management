@@ -46,6 +46,10 @@
             </div>
         </x-fm.panel>
 
+        <x-fm.panel tone="is-departures" icon="people" title="Who referred them" sub="Carried over when this lead becomes an enquiry" optional>
+            <x-fm.referral :referral="$referral" :record="$lead" :full="false" />
+        </x-fm.panel>
+
         <x-slot:side>
         <x-fm.panel tone="is-invoices" icon="payments" title="Group and budget" optional>
             <div class="fm-grid">

@@ -19,6 +19,9 @@
         'taken' => 'Finished trips', 'dropped' => 'Cancelled or never booked',
     ];
     $asked = $customer->enquiries->count() + $openLeads->count() + $quotations->count();
+    $customerContact = $customer->contact;
+    $referredBy = $customer->enquiries->whereNotNull('referred_by_contact_id')->sortBy('id')->first()?->referrer;
+    $sentCount = $customerContact ? $customerContact->referredEnquiries()->count() : 0;
 @endphp
 
 <div class="dash bk">
@@ -49,7 +52,21 @@
             <a href="{{ route('enquiries.create', ['customer_id' => $customer->getRouteKey()]) }}" class="bk-hero-btn">New enquiry</a>
             @if ($whatsApp) <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="bk-hero-btn">WhatsApp</a> @endif
             @can('update', $customer) <a href="{{ route('customers.edit', $customer) }}" class="bk-hero-btn">Edit</a> @endcan
+            @if ($customerContact)
+                <a href="{{ route('contacts.show', $customerContact) }}" class="bk-hero-btn">Open in Contacts</a>
+            @else
+                <form method="POST" action="{{ route('contacts.from-customer', $customer) }}">
+                    @csrf
+                    <button class="bk-hero-btn" title="Track the people they refer to you">Add to Contacts</button>
+                </form>
+            @endif
         </div>
+        @if ($referredBy || $sentCount)
+            <p class="cust-note ct-cust-ref">
+                @if ($referredBy) <b>Referred by</b> <a href="{{ route('contacts.show', $referredBy) }}">{{ $referredBy->name }}</a>@if ($sentCount) &middot; @endif @endif
+                @if ($sentCount) <b>Has referred</b> {{ $sentCount }} {{ Str::plural('enquiry', $sentCount) }} @endif
+            </p>
+        @endif
         @if ($customer->notes) <p class="cust-note"><b>Note</b> {{ $customer->notes }}</p> @endif
     </header>
 

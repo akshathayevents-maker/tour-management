@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contact;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\Supplier;
@@ -56,6 +57,7 @@ class FormLookupController extends Controller
                 'lead' => Lead::idFromKey($request->query('except')),
                 'customer' => Customer::idFromKey($request->query('except')),
                 'supplier' => Supplier::idFromKey($request->query('except')),
+                'contact' => Contact::idFromKey($request->query('except')),
                 default => null,
             },
         )]);
